@@ -709,6 +709,19 @@ const KXMapSheet = (() => {
     });
     const ov = overlay();
     if (ov) ov.addEventListener('click', () => { const open = anyOpen(); if (open) open.requestClose(); });
+    // iOS: tras bloquear y desbloquear el móvil (o volver de la cámara) la hoja abierta se ve en su sitio pero
+    // los toques caen unos píxeles más abajo (otro botón). Al volver se recoloca la página y la hoja; se repite
+    // al poco porque iOS ajusta la altura visible con retraso.
+    const realign = () => {
+      const se = document.scrollingElement;
+      if (se && (se.scrollTop || se.scrollLeft)) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      sheets.forEach(s => s.realign());
+    };
+    let resumeT = 0;
+    const onResume = () => { realign(); clearTimeout(resumeT); resumeT = setTimeout(realign, 400); };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') onResume(); });
+    window.addEventListener('pageshow', onResume);
+    document.addEventListener('app:resume', onResume);
   }
 
   // expandable(): si devuelve false, la hoja se queda en el resumen (no se puede subir a la vista completa)
@@ -727,6 +740,17 @@ const KXMapSheet = (() => {
       open, close, setState, measure, refresh: () => { measure(); if (sheet.state !== 'hidden') place(sheet.state === 'summary' ? sheet.summaryY : 0, false); }
     };
     sheets.add(sheet);
+    // Vuelta a la app: descarta un gesto que quedó a medias al bloquear y fuerza a recalcular la posición de la
+    // capa (un píxel y vuelta) para que la zona táctil coincida otra vez con lo que se ve
+    sheet.realign = () => {
+      if (sheet.state === 'hidden') return;
+      g = null;
+      measure();
+      place((sheet.state === 'summary' ? sheet.summaryY : 0) + 1, false);
+      void el.offsetHeight;
+      setState(sheet.state, { animate: false });
+      requestAnimationFrame(() => { if (!g) el.classList.remove('is-dragging'); });
+    };
     const canExpand = () => sheet.summaryY === null || !expandable || !!expandable();
 
     function measure() {
