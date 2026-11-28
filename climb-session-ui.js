@@ -225,11 +225,16 @@ const KruxSessionUI = (() => {
     m.on('error', (e) => { if (e && e.error && /webgl/i.test(String(e.error.message))) { dropRouteMap(); box.innerHTML = routeSvgHTML(pts); } });
   }
 
+  // Huella de lo que pinta una vista, sin el cronómetro (cambia cada segundo y se actualiza aparte)
+  const viewSig = v => [v.title, v.meta, v.head, v.aside, v.body, v.foot].join('\u0001').replace(/(data-kxs-clock[^>]*>)[^<]*/g, '$1');
+  let activeSig = '';
+
   function setView(name, data = {}) {
     ensureSheet();
     dropRouteMap();
     view = name; ctx = data;
     const v = VIEWS[name](data);
+    activeSig = name === 'active' ? viewSig(v) : '';
     const body = el.querySelector('#kx-sess-body');
     const keep = body.scrollTop;
     el.querySelector('#kx-sess-drag').innerHTML = v.head
@@ -710,6 +715,7 @@ const KruxSessionUI = (() => {
       if (view === 'active' && isGym()) { quiet = true; try { S().setCompanions(ctx.companions); } finally { quiet = false; } if (n) text = `Con ${text}`; }
       const row = el.querySelector('[data-kxs="peers"] .kx-irow-label');
       if (row) row.textContent = text;
+      if (view === 'active') activeSig = viewSig(VIEWS.active());   // la hoja ya muestra el cambio
       return;
     }
     const a = e.target.closest('[data-kxs]');
@@ -784,8 +790,9 @@ const KruxSessionUI = (() => {
   function refreshGymHub() {
     const box = document.getElementById('ax-gym-live');
     if (!box) return;
-    if (!signedIn()) { box.innerHTML = ''; return; }
-    box.innerHTML = gymHubHTML();
+    if (!signedIn()) { box.innerHTML = ''; box.dataset.sig = ''; return; }
+    const html = gymHubHTML(), sig = viewSig({ body: html });
+    if (box.dataset.sig !== sig || !box.firstElementChild) { box.innerHTML = html; box.dataset.sig = sig; }   // sin cambios no se sustituye el botón que se toca
     if (!box.dataset.bound) {
       box.dataset.bound = '1';
       box.addEventListener('click', (e) => {
@@ -905,7 +912,10 @@ const KruxSessionUI = (() => {
       refreshGymHub();
       if (quiet) return;
       if (view === 'active' && isOpen()) {
-        if (S().isActive()) setView('active', { keepScroll: true }); else close();   // otro dispositivo la finalizó
+        // Solo se repinta si cambia lo que se ve: al volver a la app llegan avisos sin cambios y repintar
+        // sustituía el botón que se estaba tocando (el toque se perdía) y cerraba la lista de compañeros
+        if (!S().isActive()) close();   // otro dispositivo la finalizó
+        else if (viewSig(VIEWS.active()) !== activeSig) setView('active', { keepScroll: true });
       }
     });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(); });
