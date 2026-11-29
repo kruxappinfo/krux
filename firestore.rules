@@ -127,13 +127,15 @@ service cloud.firestore {
           && request.resource.data.status in ['active', 'paused', 'finished'];
       }
 
-      // Bloques de rocódromo (gym-blocks.js): foto con las presas marcadas. Privados: solo su dueño los lee y escribe.
-      // La foto vive en Storage en gym-blocks/{uid}/{blockId}.jpg; publicarla en el feed crea una publicación aparte.
+      // Bloques de rocódromo (gym-blocks.js): foto con las presas marcadas. Este documento solo lo lee y escribe su dueño;
+      // con shared, una copia pública va a la ficha del rocódromo (gym_blocks_public). La foto vive en Storage en
+      // gym-blocks/{uid}/{blockId}.jpg; publicarla en el feed crea una publicación aparte.
       match /gym_blocks/{blockId} {
         allow read, delete: if isOwner(userId);
         allow create, update: if isOwner(userId)
           && request.resource.data.keys().hasOnly(['userId', 'gymId', 'gymName', 'ascentId', 'ascentRouteId', 'type', 'grade', 'name',
-               'color', 'date', 'style', 'photoPath', 'photoUrl', 'thumbUrl', 'w', 'h', 'holds', 'createdAt', 'updatedAt', 'postId'])
+               'color', 'date', 'style', 'photoPath', 'photoUrl', 'thumbUrl', 'w', 'h', 'holds', 'createdAt', 'updatedAt', 'postId', 'shared'])
+          && (!('shared' in request.resource.data) || request.resource.data.shared is bool)
           && request.resource.data.userId == userId
           && request.resource.data.type in ['boulder', 'via']
           && request.resource.data.photoPath == 'gym-blocks/' + userId + '/' + blockId + '.jpg'
@@ -194,7 +196,7 @@ service cloud.firestore {
           return isAuthenticated()
             && request.auth.uid != userId
             && d.fromUserId == request.auth.uid
-            && d.type in ['like', 'comment', 'reply', 'mention', 'follow', 'ascent_tag', 'ascent_tag_ok']
+            && d.type in ['like', 'comment', 'reply', 'mention', 'follow', 'ascent_tag', 'ascent_tag_ok', 'session_shared']
             && notificationId.matches(d.type + '_' + request.auth.uid + '(_.*)?')
             && d.read == false
             && d.text is string && d.text.size() <= 400
@@ -783,6 +785,31 @@ service cloud.firestore {
       allow create: if isAuthenticated() && validNew();
       allow update: if isAuthenticated() && (isAdmin() || isSuperAdmin());
       allow delete: if isAuthenticated() && (isAdmin() || isSuperAdmin());
+    }
+
+    // Bloques de la ficha del rocódromo (gym-blocks.js): copia pública de un bloque que su autor comparte (mismo id que
+    // users/{uid}/gym_blocks/{id}). La lee cualquiera; la escribe solo su autor y solo si el bloque original existe.
+    // La borran su autor (deja de compartirlo o borra el bloque) o un admin.
+    match /gym_blocks_public/{blockId} {
+      function validBlock() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['userId', 'authorName', 'gymId', 'gymName', 'ascentId', 'type', 'grade', 'name', 'color', 'date',
+               'photoUrl', 'thumbUrl', 'w', 'h', 'holds', 'createdAt', 'updatedAt'])
+          && isString(d.get('ascentId', ''), 60)
+          && d.userId == request.auth.uid && isString(d.authorName, 80)
+          && isString(d.gymId, 200) && d.gymId.size() > 0 && isString(d.gymName, 200)
+          && d.type in ['boulder', 'via'] && isString(d.grade, 12) && isString(d.name, 120) && isString(d.color, 20) && isString(d.date, 10)
+          && isString(d.photoUrl, 1000) && d.photoUrl.matches('https://firebasestorage[.]googleapis[.]com/.*')
+          && isString(d.thumbUrl, 1000) && d.thumbUrl.matches('https://firebasestorage[.]googleapis[.]com/.*')
+          && d.w is number && d.h is number
+          && d.holds is list && d.holds.size() <= 60
+          && d.createdAt is timestamp && d.updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid)/gym_blocks/$(blockId));
+      }
+      allow read: if true;
+      allow create: if isAuthenticated() && validBlock();
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid && validBlock();
+      allow delete: if isAuthenticated() && (resource == null || resource.data.userId == request.auth.uid || isAdmin() || isSuperAdmin());
     }
 
     // Denuncias de esa información: una por persona y aportación (id = infoId__uid). Privadas: solo las ve el admin

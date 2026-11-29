@@ -170,6 +170,15 @@ describe('los archivos de reglas conservados (anteriores y nuevas)', () => {
     // Sesiones de rocódromo (2026-11-26): climb_sessions admite también type 'gym'; se vuelve a la regla anterior
     rules = rules.replace("      // Sesiones de escalada en roca y en rocódromo (climb-session.js). Privadas: incluyen el track GPS.\n", "      // Sesiones de escalada en roca (climb-session.js). Privadas: incluyen el track GPS.\n")
       .replace("          && request.resource.data.type in ['rock', 'gym']\n", "          && request.resource.data.type == 'rock'\n");
+    // Ficha del rocódromo (2026-11-29): gym_blocks_public (copia pública de los bloques compartidos) y el aviso
+    // session_shared (sesión compartida con un compañero); se quitan antes de comparar
+    const gpStart = rules.indexOf('    // Bloques de la ficha del rocódromo (gym-blocks.js)');
+    if (gpStart > 0) {
+      const gpEnd = rules.indexOf('    }\n\n', rules.indexOf('match /gym_blocks_public/{blockId}')) + '    }\n\n'.length;
+      expect(rules.slice(gpEnd).startsWith('    // Denuncias de esa información')).toBe(true);
+      rules = rules.slice(0, gpStart) + rules.slice(gpEnd);
+    }
+    rules = rules.replace("'ascent_tag', 'ascent_tag_ok', 'session_shared']", "'ascent_tag', 'ascent_tag_ok']");
     for (const [nuevo, antiguo] of SOCIAL_HUNKS) if (rules.includes(nuevo)) rules = rules.replace(nuevo, antiguo);
     if (rules.includes(USERS_UPDATE_NEW)) rules = rules.replace(USERS_UPDATE_NEW, USERS_UPDATE_OLD);
     if ([manifest['firestore.rules.previous'], manifest['docs/security-phase0/firestore.rules.route-photos-only.proposal']].includes(sha('firestore.rules'))) return;

@@ -232,3 +232,70 @@ describe('contornos y datos', () => {
     expect(svg).toContain('#2BD46B');
   });
 });
+
+// Ficha del rocódromo: copia pública de los bloques compartidos (KruxGymBlocksData con Firestore simulado)
+describe('bloques en la ficha del rocódromo', () => {
+  function data() {
+    const log = [], store = new Map();
+    const ref = (path) => ({
+      set: async (d, o) => { log.push(['set', path, d]); store.set(path, o && o.merge ? { ...(store.get(path) || {}), ...d } : d); },
+      update: async (d) => { log.push(['update', path, d]); },
+      delete: async () => { log.push(['delete', path]); store.delete(path); }
+    });
+    const coll = (path) => ({
+      doc: (id) => ref(`${path}/${id}`),
+      where: (f, op, v) => ({ limit: () => ({ get: async () => ({ docs: [...store].filter(([k, d]) => k.startsWith(path + '/') && d[f] === v).map(([k, d]) => ({ id: k.split('/').pop(), data: () => d })) }) }) })
+    });
+    const c = vm.createContext({
+      window: {}, console, URL, Math, Date, KX_ICON_PATHS: {}, kxIcon: () => '', kxEsc: (v) => String(v ?? ''),
+      document: { addEventListener() {} },
+      db: { collection: (n) => (n === 'users' ? { doc: (u) => ({ collection: (s) => coll(`users/${u}/${s}`) }) } : coll(n)) },
+      storage: { ref: () => ({ delete: async () => {} }) },
+      firebase: { auth: () => ({ currentUser: { uid: 'u1', displayName: 'Ana' }, onAuthStateChanged: () => {} }), firestore: { FieldValue: { serverTimestamp: () => 'TS' } } }
+    });
+    vm.runInContext(SRC, c, { filename: 'gym-blocks.js' });
+    return { D: vm.runInContext('KruxGymBlocksData', c), log, store };
+  }
+  const block = (over) => ({ id: 'b1', gymId: 'roco-1', gymName: 'Sharma', ascentId: 'asc1', type: 'boulder', grade: '6B', name: 'Boulder azul', color: 'azul',
+    date: '2026-11-20', style: 'flash', photoPath: 'gym-blocks/u1/b1.jpg', postId: 'p1', photoUrl: 'https://firebasestorage.googleapis.com/x', thumbUrl: '', w: 1600, h: 1200, holds: [{ t: 'start' }], ...over });
+
+  it('la copia pública lleva solo lo que se enseña (sin estilo, ruta de la foto ni publicación del feed)', async () => {
+    const { D, store } = data();
+    await D.publish('u1', block({ createdAt: { toMillis: () => 5 } }));
+    const pub = store.get('gym_blocks_public/b1');
+    expect(Object.keys(pub).sort()).toEqual(['ascentId', 'authorName', 'color', 'createdAt', 'date', 'grade', 'gymId', 'gymName', 'h', 'holds', 'name', 'photoUrl', 'thumbUrl', 'type', 'updatedAt', 'userId', 'w']);
+    expect(pub).toMatchObject({ userId: 'u1', authorName: 'Ana', thumbUrl: 'https://firebasestorage.googleapis.com/x', updatedAt: 'TS' });
+    expect(pub.createdAt.toMillis()).toBe(5);                     // conserva la fecha del original
+    await D.publish('u1', block({ id: 'b2' }));
+    expect(store.get('gym_blocks_public/b2').createdAt).toBe('TS');
+  });
+
+  it('compartir guarda la marca antes de publicar; dejar de compartir borra la copia antes', async () => {
+    const { D, log } = data();
+    const b = block();
+    await D.setShared('u1', b, true);
+    expect(log.map(l => l[0] + ' ' + l[1])).toEqual(['set users/u1/gym_blocks/b1', 'set gym_blocks_public/b1']);
+    expect(b.shared).toBe(true);
+    log.length = 0;
+    await D.setShared('u1', b, false);
+    expect(log.map(l => l[0] + ' ' + l[1])).toEqual(['delete gym_blocks_public/b1', 'set users/u1/gym_blocks/b1']);
+    expect(b.shared).toBe(false);
+  });
+
+  it('borrar el bloque quita primero la copia pública', async () => {
+    const { D, log } = data();
+    await D.remove('u1', block());
+    expect(log[0]).toEqual(['delete', 'gym_blocks_public/b1']);
+    expect(log[log.length - 1]).toEqual(['delete', 'users/u1/gym_blocks/b1']);
+  });
+
+  it('la lista del rocódromo va de más nuevo a más antiguo y marca los bloques como públicos', async () => {
+    const { D, store } = data();
+    store.set('gym_blocks_public/a', { gymId: 'roco-1', createdAt: { toMillis: () => 1 } });
+    store.set('gym_blocks_public/b', { gymId: 'roco-1', createdAt: { toMillis: () => 3 } });
+    store.set('gym_blocks_public/c', { gymId: 'otro', createdAt: { toMillis: () => 9 } });
+    const list = await D.listGym('roco-1');
+    expect(list.map(b => b.id)).toEqual(['b', 'a']);
+    expect(list.every(b => b.public)).toBe(true);
+  });
+});

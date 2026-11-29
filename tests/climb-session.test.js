@@ -13,7 +13,7 @@ function world({ online = true, geo = null, cap = undefined } = {}) {
   const ascents = new Map();             // id → payload recibido por logAscent
   const ls = new Map();
   let idSeq = 0;
-  const w = { online, logCalls: 0, failLog: false, geo, watchers: [], remote: [] };
+  const w = { online, logCalls: 0, failLog: false, geo, watchers: [], remote: [], notified: [] };
   const ref = (path) => ({
     id: path.split('/').pop(),
     set: async (data, opts) => {
@@ -22,6 +22,7 @@ function world({ online = true, geo = null, cap = undefined } = {}) {
     },
     get: async () => ({ exists: store.has(path), data: () => store.get(path) }),
     delete: async () => { if (!w.online) throw new Error('offline'); store.delete(path); },
+    update: async (data) => { if (!w.online) throw new Error('offline'); store.set(path, { ...(store.get(path) || {}), ...data }); },
     onSnapshot: () => () => {},
     collection: (n) => coll(`${path}/${n}`)
   });
@@ -50,7 +51,8 @@ function world({ online = true, geo = null, cap = undefined } = {}) {
     } },
     window: { addEventListener() {}, Capacitor: cap },
     document: { addEventListener() {}, visibilityState: 'visible' },
-    fetch: async () => ({ ok: false })
+    fetch: async () => ({ ok: false }),
+    createNotification: async (to, type, text, extra) => { w.notified.push({ to, type, text, ...extra }); }
   });
   vm.runInContext(SRC, ctx, { filename: 'climb-session.js' });
   w.get = (name) => vm.runInContext(name, ctx);
@@ -710,5 +712,100 @@ describe('sesión de rocódromo en tiempo real', () => {
     expect(effort({ climbType: 'boulder', tries: 4, grade: '6a' }).ms).toBe(6 * 60000);
     expect(effort({ climbType: 'boulder', tries: 100 }).ms).toBe(20 * 60000);
     expect(effort({ climbType: 'indoor', grade: '6a' }).ms).toBe(6 * 60000);   // 15 m a 2,5 m/min
+  });
+});
+
+describe('boulder o vía en la sesión de rocódromo', () => {
+  it('se elige al empezar (boulder por defecto), se puede cambiar y no se sube a Firestore', async () => {
+    const w = world(); const K = w.get('KruxSession');
+    await K.init({ uid: 'u1' });
+    const s = await K.start({ type: 'gym', schoolId: 'roco-1', schoolName: 'Sharma', climb: 'via' });
+    expect(s.climb).toBe('via');
+    K.setClimb('boulder');
+    expect(K.get().session.climb).toBe('boulder');
+    K.setClimb('otra');
+    expect(K.get().session.climb).toBe('boulder');
+    await flushAsync();
+    expect(w.store.get(`users/u1/climb_sessions/${s.id}`)).not.toHaveProperty('climb');
+    expect(w.get("kxsNewSession({ id: 'x', now: 1, type: 'gym' })").climb).toBe('boulder');
+    expect(w.get("kxsNewSession({ id: 'x', now: 1 })")).not.toHaveProperty('climb');   // roca: no aplica
+  });
+});
+
+describe('editar los ascensos de una sesión', () => {
+  const gymInfo = (over) => ({ schoolId: 'roco-1', schoolName: 'Sharma', routeId: 'gym_1', routeName: 'Boulder azul', grade: '6C', style: 'flash', climbType: 'boulder', ...over });
+
+  it('solo se aceptan campos conocidos y con su forma', () => {
+    const w = world(); const clean = w.get('kxsCleanEdit');
+    expect(clean({ style: 'volando', grade: '6A', tries: '0', notes: 'x'.repeat(2000), routeName: '   ', secreto: 1 }, {}))
+      .toEqual({ grade: '6A', tries: 1, notes: 'x'.repeat(1000) });
+    expect(clean({ style: 'onsight', rating: 9 }, { style: 'flash' })).toEqual({ style: 'onsight', rating: 0 });
+    expect(clean({ style: 'flash', grade: '6C' }, { style: 'flash', grade: '6C' })).toEqual({});   // sin cambios
+  });
+
+  it('en curso: un ascenso aún sin subir se sube ya corregido; uno subido se corrige en Firestore', async () => {
+    const w = world(); const K = w.get('KruxSession');
+    await K.init({ uid: 'u1' });
+    await K.start({ type: 'gym', schoolId: 'roco-1', schoolName: 'Sharma' });
+    w.online = false;
+    const a = await K.addAscent(gymInfo());
+    const b = await K.addAscent(gymInfo({ ascentId: 'asc-b', synced: true, routeName: 'Boulder rojo' }));
+    await K.editEntry(K.get(), a.ascentId, { style: 'project', grade: '6B' });
+    await K.editEntry(K.get(), 'asc-b', { style: 'onsight', routeName: 'Boulder rojo largo', tries: 3 });
+    expect(K.stats().sends).toBe(1);
+    expect(K.get().entries.find(e => e.ascentId === 'asc-b').edited).toBe(true);   // sin red: pendiente
+    w.online = true;
+    await K.flush();
+    expect(w.ascents.get(a.ascentId)).toMatchObject({ style: 'project', grade: '6B' });
+    expect(w.store.get('ascents/asc-b')).toMatchObject({ style: 'onsight', routeName: 'Boulder rojo largo', tries: 3 });
+    expect(K.get().entries.find(e => e.ascentId === 'asc-b').edited).toBe(false);
+    expect(b.style).toBe('onsight');
+  });
+
+  it('cerrada en este móvil: recalcula las estadísticas y conserva las calorías', async () => {
+    const w = world(); const K = w.get('KruxSession');
+    await K.init({ uid: 'u1' });
+    await K.start({ type: 'gym', schoolId: 'roco-1', schoolName: 'Sharma' });
+    await K.addAscent(gymInfo({ ascentId: 'a1', synced: true }));
+    await K.addAscent(gymInfo({ ascentId: 'a2', synced: true, grade: '6A' }));
+    const item = await K.finish();
+    const kcal = item.session.stats.kcal;
+    expect(item.session.stats.sends).toBe(2);
+    await K.editEntry(item, 'a1', { style: 'project' });
+    expect(item.session.stats).toMatchObject({ sends: 1, maxGrade: '6A' });
+    expect(item.session.stats.kcal).toEqual(kcal);
+  });
+
+  it('del historial (no está en el móvil): escribe el ascenso y las estadísticas de la sesión', async () => {
+    const w = world(); const K = w.get('KruxSession');
+    await K.init({ uid: 'u1' });
+    const item = { session: { id: 'old', status: 'finished', stats: { sends: 1, meters: 120, metersKnown: 1, metersUnknown: 0, kcal: { total: 300 } } },
+      entries: [{ ascentId: 'x1', style: 'flash', grade: '6a', meters: null, synced: true }] };
+    expect(await K.editEntry(item, 'x1', { style: 'project' })).toBe(true);
+    expect(w.store.get('ascents/x1')).toMatchObject({ style: 'project' });
+    expect(w.store.get('users/u1/climb_sessions/old').stats).toMatchObject({ sends: 0, meters: 120, kcal: { total: 300 } });
+    expect(await K.editEntry(item, 'nope', { style: 'flash' })).toBe(false);
+  });
+
+  it('al finalizar avisa una vez a cada compañero (de la sesión y de cada vía), no a uno mismo', async () => {
+    const w = world(); const K = w.get('KruxSession');
+    await K.init({ uid: 'u1' });
+    await K.start({ type: 'gym', schoolId: 'roco-1', schoolName: 'Sharma', companions: ['p1'] });
+    await K.addAscent(gymInfo({ ascentId: 'a1', synced: true, companions: ['p1', 'p2', 'u1'] }));
+    const item = await K.finish();
+    await flushAsync();
+    expect(w.notified.map(n => n.to).sort()).toEqual(['p1', 'p2']);
+    expect(w.notified[0]).toMatchObject({ type: 'session_shared', sessionId: item.session.id, schoolName: 'Sharma' });
+    expect(w.notified[0].text).toContain('Sharma');
+  });
+
+  it('sin compañeros no avisa a nadie', async () => {
+    const w = world(); const K = w.get('KruxSession');
+    await K.init({ uid: 'u1' });
+    await K.start({ type: 'gym', schoolId: 'roco-1', schoolName: 'Sharma' });
+    await K.addAscent(gymInfo({ ascentId: 'a1', synced: true }));
+    await K.finish();
+    await flushAsync();
+    expect(w.notified).toHaveLength(0);
   });
 });

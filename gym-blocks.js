@@ -40,7 +40,8 @@ Object.assign(KX_ICON_PATHS, {
   zoomIn: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/>',
   zoomOut: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8 11h6"/>',
   circle: '<circle cx="12" cy="12" r="9"/>',
-  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'
 });
 
 const kxbType = (k) => KXB_TYPES.find(t => t.key === k) || KXB_TYPES[1];
@@ -1078,9 +1079,44 @@ const KruxGymBlocksData = {
   },
 
   async remove(uid, block) {
+    await this.unpublish(block.id);   // antes que el original: la copia pública exige que exista
     const del = async (path) => { try { await storage.ref(path).delete(); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; } };
     if (block.photoPath) await Promise.all([del(block.photoPath), del(block.photoPath.replace(/\.jpg$/, '_t.jpg'))]);
     await this.col(uid).doc(block.id).delete();
+  },
+
+  // ---- Ficha del rocódromo: copia pública de los bloques compartidos (mismo id que el original) ----
+  pubCol() { return db.collection('gym_blocks_public'); },
+
+  // block: el documento privado (con su id). Conserva la fecha de creación del original para ordenar.
+  async publish(uid, block) {
+    const u = firebase.auth().currentUser;
+    const ts = firebase.firestore.FieldValue.serverTimestamp();
+    await this.pubCol().doc(block.id).set({
+      userId: uid, authorName: String((u && u.displayName) || 'Usuario').slice(0, 80),
+      gymId: String(block.gymId || ''), gymName: String(block.gymName || '').slice(0, 200), ascentId: String(block.ascentId || '').slice(0, 60),
+      type: block.type === 'boulder' ? 'boulder' : 'via', grade: String(block.grade || '').slice(0, 12),
+      name: String(block.name || '').slice(0, 120), color: String(block.color || '').slice(0, 20), date: String(block.date || '').slice(0, 10),
+      photoUrl: block.photoUrl, thumbUrl: block.thumbUrl || block.photoUrl,
+      w: Number(block.w) || 1000, h: Number(block.h) || 1000, holds: block.holds || [],
+      createdAt: block.createdAt && block.createdAt.toMillis ? block.createdAt : ts, updatedAt: ts
+    });
+  },
+
+  async unpublish(blockId) { await this.pubCol().doc(blockId).delete(); },
+
+  // Mostrar u ocultar un bloque propio en la ficha del rocódromo
+  async setShared(uid, block, on) {
+    if (on) { await this.save(uid, block.id, { shared: true }); await this.publish(uid, block); }
+    else { await this.unpublish(block.id); await this.save(uid, block.id, { shared: false }); }
+    block.shared = on;
+  },
+
+  // Bloques compartidos de un rocódromo, más nuevos primero (sin orderBy: no hace falta índice compuesto)
+  async listGym(gymId, limit = 300) {
+    const snap = await this.pubCol().where('gymId', '==', String(gymId)).limit(limit).get();
+    const ms = (b) => (b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : Date.now());
+    return snap.docs.map(d => ({ id: d.id, ...d.data(), public: true })).sort((a, b) => ms(b) - ms(a));
   }
 };
 
@@ -1128,7 +1164,7 @@ const KruxGymBlocks = (() => {
   // Bloques del formulario de registro. Se pueden registrar varios de una vez: el primero va con el ascenso del
   // formulario (su grado es el del formulario) y cada uno de los demás crea su propio ascenso con su grado, con la
   // misma fecha, rocódromo, estilo y compañeros. Ids fijados al subir: un reintento no duplica nada.
-  let form = { items: [], share: false };
+  let form = { items: [], share: false, gymShare: true };
   let seq = 0;
   const me = () => (firebase.auth().currentUser || {}).uid || null;
   const toast = (m, t = 'info', o) => { if (typeof showToast === 'function') showToast(m, t, o); };
@@ -1142,7 +1178,7 @@ const KruxGymBlocks = (() => {
 
   function resetForm() {
     freeItems();
-    form = { items: [], share: false };
+    form = { items: [], share: false, gymShare: true };
     ['gm-block-file', 'gm-block-cam'].forEach(id => { const i = document.getElementById(id); if (i) i.value = ''; });
     renderSlot();
   }
@@ -1158,7 +1194,7 @@ const KruxGymBlocks = (() => {
         <span class="kxb-add-ic">${kxIcon('images', { size: more ? 18 : 22 })}</span>
         <span class="kxb-add-txt"><strong>${more ? 'Galería' : 'Subir de la galería'}</strong></span>
       </button>
-      ${more ? '' : '<p class="kxb-pick-note">Marca las presas y se guarda con tu ascenso. Puedes elegir varias fotos a la vez: un bloque por foto. Solo lo ves tú.</p>'}
+      ${more ? '' : '<p class="kxb-pick-note">Marca las presas y se guarda con tu ascenso. Puedes elegir varias fotos a la vez: un bloque por foto.</p>'}
     </div>`;
 
   function itemHTML(it, i, many) {
@@ -1193,8 +1229,12 @@ const KruxGymBlocks = (() => {
       ${items.length < KXB_MAX_FORM ? `<p class="kxb-more-lbl">Añadir otro bloque</p>${pickHTML(true)}` : ''}
       ${many ? `<p class="kxb-pick-note">Se guardará un ascenso por bloque, con la fecha, el estilo y los compañeros del formulario.</p>` : ''}
       <label class="kxb-share">
+        <input type="checkbox" id="gm-block-gymshare"${form.gymShare ? ' checked' : ''}>
+        <span><strong>Mostrar en la ficha del rocódromo</strong><small>Así otros escaladores ven ${many ? 'los bloques' : 'el bloque'} en «Bloques y vías» del rocódromo. Puedes ocultarlo después desde el bloque.</small></span>
+      </label>
+      <label class="kxb-share">
         <input type="checkbox" id="gm-block-share"${form.share ? ' checked' : ''}>
-        <span><strong>Publicar en el feed</strong><small>Al guardar se abre la publicación con ${many ? 'las fotos' : 'la foto'} y las presas marcadas para que añadas texto. Si no, solo lo ves tú.</small></span>
+        <span><strong>Publicar en el feed</strong><small>Al guardar se abre la publicación con ${many ? 'las fotos' : 'la foto'} y las presas marcadas para que añadas texto.</small></span>
       </label>`;
     // Grado de cada bloque (el primero, el del formulario)
     slot.querySelectorAll('[data-kxb-grade]').forEach(sel => {
@@ -1262,6 +1302,7 @@ const KruxGymBlocks = (() => {
     });
     group.addEventListener('change', (e) => {
       if (e.target.id === 'gm-block-share') { form.share = e.target.checked; return; }
+      if (e.target.id === 'gm-block-gymshare') { form.gymShare = e.target.checked; return; }
       if (e.target.matches('[data-kxb-grade]')) {
         const it = itemOf(e.target);
         if (!it) return;
@@ -1290,7 +1331,7 @@ const KruxGymBlocks = (() => {
 
   function detach() {
     freeItems();
-    form = { items: [], share: false };
+    form = { items: [], share: false, gymShare: true };
     document.getElementById('gm-block-group')?.classList.add('hidden');
     renderSlot();
   }
@@ -1335,8 +1376,11 @@ const KruxGymBlocks = (() => {
         w: it.w, h: it.h,
         holds: kxbCleanHolds(it.holds)
       };
+      data.shared = !!(form.gymShare && data.gymId);
       await KruxGymBlocksData.save(uid, it.blockId, data, { create: true });
       it.saved = { id: it.blockId, userId: uid, ...data };
+      // La ficha del rocódromo no debe impedir guardar el ascenso: si falla, el bloque queda guardado y se reintenta al abrir la app
+      if (data.shared) await KruxGymBlocksData.publish(uid, it.saved).catch(e => console.warn('[Bloques] Ficha del rocódromo:', e));
     }
     return form.items[0].blockId;
   }
@@ -1385,6 +1429,7 @@ const KruxGymBlocks = (() => {
           <span class="kxb-grade" style="--g:${gc}">${esc(b.grade || '¿?')}</span>
           ${col ? `<span class="kxb-sw kxb-sw--sm" style="--c:${col.hex}" aria-hidden="true"></span>` : ''}
           ${b.postId ? `<span class="kxb-thumb-pub" title="Publicado en el feed">${kxIcon('share', { size: 13 })}</span>` : ''}
+          ${!b.public && b.userId === me() && !b.shared ? `<span class="kxb-thumb-pub" title="Solo lo ves tú">${kxIcon('lock', { size: 13 })}</span>` : ''}
         </span>
       </button>`;
   }
@@ -1408,36 +1453,103 @@ const KruxGymBlocks = (() => {
           <button type="button" class="kxb-mini kxb-mini--primary" data-kxb-new="1">${kxIcon('camera', { size: 16 })}Registrar bloque</button></header>
         ${cache.length
           ? `<div class="kxb-grid">${cache.map(thumbHTML).join('')}</div>`
-          : '<p class="ax-empty kxb-empty">Haz una foto del bloque al registrarlo y marca sus presas: aquí tendrás todos tus bloques, solo para ti.</p>'}
+          : '<p class="ax-empty kxb-empty">Haz una foto del bloque al registrarlo y marca sus presas: aquí tendrás todos tus bloques. Los que muestres en la ficha del rocódromo también los verán otros escaladores.</p>'}
       </article>`;
   }
 
-  // Tarjeta en la ficha del rocódromo (gym-info.js): sitio y datos se rellenan después
+  // ---------- Ficha del rocódromo (gym-info.js): «Bloques y vías» de la comunidad ----------
+  // Los bloques compartidos por cualquiera más los propios que no se comparten (marcados «Solo tú»). Primero los de
+  // los últimos 60 días (los rocódromos cambian los bloques cada pocas semanas) y «Ver anteriores» para el resto.
+  const KXB_RECENT_DAYS = 60;
+  const gymView = new Map();   // gymId → { type: 'all'|'boulder'|'via', grade: '', old: false }
+  const viewOf = (gymId) => { if (!gymView.has(gymId)) gymView.set(gymId, { type: 'all', grade: '', old: false }); return gymView.get(gymId); };
+  const blockMs = (b) => (b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : b.date ? new Date(`${b.date}T12:00:00`).getTime() : Date.now());
+
   function gymCardHTML(gym) {
     return `<section class="kxg-card kxb-gymcard" data-kxb-gym="${esc(gym.id)}">
-        <div class="kxg-card-head"><span class="kxg-card-ic">${kxIcon('camera', { size: 18 })}</span><h3 class="kxg-card-title">Tus bloques aquí</h3>
-          <button type="button" class="kxb-mini kxb-mini--primary" data-kxb-new="1" data-kxb-gym-id="${esc(gym.id)}" data-kxb-gym-name="${esc(gym.nombre || '')}">${kxIcon('plus', { size: 16 })}Registrar bloque</button></div>
-        <div class="kxb-gymcard-body"><p class="kxg-none">Haz una foto del bloque, marca sus presas y guárdalo con tu ascenso. Solo lo ves tú.</p></div>
+        <div class="kxg-card-head"><span class="kxg-card-ic">${kxIcon('camera', { size: 18 })}</span><h3 class="kxg-card-title">Bloques y vías</h3>
+          <button type="button" class="kxb-mini kxb-mini--primary" data-kxb-new="1" data-kxb-gym-id="${esc(gym.id)}" data-kxb-gym-name="${esc(gym.nombre || '')}">${kxIcon('plus', { size: 16 })}Subir bloque</button></div>
+        <div class="kxb-gymcard-body">${kxSkeletonHTML('lines')}</div>
       </section>`;
+  }
+
+  function gymBodyHTML(gymId, list) {
+    if (!list.length) return '<p class="kxg-none">Aún nadie ha subido bloques de este rocódromo. Haz una foto del bloque al registrarlo, marca sus presas y aparecerá aquí para que otros vean cómo son.</p>';
+    const v = viewOf(gymId);
+    const byType = list.filter(b => v.type === 'all' || b.type === v.type);
+    const grades = [...new Set(byType.map(b => b.grade).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+    if (v.grade && !grades.includes(v.grade)) v.grade = '';
+    const shown = byType.filter(b => !v.grade || b.grade === v.grade);
+    const limit = Date.now() - KXB_RECENT_DAYS * 864e5;
+    const recent = shown.filter(b => blockMs(b) >= limit), older = shown.filter(b => blockMs(b) < limit);
+    const visible = v.old ? shown : recent;
+    const n = (t) => list.filter(b => t === 'all' || b.type === t).length;
+    const chip = (t, label) => `<button type="button" class="kx-chip kxb-chip${v.type === t ? ' is-active' : ''}" data-kxb-gfilter="${t}" aria-pressed="${v.type === t}">${label}<span class="kxb-chip-n">${n(t)}</span></button>`;
+    return `<div class="kxb-gfilters">
+        <div class="kxb-chips" role="group" aria-label="Tipo">${chip('all', 'Todos')}${n('boulder') ? chip('boulder', 'Bloques') : ''}${n('via') ? chip('via', 'Vías') : ''}</div>
+        ${grades.length > 1 ? `<label class="kxb-gsel"><select data-kxb-ggrade aria-label="Filtrar por grado"><option value="">Todos los grados</option>${grades.map(g => `<option value="${esc(g)}"${v.grade === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select></label>` : ''}
+      </div>
+      ${visible.length
+        ? `<div class="kxb-grid kxb-grid--gym">${visible.map(thumbHTML).join('')}</div>`
+        : `<p class="kxg-none">${shown.length ? `No hay bloques de los últimos ${KXB_RECENT_DAYS} días con este filtro.` : 'No hay bloques con este filtro.'}</p>`}
+      ${!v.old && older.length ? `<button type="button" class="kxb-mini kxb-more" data-kxb-gold="1">Ver anteriores (${older.length})</button>` : ''}`;
   }
 
   // La ficha se vuelve a pintar a menudo (fotos, instalaciones): la lista de cada rocódromo se reutiliza un minuto
   const byGym = new Map();
+  let pubCache = [];
+  async function gymList(gymId) {
+    const uid = me();
+    const key = `${uid || '-'}|${gymId}`;
+    const hit = byGym.get(key);
+    if (!hit || Date.now() - hit.at > 60000) {
+      byGym.set(key, { at: Date.now(), list: (async () => {
+        const [pub, mine] = await Promise.all([
+          KruxGymBlocksData.listGym(gymId),
+          uid ? KruxGymBlocksData.list(uid, { gymId, limit: 60 }).catch(() => []) : []
+        ]);
+        // Los propios, con sus datos completos (estilo, publicación del feed…); los que no se comparten, solo para su autor
+        const own = new Map(mine.map(b => [b.id, b]));
+        const out = pub.map(b => own.get(b.id) || b);
+        mine.forEach(b => { if (!pub.some(p => p.id === b.id)) out.push(b); });
+        return out.sort((a, b) => blockMs(b) - blockMs(a));
+      })() });
+    }
+    return byGym.get(key).list;
+  }
+
   async function hydrateGymCard(scope, gym) {
     const card = scope.querySelector(`[data-kxb-gym="${CSS.escape(String(gym.id))}"]`);
-    const uid = me();
-    if (!card || !uid) return;
+    if (!card) return;
+    const gymId = String(gym.id);
     try {
-      const key = `${uid}|${gym.id}`;
-      const hit = byGym.get(key);
-      if (!hit || Date.now() - hit.at > 60000) byGym.set(key, { at: Date.now(), list: KruxGymBlocksData.list(uid, { gymId: String(gym.id), limit: 30 }) });
-      const list = await byGym.get(key).list;
-      list.forEach(b => { if (!cache.some(c => c.id === b.id)) cache.push(b); });
-      if (!list.length) return;
-      card.querySelector('.kxb-gymcard-body').innerHTML = `<div class="kxb-strip">${list.map(thumbHTML).join('')}</div>`;
+      const list = await gymList(gymId);
+      list.forEach(b => {
+        const pool = b.public ? pubCache : cache;
+        const i = pool.findIndex(c => c.id === b.id);
+        if (i >= 0) pool[i] = b; else pool.push(b);
+      });
+      const body = card.querySelector('.kxb-gymcard-body');
+      body.innerHTML = gymBodyHTML(gymId, list);
+      if (!card._kxbBound) {
+        card._kxbBound = true;
+        card.addEventListener('click', (e) => {
+          const f = e.target.closest('[data-kxb-gfilter]'), o = e.target.closest('[data-kxb-gold]');
+          if (!f && !o) return;
+          const v = viewOf(gymId);
+          if (f) v.type = f.dataset.kxbGfilter; else v.old = true;
+          gymList(gymId).then(l => { body.innerHTML = gymBodyHTML(gymId, l); });
+        });
+        card.addEventListener('change', (e) => {
+          if (!e.target.matches('[data-kxb-ggrade]')) return;
+          viewOf(gymId).grade = e.target.value;
+          gymList(gymId).then(l => { body.innerHTML = gymBodyHTML(gymId, l); });
+        });
+      }
     } catch (e) {
       byGym.clear();
       console.warn('[Bloques] Ficha del rocódromo:', e);
+      card.querySelector('.kxb-gymcard-body').innerHTML = '<p class="kxg-none">No se pudieron cargar los bloques de este rocódromo.</p>';
     }
   }
 
@@ -1452,7 +1564,7 @@ const KruxGymBlocks = (() => {
   }
 
   // ---------- Visor de un bloque ----------
-  let viewer = null, current = null, showMarks = true;
+  let viewer = null, current = null, showMarks = true, viewerAdmin = false;
 
   function ensureViewer() {
     if (viewer) return;
@@ -1463,11 +1575,13 @@ const KruxGymBlocks = (() => {
     viewer.setAttribute('aria-labelledby', 'kxb-view-title');
     document.body.appendChild(viewer);
     viewer.addEventListener('click', onViewerClick);
+    viewer.addEventListener('change', onViewerChange);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && viewer && !viewer.classList.contains('hidden') && !KruxBlockEditor.isOpen()) closeViewer(); });
   }
 
   function renderViewer() {
     const b = current;
+    const mine = !b.public && b.userId === me();   // los de otros (ficha del rocódromo) solo se miran
     const gc = typeof kxGradeColor === 'function' ? kxGradeColor(b.grade) : '#9CA3AF';
     const col = kxbColor(b.color);
     const date = b.date ? new Date(`${b.date}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
@@ -1496,14 +1610,18 @@ const KruxGymBlocks = (() => {
           ${date ? `<span class="kxb-tag kxb-tag--soft">${esc(date)}</span>` : ''}
         </div>
         ${counts.length ? `<ul class="kxb-legend">${counts.map(([t, n]) => `<li style="--c:${t.color}"><span class="kxb-dot" aria-hidden="true"></span>${t.label} <b>${n}</b></li>`).join('')}</ul>` : ''}
-        <div class="kxb-view-actions">
+        ${mine ? `<div class="kxb-view-actions">
           <button type="button" class="kxb-btn kxb-btn--ghost" data-kxv="edit" aria-label="Editar las presas">${kxIcon('pen', { size: 18 })}Editar</button>
           ${b.postId
             ? `<span class="kxb-btn kxb-btn--done">${kxIcon('check', { size: 18 })}Publicado</span>`
             : `<button type="button" class="kxb-btn kxb-btn--primary" data-kxv="share" aria-label="Publicar en el feed">${kxIcon('share', { size: 18 })}Publicar</button>`}
           <button type="button" class="kxb-btn kxb-btn--danger" data-kxv="delete" aria-label="Borrar bloque">${kxIcon('trash', { size: 18 })}</button>
         </div>
-        <p class="kxb-view-note">${b.postId ? 'La publicación del feed es independiente: borrarla no borra el bloque, ni al revés.' : 'Solo tú ves este bloque.'}</p>
+        ${b.gymId ? `<label class="kxb-view-switch"><input type="checkbox" data-kxv-gym${b.shared ? ' checked' : ''}>
+          <span><strong>Mostrar en la ficha del rocódromo</strong><small>${b.shared ? 'Otros escaladores lo ven en «Bloques y vías».' : 'Ahora solo lo ves tú.'}</small></span></label>` : ''}
+        ${b.postId ? '<p class="kxb-view-note">La publicación del feed es independiente: borrarla no borra el bloque, ni al revés.</p>' : ''}`
+        : `<p class="kxb-view-note">Subido por ${esc(b.authorName || 'un escalador')}${date ? ` · ${esc(date)}` : ''}</p>
+          ${viewerAdmin ? `<div class="kxb-view-actions"><button type="button" class="kxb-btn kxb-btn--ghost" data-kxv="unlist">${kxIcon('trash', { size: 18 })}Quitar de la ficha (admin)</button></div>` : ''}`}
       </div>`;
     bindViewerZoom();   // el contenedor es nuevo en cada pintado (ojo, editar): los gestos se enganchan de nuevo
     vApply();           // y se conserva el zoom que se estuviera usando
@@ -1577,8 +1695,12 @@ const KruxGymBlocks = (() => {
   }
 
   function openViewer(id) {
-    const b = cache.find(x => x.id === id);
+    const b = cache.find(x => x.id === id) || pubCache.find(x => x.id === id);
     if (!b) return;
+    viewerAdmin = false;
+    if (b.public && typeof KruxGymInfo !== 'undefined' && KruxGymInfo.isAdmin) {
+      KruxGymInfo.isAdmin().then(ok => { if (ok && current === b) { viewerAdmin = true; renderViewer(); } }).catch(() => {});
+    }
     ensureViewer();
     current = b; showMarks = true;
     vz.s = 1; vz.tx = 0; vz.ty = 0; vp.clear(); vg = null;
@@ -1612,6 +1734,22 @@ const KruxGymBlocks = (() => {
     if (a === 'marks') { showMarks = !showMarks; renderViewer(); return; }
     if (a === 'zin' || a === 'zout') { const r = viewer.querySelector('#kxb-view-stage').getBoundingClientRect(); vZoomAt(a === 'zin' ? 1.6 : 1 / 1.6, r.width / 2, r.height / 2); return; }
     if (!uid) return;
+    if (a === 'unlist') {
+      if (!viewerAdmin || !await confirmAbove('El bloque dejará de verse en la ficha del rocódromo. Su autor lo conserva en «Mis bloques».', 'Quitar de la ficha', 'Quitar')) return;
+      busy = true;
+      try {
+        await KruxGymBlocksData.unpublish(current.id);
+        pubCache = pubCache.filter(x => x.id !== current.id);
+        closeViewer();
+        toast('Bloque quitado de la ficha', 'success');
+        refreshAll();
+      } catch (err) {
+        console.error('[Bloques] Quitar de la ficha:', err);
+        toast('No se pudo quitar el bloque', 'error');
+      } finally { busy = false; }
+      return;
+    }
+    if (current.public || current.userId !== uid) return;   // acciones de su autor
     if (a === 'edit') {
       busy = true;
       try {
@@ -1622,6 +1760,7 @@ const KruxGymBlocks = (() => {
         busy = true;
         await KruxGymBlocksData.save(uid, current.id, { holds: res.holds });
         current.holds = res.holds;
+        if (current.shared) { await KruxGymBlocksData.publish(uid, current).catch(e => console.warn('[Bloques] Ficha del rocódromo:', e)); byGym.clear(); }
         renderViewer();
         toast('Presas actualizadas', 'success');
         renderActivity();
@@ -1663,6 +1802,26 @@ const KruxGymBlocks = (() => {
     }
   }
 
+  // Mostrar u ocultar el bloque propio en la ficha del rocódromo
+  async function onViewerChange(e) {
+    if (!e.target.matches('[data-kxv-gym]') || !current) return;
+    const uid = me(), on = e.target.checked;
+    if (!uid || busy || current.public || current.userId !== uid) { e.target.checked = !on; return; }
+    busy = true;
+    e.target.disabled = true;
+    try {
+      await KruxGymBlocksData.setShared(uid, current, on);
+      toast(on ? 'Se verá en la ficha del rocódromo' : 'Ya no se ve en la ficha del rocódromo', 'success');
+      refreshAll();
+    } catch (err) {
+      console.error('[Bloques] Ficha del rocódromo:', err);
+      toast('No se pudo cambiar', 'error');
+    } finally {
+      busy = false;
+      if (current) renderViewer();
+    }
+  }
+
   // Clics globales: abrir un bloque o registrar uno nuevo (desde Actividad o desde la ficha del rocódromo)
   document.addEventListener('click', (e) => {
     const o = e.target.closest('[data-kxb-open]');
@@ -1676,6 +1835,32 @@ const KruxGymBlocks = (() => {
     }
   });
 
+  // Ficha del rocódromo: los bloques guardados antes de existir la ficha (sin shared) se muestran en ella, y los
+  // compartidos cuya copia pública no llegó a subirse se suben otra vez. Lo hace el móvil de su autor, como mucho
+  // una vez al día, unos segundos después de abrir la app.
+  async function syncShared(uid) {
+    const key = `kxb-gymshare-sync:${uid}`;
+    try { if (Date.now() - Number(localStorage.getItem(key) || 0) < 864e5) return; } catch (_) {}
+    if (typeof kxIsOffline === 'function' && kxIsOffline()) return;
+    try {
+      const mine = await KruxGymBlocksData.list(uid, { limit: 300 });
+      const todo = mine.filter(b => b.gymId && b.shared !== false);
+      if (!todo.length) { try { localStorage.setItem(key, String(Date.now())); } catch (_) {} return; }
+      const pub = await KruxGymBlocksData.pubCol().where('userId', '==', uid).get();
+      const have = new Set(pub.docs.map(d => d.id));
+      for (const b of todo) {
+        if (b.shared === true && have.has(b.id)) continue;
+        if (b.shared !== true) await KruxGymBlocksData.save(uid, b.id, { shared: true });
+        await KruxGymBlocksData.publish(uid, b);
+      }
+      try { localStorage.setItem(key, String(Date.now())); } catch (_) {}
+      byGym.clear();
+    } catch (e) { console.warn('[Bloques] Sincronizar la ficha del rocódromo:', e && e.code || e); }   // se reintenta en la próxima apertura
+  }
+  if (typeof firebase !== 'undefined' && firebase.auth) {
+    firebase.auth().onAuthStateChanged(u => { if (u) setTimeout(() => { if (me() === u.uid) syncShared(u.uid); }, 8000); });
+  }
+
   // Atrás de Android: cierra primero el editor y luego el visor
   function handleBack() {
     if (KruxBlockEditor.isOpen()) { KruxBlockEditor.close(); return true; }
@@ -1683,7 +1868,7 @@ const KruxGymBlocks = (() => {
     return false;
   }
 
-  return { attach, detach, hasPending, beforeAscentSave, lastSaved, afterAscentSave, renderActivity, gymCardHTML, hydrateGymCard, openViewer, handleBack };
+  return { attach, detach, hasPending, beforeAscentSave, lastSaved, afterAscentSave, renderActivity, gymCardHTML, hydrateGymCard, openViewer, handleBack, syncShared };
 })();
 
 window.KruxGymBlocks = KruxGymBlocks;
