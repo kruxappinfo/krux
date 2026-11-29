@@ -642,6 +642,8 @@ function kxAscentDoc(ascentData) {
         // Ascenso confirmado desde una etiqueta de un compañero (ascent-partners.js)
         ...(ascentData.taggedBy ? { taggedBy: ascentData.taggedBy } : {}),
         ...(ascentData.sourceAscentId ? { sourceAscentId: ascentData.sourceAscentId } : {}),
+        // Ascenso del compañero marcado desde el resumen de una sesión compartida (climb-session-ui.js)
+        ...(ascentData.sourceSessionId ? { sourceSessionId: ascentData.sourceSessionId } : {}),
     };
 }
 
@@ -653,7 +655,8 @@ async function kxWriteAscent(ascentData, checkExisting) {
     await ref.set(doc);
     // Aviso a los compañeros etiquetados (también en los ascensos de sesión y en los que esperaban en la cola);
     // no bloquea el registro ni lo hace fallar
-    if (doc.companions && window.KruxPartners) KruxPartners.notifyTagged(ascentData.id, doc).catch(() => {});
+    // Los de una sesión no avisan uno a uno: al finalizarla, cada compañero recibe un aviso con la sesión entera
+    if (doc.companions && !doc.sessionId && window.KruxPartners) KruxPartners.notifyTagged(ascentData.id, doc).catch(() => {});
     // El contador del perfil no bloquea el registro: si no responde, Firestore lo sube al volver la red
     try {
         await kxWithTimeout(db.collection('users').doc(currentUser.uid).update({

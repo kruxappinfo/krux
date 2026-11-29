@@ -48,22 +48,33 @@ function kxsStarsHTML(value) {
 // Fila de una vía registrada (panel y resumen): grado, nombre, sector · hora y resultado
 // Rocódromo: «Bloque» o «Vía» delante de la hora y, si se guardó con foto, su miniatura
 const kxsGymKind = (e) => (e.climbType === 'boulder' ? 'Bloque' : e.climbType === 'indoor' ? 'Vía' : '');
-function kxsEntryRowHTML(e, { index = -1, action = false } = {}) {
+// Estilo de un ascenso como desplegable con forma de etiqueta (al tocarlo se elige otro). none: añade «No la hice».
+function kxsStyleSelectHTML(value, { ascentId, none = false, name = '' } = {}) {
+  const tone = !value ? 'is-none' : value === 'project' ? 'is-project' : 'is-send';
+  const opts = (none ? [['', 'No la hice']] : []).concat(KXS_STYLES.map(v => [v, KXS_STYLE_LABEL[v]]));
+  return `<span class="kxs-style-pick ${tone}"><select data-kxs-style data-a="${kxEsc(ascentId)}" aria-label="${kxEsc(`Cómo hiciste ${name || 'la vía'}`)}">
+      ${opts.map(([v, l]) => `<option value="${v}"${v === (value || '') ? ' selected' : ''}>${l}</option>`).join('')}</select>${kxIcon('chevronDown', { size: 14 })}</span>`;
+}
+
+// Fila de un ascenso. edit: el cuerpo abre la edición y el estilo es un desplegable. pick: fila de una sesión
+// compartida (el estilo es el tuyo, con «No la hice»).
+function kxsEntryRowHTML(e, { edit = false, pick = null } = {}) {
   const send = e.style !== 'project';
   const grade = e.grade && e.grade !== '?' ? e.grade : '';
-  const tag = kxTagHTML({ text: KXS_STYLE_LABEL[e.style] || '', tone: send ? 'forest' : 'neutral' });
   const sub = [kxsGymKind(e), e.sector, kxsTime(e.at)].filter(Boolean).join(' · ');
   const thumb = e.thumbUrl ? `<span class="kxs-entry-thumb"><img src="${kxEsc(e.thumbUrl)}" alt="" loading="lazy"></span>` : '';
-  const body = `<span class="kxs-grade${grade ? '' : ' is-none'}"${grade ? ` style="--c:${kxGradeColor(grade)}"` : ''}>${kxEsc(grade || '—')}</span>
-    <span class="kxs-entry-text"><strong>${kxEsc(e.routeName || 'Vía')}</strong><small>${kxEsc(sub)}</small></span>${thumb}${tag}`;
-  return action
-    ? `<button type="button" class="kxs-entry" data-kxs="goto" data-i="${index}">${body}</button>`
-    : `<div class="kxs-entry">${body}</div>`;
+  const main = `<span class="kxs-grade${grade ? '' : ' is-none'}"${grade ? ` style="--c:${kxGradeColor(grade)}"` : ''}>${kxEsc(grade || '—')}</span>
+    <span class="kxs-entry-text"><strong>${kxEsc(e.routeName || 'Vía')}</strong><small>${kxEsc(sub)}</small></span>${thumb}`;
+  if (pick && e.ascentId) return `<div class="kxs-entry kxs-entry--pick"><span class="kxs-entry-main">${main}</span>${kxsStyleSelectHTML(pick.value, { ascentId: e.ascentId, none: true, name: e.routeName })}</div>`;
+  if (edit && e.ascentId) {
+    return `<div class="kxs-entry kxs-entry--edit"><button type="button" class="kxs-entry-main" data-kxs="edit-entry" data-a="${kxEsc(e.ascentId)}" aria-label="${kxEsc(`Editar ${e.routeName || 'ascenso'}`)}">${main}</button>${kxsStyleSelectHTML(e.style, { ascentId: e.ascentId, name: e.routeName })}</div>`;
+  }
+  return `<div class="kxs-entry">${main}${kxTagHTML({ text: KXS_STYLE_LABEL[e.style] || '', tone: send ? 'forest' : 'neutral' })}</div>`;
 }
 
 // Cuerpo del resumen de una sesión finalizada (también el detalle de Actividad)
-function kxsSummaryBodyHTML(session, entries) {
-  if (session.type === 'gym') return kxsGymSummaryBodyHTML(session, entries);
+function kxsSummaryBodyHTML(session, entries, opts = {}) {
+  if (session.type === 'gym') return kxsGymSummaryBodyHTML(session, entries, opts);
   const st = session.stats || kxsStats(entries);
   const empty = (tile) => tile.replace('class="kx-stat"', 'class="kx-stat kxs-stat-empty"');
   const tile = (icon, value, label) => (value ? kxStatTileHTML({ icon, value, label }) : empty(kxStatTileHTML({ icon, value: 'Sin datos', label })));
@@ -99,13 +110,13 @@ function kxsSummaryBodyHTML(session, entries) {
           <button type="button" class="kxs-chart-more" data-kxs="to-list" aria-label="Ver la lista de vías">${st.routes}${kxIcon('chevronRight', { size: 18 })}</button></div>
         ${kxGradeChartHTML(kxGradeStats(st.gradeCounts, { ungraded: st.ungraded }), { id: 'kxs-gchart', title: 'Vías de la sesión' })}</section>` : '';
   const list = entries.length
-    ? kxSectionHTML({ title: 'Lista de vías', meta: String(entries.length), id: 'kxs-list', body: `<div class="kxs-entries">${entries.map(e => kxsEntryRowHTML(e)).join('')}</div>` })
+    ? kxSectionHTML({ title: 'Lista de vías', meta: String(entries.length), id: 'kxs-list', body: `<div class="kxs-entries">${entries.map(e => kxsEntryRowHTML(e, opts)).join('')}</div>` })
     : `<p class="kxs-empty">No se registró ninguna vía en esta sesión.</p>`;
   return `<div class="kxs-stats kxs-stats--sum">${tiles.join('')}</div>${chart}${note}${list}`;
 }
 
 // Resumen de una sesión de rocódromo: sin metros ni GPS; bloques y vías por separado
-function kxsGymSummaryBodyHTML(session, entries) {
+function kxsGymSummaryBodyHTML(session, entries, opts = {}) {
   const st = session.stats || kxsStats(entries);
   const kc = st.kcal && st.kcal.total != null
     ? st.kcal
@@ -129,7 +140,7 @@ function kxsGymSummaryBodyHTML(session, entries) {
           <button type="button" class="kxs-chart-more" data-kxs="to-list" aria-label="Ver la lista">${st.routes}${kxIcon('chevronRight', { size: 18 })}</button></div>
         ${kxGradeChartHTML(kxGradeStats(st.gradeCounts, { ungraded: st.ungraded }), { id: 'kxs-gchart', title: 'Grados de la sesión' })}</section>` : '';
   const list = entries.length
-    ? kxSectionHTML({ title: 'Bloques y vías', meta: String(entries.length), id: 'kxs-list', body: `<div class="kxs-entries">${entries.map(e => kxsEntryRowHTML(e)).join('')}</div>` })
+    ? kxSectionHTML({ title: 'Bloques y vías', meta: String(entries.length), id: 'kxs-list', body: `<div class="kxs-entries">${entries.map(e => kxsEntryRowHTML(e, opts)).join('')}</div>` })
     : `<p class="kxs-empty">No se registró ningún bloque en esta sesión.</p>`;
   return `<div class="kxs-stats kxs-stats--sum">${tiles.join('')}</div>${chart}${note}${list}`;
 }
@@ -144,6 +155,7 @@ const KruxSessionUI = (() => {
   let gpsToggle = false;
   // Inicio: tipo de sesión y, en rocódromo, el rocódromo y los compañeros elegidos antes de empezar
   let startType = 'rock', startGym = null, startPeers = [];
+  let startClimb = (() => { try { return localStorage.getItem('kxs-gym-climb') === 'via' ? 'via' : 'boulder'; } catch (_) { return 'boulder'; } })();
   let quiet = false;   // cambio que ya se ve en la hoja abierta (compañeros): no se vuelve a pintar
   const isGym = () => { const it = S() && S().get(); return !!(it && it.session.type === 'gym'); };
 
@@ -167,6 +179,7 @@ const KruxSessionUI = (() => {
       onStateChange: (s) => { document.body.classList.toggle('kx-sess-open', s !== 'hidden'); if (s === 'hidden') dropRouteMap(); }
     });
     el.addEventListener('click', onClick);
+    el.addEventListener('change', onChange);
   }
 
   function isOpen() { return !!(sheet && sheet.state !== 'hidden'); }
@@ -268,7 +281,10 @@ const KruxSessionUI = (() => {
             ${typeBtn('rock', 'mountain', 'Escalada en roca', 'Registra las vías que vas escalando en sectores reales.')}
             ${typeBtn('gym', 'gym', 'Rocódromo', 'Cronómetro, fotos y bloques en tiempo real. Sin GPS.')}
           </div>
-          ${gym ? `<div class="kxs-field"><h3 class="kxs-label">¿En qué rocódromo estás?</h3>
+          ${gym ? `<div class="kxs-field"><h3 class="kxs-label">¿Qué vas a escalar?</h3>
+            ${kxSegmentedHTML({ items: [{ value: 'boulder', label: 'Boulder' }, { value: 'via', label: 'Vías' }], value: startClimb, label: 'Qué vas a escalar', attrs: { id: 'kxs-climb' } })}
+            <p class="kxs-note">Se preselecciona al registrar cada ascensión; puedes cambiarlo durante la sesión.</p></div>
+          <div class="kxs-field"><h3 class="kxs-label">¿En qué rocódromo estás?</h3>
             ${kxInfoRowHTML({ icon: 'mapPin', label: startGym ? startGym.name : 'Elige un rocódromo', action: true, attrs: { 'data-kxs': 'pick-gym' } })}</div>
           <div class="kxs-field"><h3 class="kxs-label">¿Con quién escalas?</h3>
             ${kxInfoRowHTML({ icon: 'users', label: peerLabel, action: true, attrs: { 'data-kxs': 'peers', 'aria-expanded': 'false' } })}
@@ -280,7 +296,11 @@ const KruxSessionUI = (() => {
             <button type="button" class="kxs-switch" role="switch" aria-checked="${gps}" aria-labelledby="kxs-gps-label" data-kxs="gps"><span></span></button>
           </div>
           <p class="kxs-note" id="kxs-gps-note"${gps ? '' : ' hidden'}>${kxsGpsNoteText()}</p>`}`,
-        foot: kxButtonHTML({ icon: 'play', label: 'Iniciar sesión', size: 'lg', attrs: { 'data-kxs': 'start' } })
+        foot: kxButtonHTML({ icon: 'play', label: 'Iniciar sesión', size: 'lg', attrs: { 'data-kxs': 'start' } }),
+        after(root) {
+          const seg = root.querySelector('#kxs-climb');
+          if (seg) kxBindSegmented(seg, (v) => { startClimb = v === 'via' ? 'via' : 'boulder'; try { localStorage.setItem('kxs-gym-climb', startClimb); } catch (_) {} });
+        }
       };
     },
 
@@ -311,7 +331,7 @@ const KruxSessionUI = (() => {
           ${kxSectionHTML({
             title: 'Vías registradas', meta: String(st.routes), cls: 'kxs-sec',
             body: entries.length
-              ? `<div class="kxs-entries">${entries.map((e, i) => kxsEntryRowHTML(e, { index: item.entries.length - 1 - i, action: true })).join('')}</div>`
+              ? `<div class="kxs-entries">${entries.map(e => kxsEntryRowHTML(e, { edit: true })).join('')}</div>`
               : '<p class="kxs-empty">Aún no has registrado ninguna vía. Abre una vía en el mapa y pulsa «Registrar ascenso».</p>'
           })}`,
         foot: kxButtonHTML({ icon: paused ? 'play' : 'pause', label: paused ? 'Reanudar' : 'Pausar', variant: 'secondary', size: 'lg', attrs: { 'data-kxs': 'toggle' } })
@@ -350,8 +370,9 @@ const KruxSessionUI = (() => {
             ${kxStatTileHTML({ icon: 'circleCheck', value: String(st.sends), label: 'Encadenados' })}
             ${kxStatTileHTML({ icon: 'arrowUpDown', value: st.maxGrade || '—', label: 'Grado máx.' })}
           </div>
+          ${kxSegmentedHTML({ items: [{ value: 'boulder', label: 'Boulder' }, { value: 'via', label: 'Vías' }], value: s.climb === 'via' ? 'via' : 'boulder', label: 'Qué estás escalando', attrs: { id: 'kxs-climb-live' } })}
           <div class="kxs-addrow">
-            ${kxButtonHTML({ icon: 'camera', label: 'Bloque con foto', size: 'lg', attrs: { 'data-kxs': 'add-block', 'data-photo': '1' } })}
+            ${kxButtonHTML({ icon: 'camera', label: s.climb === 'via' ? 'Vía con foto' : 'Bloque con foto', size: 'lg', attrs: { 'data-kxs': 'add-block', 'data-photo': '1' } })}
             ${kxButtonHTML({ icon: 'plus', label: 'Sin foto', variant: 'secondary', size: 'lg', attrs: { 'data-kxs': 'add-block' } })}
           </div>
           <div class="kxs-field">
@@ -361,11 +382,15 @@ const KruxSessionUI = (() => {
           ${kxSectionHTML({
             title: 'Bloques y vías', meta: String(st.routes), cls: 'kxs-sec',
             body: entries.length
-              ? `<div class="kxs-entries">${entries.map(e => kxsEntryRowHTML(e)).join('')}</div>`
+              ? `<div class="kxs-entries">${entries.map(e => kxsEntryRowHTML(e, { edit: true })).join('')}</div>`
               : '<p class="kxs-empty">Aún no has registrado nada. Pulsa «Bloque con foto» para hacer la foto y marcar las presas, o «Sin foto» para anotarlo rápido.</p>'
           })}`,
         foot: kxButtonHTML({ icon: paused ? 'play' : 'pause', label: paused ? 'Reanudar' : 'Pausar', variant: 'secondary', size: 'lg', attrs: { 'data-kxs': 'toggle' } })
-          + kxButtonHTML({ icon: 'circleCheck', label: 'Finalizar', size: 'lg', attrs: { 'data-kxs': 'confirm-finish' } })
+          + kxButtonHTML({ icon: 'circleCheck', label: 'Finalizar', size: 'lg', attrs: { 'data-kxs': 'confirm-finish' } }),
+        after(root) {
+          const seg = root.querySelector('#kxs-climb-live');
+          if (seg) kxBindSegmented(seg, (v) => { try { localStorage.setItem('kxs-gym-climb', v); } catch (_) {} S().setClimb(v); });
+        }
       };
     },
 
@@ -441,7 +466,7 @@ const KruxSessionUI = (() => {
             ${kxButtonHTML({ icon: 'instagram', label: 'Historia', variant: 'secondary', attrs: { 'data-kxs': 'story' } })}
             ${kxButtonHTML({ icon: s.postId ? 'check' : 'send', label: s.postId ? 'En el feed' : 'Publicar', variant: 'secondary', attrs: { 'data-kxs': 'publish' } })}
           </div>` : ''}
-          ${kxsSummaryBodyHTML(s, item.entries)}
+          ${kxsSummaryBodyHTML(s, item.entries, { edit: true })}
           ${history ? '' : '<button type="button" class="kxs-delete-link" data-kxs="delete">Borrar sesión</button>'}`,
         // En el historial, borrar va en el pie a la vista; al acabar una sesión queda como enlace discreto
         foot: history
@@ -520,8 +545,186 @@ const KruxSessionUI = (() => {
     } catch (e) { console.warn('[sesión] imagen:', e); }
   }
 
+  // ---------- Editar un ascenso de la sesión y resumen compartido por un compañero ----------
+  const gymGrades = (e) => {
+    const list = e.climbType === 'boulder' ? (typeof GYM_BOULDER_GRADES !== 'undefined' ? GYM_BOULDER_GRADES : [])
+      : (typeof GYM_VIA_GRADES !== 'undefined' ? GYM_VIA_GRADES : []);
+    const out = list.map(g => (typeof g === 'string' ? g : g.value || g.grade || g.label)).filter(Boolean);
+    if (e.grade && !out.includes(e.grade)) out.unshift(e.grade);
+    return out;
+  };
+  Object.assign(VIEWS, {
+    // ctx: { item, entry, back: { view, data } }
+    entry({ entry: e }) {
+      const gym = !!e.climbType && e.climbType !== 'outdoor';
+      const grades = gym ? gymGrades(e) : [];
+      return {
+        title: 'Editar ascenso',
+        meta: kxEsc([e.schoolName, kxsTime(e.at)].filter(Boolean).join(' · ')),
+        body: `${gym
+            ? `<div class="kxs-field">${kxFieldHTML({ id: 'kxs-e-name', label: 'Nombre', value: e.routeName || '', attrs: { maxlength: '120', autocomplete: 'off' } })}</div>
+               ${grades.length ? `<div class="kxs-field">${kxFieldHTML({ id: 'kxs-e-grade', label: 'Grado', type: 'select', value: e.grade || '', options: grades.map(g => ({ value: g, label: g })) })}</div>` : ''}`
+            : `<div class="kxs-field"><h3 class="kxs-label">Vía</h3><p class="kxs-lead">${kxEsc(e.routeName || 'Vía')}${e.grade ? ` · ${kxEsc(e.grade)}` : ''}</p></div>`}
+          <div class="kxs-field"><h3 class="kxs-label">Cómo la hiciste</h3>
+            ${kxSegmentedHTML({ items: KXS_STYLES.map(v => ({ value: v, label: KXS_STYLE_LABEL[v] })), value: e.style, label: 'Estilo', attrs: { id: 'kxs-e-style' } })}</div>
+          <div class="kxs-field">${kxFieldHTML({ id: 'kxs-e-tries', label: 'Intentos', type: 'number', value: String(e.tries || 1), attrs: { min: '1', max: '999', inputmode: 'numeric' } })}</div>
+          <div class="kxs-field">${kxFieldHTML({ id: 'kxs-e-notes', label: 'Notas', type: 'textarea', optional: true, value: e.notes || '', attrs: { maxlength: '1000', rows: '3' } })}</div>
+          ${!gym && e.routeId != null ? `<button type="button" class="kxs-delete-link" data-kxs="goto-entry">Ver la vía en el mapa</button>` : ''}`,
+        foot: kxButtonHTML({ label: 'Cancelar', variant: 'secondary', size: 'lg', attrs: { 'data-kxs': 'entry-back' } })
+          + kxButtonHTML({ icon: 'check', label: 'Guardar', size: 'lg', attrs: { 'data-kxs': 'entry-save' } }),
+        after(root) {
+          const seg = root.querySelector('#kxs-e-style');
+          if (seg) kxBindSegmented(seg, (v) => { ctx.style = v; });
+        }
+      };
+    },
+
+    // Sesión de un compañero en la que apareces: su lista entera y, en cada vía, cómo la hiciste tú
+    shared({ loading, error, owner, info, entries = [], mine }) {
+      if (loading) return { title: 'Sesión compartida', body: kxSkeletonHTML('rows') };
+      if (error) return { title: 'Sesión compartida', body: `<p class="kxs-empty">${kxEsc(error)}</p>`, foot: kxButtonHTML({ label: 'Cerrar', variant: 'secondary', size: 'lg', attrs: { 'data-kx-close': true } }) };
+      const done = entries.filter(e => mine.has(e.ascentId)).length;
+      return {
+        title: `Sesión de ${owner.name}`,
+        meta: kxEsc([info.schoolName, info.startedAt ? kxsDate(info.startedAt) : ''].filter(Boolean).join(' · ')),
+        body: `<p class="kxs-lead">Toca el estilo de cada vía para marcar cómo la hiciste tú: se guarda en tu registro. «No la hice» la quita.</p>
+          ${kxSectionHTML({ title: 'Bloques y vías', meta: `${done}/${entries.length} en tu registro`, id: 'kxs-list',
+            body: entries.length ? `<div class="kxs-entries">${entries.map(e => kxsEntryRowHTML(e, { pick: { value: (mine.get(e.ascentId) || {}).style || '' } })).join('')}</div>`
+              : '<p class="kxs-empty">Esta sesión no tiene ascensos.</p>' })}`,
+        foot: kxButtonHTML({ label: 'Cerrar', variant: 'secondary', size: 'lg', attrs: { 'data-kx-close': true } })
+      };
+    }
+  });
+
+  // Sesión y ascenso que se están editando según la vista
+  const itemOfView = () => (view === 'active' ? S().get() : view === 'summary' || view === 'entry' ? ctx.item : null);
+  function entryBack() {
+    const b = ctx.back || { view: 'active', data: {} };
+    if (b.view === 'active' && !S().isActive()) { close(); return; }
+    setView(b.view, { ...b.data, keepScroll: true });
+  }
+
+  async function openShared({ ownerId, sessionId, ownerName = '' }) {
+    if (!signedIn()) { toast('Inicia sesión para ver la sesión', 'info'); return; }
+    const owner = { id: ownerId, name: ownerName || 'tu compañero' };
+    setView('shared', { loading: true });
+    const meUid = firebase.auth().currentUser.uid;
+    try {
+      const [own, mineSnap, blocks] = await Promise.all([
+        db.collection('ascents').where('userId', '==', ownerId).where('sessionId', '==', sessionId).get(),
+        db.collection('ascents').where('userId', '==', meUid).where('sourceSessionId', '==', sessionId).get(),
+        db.collection('gym_blocks_public').where('userId', '==', ownerId).get().catch(() => null)
+      ]);
+      const thumbs = new Map();
+      if (blocks) blocks.docs.forEach(d => { const b = d.data(); if (b.ascentId) thumbs.set(b.ascentId, b.thumbUrl || b.photoUrl); });
+      const ms = v => (v && v.toMillis ? v.toMillis() : null);
+      const entries = own.docs.map(d => {
+        const a = d.data();
+        return {
+          ascentId: d.id, routeId: a.routeId, routeName: a.routeName, grade: a.grade || '', style: a.style, sector: a.sector || '',
+          schoolId: a.schoolId, schoolName: a.schoolName, schoolCity: a.schoolCity || '', climbType: a.climbType || '',
+          at: ms(a.loggedAt) || ms(a.date) || 0, date: a.date && a.date.toDate ? a.date.toDate() : null, thumbUrl: thumbs.get(d.id) || ''
+        };
+      }).sort((x, y) => x.at - y.at);
+      if (!owner.name || owner.name === 'tu compañero') { const n = own.docs[0] && own.docs[0].data().userName; if (n) owner.name = n; }
+      const mine = new Map(mineSnap.docs.map(d => [d.data().sourceAscentId, { id: d.id, ...d.data() }]));
+      const first = entries[0] || {};
+      if (view !== 'shared') return;   // se cerró mientras cargaba
+      setView('shared', { owner, sessionId, info: { schoolName: first.schoolName || '', startedAt: first.at || 0 }, entries, mine });
+    } catch (e) {
+      console.warn('[sesión] sesión compartida:', e);
+      setView('shared', { error: navigator.onLine === false ? 'Sin conexión: ábrela cuando tengas cobertura.' : 'No se pudo cargar la sesión.' });
+    }
+  }
+
+  // Compañero: marca cómo hizo una vía de la sesión compartida (crea, cambia o quita su propio ascenso)
+  async function pickShared(sel) {
+    const e = ctx.entries.find(x => x.ascentId === sel.dataset.a);
+    if (!e) return;
+    const v = sel.value, mine = ctx.mine.get(e.ascentId);
+    sel.disabled = true;
+    try {
+      if (!v) {
+        if (mine && typeof deleteAscent === 'function' && await deleteAscent(mine.id, e.schoolId, e.routeId)) ctx.mine.delete(e.ascentId);
+      } else if (mine) {
+        await db.collection('ascents').doc(mine.id).update({ style: v, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        mine.style = v;
+        toast('Estilo actualizado en tu registro', 'success');
+      } else if (typeof logAscent === 'function') {
+        const id = db.collection('ascents').doc().id;
+        const day = e.date ? kxLocalISODate(e.date) : kxLocalISODate(new Date(e.at || Date.now()));
+        const ok = await logAscent({
+          id, schoolId: e.schoolId, schoolName: e.schoolName, routeId: e.routeId, routeName: e.routeName, grade: e.grade, sector: e.sector,
+          style: v, date: day, tries: 1, rating: 0, notes: '', ...(e.climbType ? { climbType: e.climbType } : {}), ...(e.schoolCity ? { schoolCity: e.schoolCity } : {}),
+          taggedBy: ctx.owner.id, sourceAscentId: e.ascentId, sourceSessionId: ctx.sessionId
+        });
+        if (ok) { ctx.mine.set(e.ascentId, { id, style: v }); toast(ok === 'queued' ? 'Guardado en el móvil: se subirá con cobertura' : 'Añadido a tu registro', 'success'); }
+      }
+    } catch (err) {
+      console.error('[sesión] marcar ascenso compartido:', err);
+      toast('No se pudo guardar', 'error');
+    }
+    if (view === 'shared') setView('shared', { ...ctx, keepScroll: true });
+    if (typeof loadActivityData === 'function') loadActivityData();
+  }
+
+  // Autor: cambia el estilo desde el desplegable de la fila
+  async function pickOwn(sel) {
+    const item = itemOfView();
+    if (!item) return;
+    sel.disabled = true;
+    try {
+      await S().editEntry(item, sel.dataset.a, { style: sel.value });
+      toast('Ascenso actualizado', 'success');
+    } catch (err) {
+      console.error('[sesión] editar estilo:', err);
+      toast(navigator.onLine === false ? 'Sin conexión: inténtalo con cobertura' : 'No se pudo guardar', 'error');
+    }
+    if (view === 'summary') setView('summary', { item: ctx.item, history: ctx.history, keepScroll: true });
+    else if (view === 'active' && S().isActive()) setView('active', { keepScroll: true });
+  }
+
+  function onChange(e) {
+    const sel = e.target.closest('[data-kxs-style]');
+    if (!sel) return;
+    if (view === 'shared') pickShared(sel); else pickOwn(sel);
+  }
+
   // ---------- Acciones ----------
   const ACTIONS = {
+    'edit-entry'(btn) {
+      const item = itemOfView();
+      const entry = item && item.entries.find(x => x.ascentId === btn.dataset.a);
+      if (!entry) return;
+      const back = view === 'active' ? { view: 'active', data: {} } : { view: 'summary', data: { item, history: ctx.history } };
+      setView('entry', { item, entry, back, style: entry.style });
+    },
+    'entry-back'() { entryBack(); },
+    async 'entry-save'(btn) {
+      if (btn.getAttribute('aria-busy') === 'true') return;
+      btn.setAttribute('aria-busy', 'true');
+      const val = id => { const f = el.querySelector(id); return f ? f.value : undefined; };
+      const patch = { style: ctx.style, tries: val('#kxs-e-tries'), notes: val('#kxs-e-notes') };
+      if (val('#kxs-e-name') !== undefined) patch.routeName = val('#kxs-e-name');
+      if (val('#kxs-e-grade') !== undefined) patch.grade = val('#kxs-e-grade');
+      try {
+        await S().editEntry(ctx.item, ctx.entry.ascentId, patch);
+        toast('Ascenso actualizado', 'success');
+        entryBack();
+      } catch (err) {
+        console.error('[sesión] editar ascenso:', err);
+        btn.removeAttribute('aria-busy');
+        toast(navigator.onLine === false ? 'Sin conexión: inténtalo con cobertura' : 'No se pudo guardar', 'error');
+      }
+    },
+    'goto-entry'() {
+      const entry = ctx.entry;
+      if (!entry) return;
+      close();
+      const prev = typeof mlCurrentSchool !== 'undefined' ? mlCurrentSchool : null;
+      if (prev !== entry.schoolId) toast(`Abre ${entry.schoolName || 'la escuela'} en el mapa para ver la vía`, 'info');
+      else if (typeof mlHighlightRouteOnMap === 'function') mlHighlightRouteOnMap(entry.routeId);
+    },
     'choose-live'() { startType = 'gym'; setView('start', { companions: startPeers }); },
     'choose-log'() { close(); if (typeof openNewGymAscent === 'function') openNewGymAscent(); },
     type(btn) {
@@ -537,7 +740,7 @@ const KruxSessionUI = (() => {
       if (!item || typeof openNewGymAscent !== 'function') return;
       const s = item.session;
       close();
-      openNewGymAscent({ gymId: s.schoolId, gymName: s.schoolName, sessionId: s.id, companions: s.companions || [], pickPhoto: btn.dataset.photo === '1' });
+      openNewGymAscent({ gymId: s.schoolId, gymName: s.schoolName, sessionId: s.id, companions: s.companions || [], gtype: s.climb === 'via' ? 'via' : 'boulder', pickPhoto: btn.dataset.photo === '1' });
     },
     gps(btn) {
       gpsToggle = btn.getAttribute('aria-checked') !== 'true';
@@ -554,7 +757,7 @@ const KruxSessionUI = (() => {
         const gym = startType === 'gym';
         if (gym && !startGym) { btn.removeAttribute('aria-busy'); toast('Elige el rocódromo en el que estás', 'warning'); return; }
         const session = await S().start(gym
-          ? { type: 'gym', schoolId: startGym.id, schoolName: startGym.name, companions: startPeers }
+          ? { type: 'gym', schoolId: startGym.id, schoolName: startGym.name, companions: startPeers, climb: startClimb }
           : { gps: gpsToggle });
         gpsToggle = false;
         if (gym) { startPeers = []; setView('active'); toast('Sesión de rocódromo iniciada', 'success'); refreshGymHub(); return; }
@@ -583,16 +786,6 @@ const KruxSessionUI = (() => {
       const item = await S().finish();
       if (!item) { close(); return; }
       setView('summary', { item });
-    },
-
-    goto(btn) {
-      const item = S().get();
-      const entry = item && item.entries[Number(btn.dataset.i)];
-      if (!entry) return;
-      close();
-      const prev = typeof mlCurrentSchool !== 'undefined' ? mlCurrentSchool : null;
-      if (prev !== entry.schoolId) toast(`Abre ${entry.schoolName || 'la escuela'} en el mapa para ver la vía`, 'info');
-      else if (typeof mlHighlightRouteOnMap === 'function') mlHighlightRouteOnMap(entry.routeId);
     },
 
     async peers(btn) {
@@ -922,7 +1115,7 @@ const KruxSessionUI = (() => {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
-  return { mountMap, openStart, openActive, openGymChoice, openRegister, openSummary, refreshGymHub, close, isOpen, _views: () => VIEWS };
+  return { mountMap, openStart, openActive, openGymChoice, openRegister, openSummary, openShared, refreshGymHub, close, isOpen, _views: () => VIEWS };
 })();
 
 window.KruxSessionUI = KruxSessionUI;

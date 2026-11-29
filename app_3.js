@@ -4126,6 +4126,7 @@ function initNotifications() {
         return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg>';
       case 'ascent_tag':
       case 'ascent_tag_ok':
+      case 'session_shared':
         return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 3 4 8 5-5 5 15H2L8 3z"></path></svg>';
       default:
         return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"></circle></svg>';
@@ -4313,7 +4314,18 @@ function initNotifications() {
 window.handleNotificationClick = async function (notificationId, type, fromUserId, postId, commentId, replyId) {
   document.getElementById('notification-dropdown')?.classList.add('hidden');
   if (typeof window.markNotificationRead === 'function') window.markNotificationRead(notificationId);
-  if (type === 'follow' && fromUserId) {
+  if (type === 'session_shared' && fromUserId) {
+    // Sesión de un compañero: se abre su resumen para marcar cómo hiciste cada vía
+    try {
+      const snap = await db.collection('users').doc(currentUser.uid).collection('notifications').doc(notificationId).get();
+      const n = snap.exists ? snap.data() : null;
+      if (n && n.sessionId && window.KruxSessionUI) KruxSessionUI.openShared({ ownerId: fromUserId, sessionId: n.sessionId, ownerName: n.fromUserName || '' });
+      else showToast('Esta sesión ya no está disponible', 'info');
+    } catch (e) {
+      console.warn('[Notificaciones] sesión compartida:', e);
+      showToast('No se pudo abrir la sesión', 'error');
+    }
+  } else if (type === 'follow' && fromUserId) {
     openPublicProfile(fromUserId);
   } else if (postId && typeof openPostModal === 'function') {
     // For all post-related notifications (comment, reply, like, mention),

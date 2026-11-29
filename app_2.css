@@ -36436,3 +36436,50 @@ body.kxb-ed-open, body.kxb-view-open { overflow: hidden; }
 .image-lightbox-eye.is-off .lb-eye-slash { display: block; }
 /* Vídeo: sin ojo */
 .image-lightbox-modal.is-video .image-lightbox-eye { display: none; }
+
+/* Ficha del rocódromo: «Bloques y vías» de la comunidad (gym-blocks.js) */
+.kxb-gfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.kxb-chips { display: flex; gap: 8px; overflow-x: auto; }
+.kxb-chip { min-height: 36px; padding: 0 12px; font-size: var(--kx-fs-meta); }
+.kxb-chip-n { font-variant-numeric: tabular-nums; opacity: 0.7; }
+.kxb-gsel select {
+  min-height: 36px; padding: 0 12px; border: 1px solid var(--kx-line); border-radius: var(--kx-radius-pill);
+  background: var(--kx-surface); color: var(--kx-ink-2); font-family: var(--kx-font); font-size: var(--kx-fs-meta); font-weight: var(--kx-fw-strong);
+}
+.kxb-grid--gym { margin-top: 0; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.kxb-more { margin-top: 12px; }
+
+/* Visor: mostrar el bloque propio en la ficha del rocódromo */
+.kxb-view-switch { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--kx-radius-sm); background: rgba(255, 255, 255, 0.06); cursor: pointer; }
+.kxb-view-switch input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--kx-coral); }
+.kxb-view-switch span { display: flex; flex-direction: column; gap: 2px; }
+.kxb-view-switch strong { font-size: var(--kx-fs-body); font-weight: var(--kx-fw-strong); color: #F1F3EF; }
+.kxb-view-switch small { font-size: var(--kx-fs-caption); color: rgba(241, 243, 239, 0.6); line-height: 1.35; }
+
+/* Sesión de rocódromo: boulder o vías (preselección al registrar) */
+#kx-sess-sheet #kxs-climb-live { margin: 0 0 10px; }
+
+/* Sesión: filas editables (el cuerpo abre la edición; el estilo es un desplegable con forma de etiqueta) */
+.kxs-entry--edit, .kxs-entry--pick { grid-template-columns: minmax(0, 1fr) auto; }
+.kxs-entry--edit:has(.kxs-entry-thumb), .kxs-entry--pick:has(.kxs-entry-thumb) { grid-template-columns: minmax(0, 1fr) auto; }
+.kxs-entry-main {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-width: 0; min-height: 44px;
+  margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; box-shadow: none; transform: none;
+}
+.kxs-entry-main:not(:has(.kxs-entry-thumb)) { grid-template-columns: auto minmax(0, 1fr); }
+button.kxs-entry-main { cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: var(--kx-radius-sm); }
+button.kxs-entry-main:active { background: var(--kx-stone-card); }
+button.kxs-entry-main:focus-visible { outline: 2px solid var(--kx-forest); outline-offset: 2px; }
+.kxs-style-pick {
+  position: relative; display: inline-flex; align-items: center; min-height: 36px; border-radius: var(--kx-radius-pill);
+  background: var(--kx-sage); color: var(--kx-forest);
+}
+.kxs-style-pick.is-project { background: var(--kx-stone-card); color: var(--kx-ink-2); }
+.kxs-style-pick.is-none { background: transparent; color: var(--kx-ink-3); box-shadow: inset 0 0 0 1px var(--kx-line); }
+.kxs-style-pick select {
+  -webkit-appearance: none; appearance: none; min-height: 36px; margin: 0; padding: 0 28px 0 12px; border: 0; border-radius: inherit;
+  background: transparent; color: inherit; font-family: var(--kx-font); font-size: var(--kx-fs-caption); font-weight: 600; cursor: pointer;
+}
+.kxs-style-pick select:focus-visible { outline: 2px solid var(--kx-forest); outline-offset: 2px; }
+.kxs-style-pick select:disabled { opacity: 0.6; }
+.kxs-style-pick .kx-ic { position: absolute; right: 10px; pointer-events: none; }

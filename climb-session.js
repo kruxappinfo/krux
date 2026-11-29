@@ -45,12 +45,14 @@ function kxsFormatDuration(ms) {
 }
 
 // type: 'rock' (roca, desde el mapa) o 'gym' (rocódromo: sin GPS, con el rocódromo y los compañeros elegidos al empezar)
-function kxsNewSession({ id, now, gps = false, schoolId = '', schoolName = '', type = 'rock', companions = [] }) {
+function kxsNewSession({ id, now, gps = false, schoolId = '', schoolName = '', type = 'rock', companions = [], climb = '' }) {
   const gym = type === 'gym';
   return {
     id, type: gym ? 'gym' : 'rock', status: 'active', companions: (companions || []).slice(0, 10), startedAt: now, endedAt: null, pauses: [], activeMs: 0,
     gps: { enabled: !gym && !!gps, status: !gym && gps ? 'pending' : 'off', distanceM: 0 },
-    schoolId: schoolId || '', schoolName: schoolName || '', ascentIds: [], stats: null, rev: 1, updatedAt: now
+    schoolId: schoolId || '', schoolName: schoolName || '', ascentIds: [], stats: null, rev: 1, updatedAt: now,
+    // Rocódromo: lo que se va a escalar (boulder | via), preseleccionado al registrar. Solo en el móvil, no se sube.
+    ...(gym ? { climb: climb === 'via' ? 'via' : 'boulder' } : {})
   };
 }
 
@@ -318,6 +320,37 @@ function kxsAscentPayload(entry, sessionId) {
   };
 }
 
+// Campos de un ascenso de sesión que se pueden corregir después (mismos nombres que en ascents)
+const KXS_EDIT_FIELDS = ['routeName', 'grade', 'style', 'tries', 'rating', 'notes'];
+function kxsEntryEdits(e) {
+  const out = {};
+  KXS_EDIT_FIELDS.forEach(k => { if (e[k] !== undefined) out[k] = e[k]; });
+  return out;
+}
+// Normaliza lo que se corrige de un ascenso: solo campos conocidos y con su forma
+function kxsCleanEdit(patch, entry) {
+  const out = {};
+  if (!patch) return out;
+  if (KXS_STYLES.includes(patch.style)) out.style = patch.style;
+  if ('grade' in patch) out.grade = String(patch.grade || '').slice(0, 12);
+  if ('routeName' in patch) { const n = String(patch.routeName || '').trim().slice(0, 120); if (n) out.routeName = n; }
+  if ('tries' in patch) out.tries = Math.max(1, Math.min(999, parseInt(patch.tries, 10) || 1));
+  if ('rating' in patch) out.rating = [1, 2, 3, 4, 5].includes(Number(patch.rating)) ? Number(patch.rating) : 0;
+  if ('notes' in patch) out.notes = String(patch.notes || '').slice(0, 1000);
+  Object.keys(out).forEach(k => { if (entry && entry[k] === out[k]) delete out[k]; });
+  return out;
+}
+
+// Estadísticas de una sesión ya cerrada tras corregir un ascenso: conserva las calorías y, si los metros no se
+// conocen (ascensos leídos de Firestore), los que se calcularon al cerrarla
+function kxsRestat(prev, entries) {
+  const st = kxsStats(entries);
+  const old = prev || {};
+  if (!entries.some(e => e.meters > 0) && old.meters > 0) Object.assign(st, { meters: old.meters, metersKnown: old.metersKnown, metersUnknown: old.metersUnknown });
+  if (old.kcal) st.kcal = old.kcal;
+  return st;
+}
+
 // ============================================
 // ÍNDICE DE VÍAS DE LA ESCUELA (longitudes) — compartido con Actividad
 // ============================================
@@ -424,6 +457,13 @@ const KruxSession = (() => {
         e.synced = true; uploaded++;
         persist();
       }
+      // Correcciones de ascensos ya subidos (editados sin conexión o mientras se subían)
+      for (const e of item.entries) {
+        if (!e.synced || !e.edited) continue;
+        await db.collection('ascents').doc(e.ascentId).update({ ...kxsEntryEdits(e), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        e.edited = false; uploaded++;
+        persist();
+      }
     } finally { if (uploaded) emit('synced'); }   // Actividad vuelve a leer los ascensos
     if (item.dirty) {
       const rev = item.session.rev;
@@ -450,6 +490,27 @@ const KruxSession = (() => {
   const scheduleFlush = (ms = 600) => { clearTimeout(flushTimer); flushTimer = setTimeout(flush, ms); };
 
   function touch(item) { item.dirty = true; persist(); emit('change'); scheduleFlush(); }
+
+  // ---- Compañeros: al finalizar, un aviso por persona con la sesión entera (no uno por vía) ----
+  function sessionPeers(item) {
+    const set = new Set(item.session.companions || []);
+    item.entries.forEach(e => (e.companions || []).forEach(c => set.add(c)));
+    set.delete(uid);
+    return [...set].slice(0, 10);
+  }
+  async function notifyShared(item) {
+    const peers = sessionPeers(item);
+    if (!peers.length || !item.entries.length || typeof createNotification !== 'function') return;
+    const s = item.session;
+    // Los compañeros leen los ascensos de la sesión: se espera (poco) a que estén subidos
+    for (let i = 0; i < 20 && item.entries.some(e => !e.synced); i++) await new Promise(r => setTimeout(r, 3000));
+    const n = item.entries.length;
+    const where = s.schoolName ? ` en <strong>${String(s.schoolName).replace(/[<>]/g, '')}</strong>` : '';   // la campana escapa el texto
+    const text = `ha compartido contigo la sesión${where} (${n} ${n === 1 ? 'ascenso' : 'ascensos'}). Marca cómo hiciste cada una.`;
+    await Promise.all(peers.map(p => createNotification(p, 'session_shared', text, {
+      resourceId: s.id, sessionId: s.id, sessionType: s.type, schoolName: s.schoolName || '', startedAt: s.startedAt
+    }).catch(err => console.warn('[sesión] aviso al compañero no enviado:', err))));
+  }
 
   // ---- Seguimiento entre dispositivos ----
   function stopRemoteWatch() { if (unsub) { unsub(); unsub = null; } }
@@ -634,7 +695,7 @@ const KruxSession = (() => {
       await recover();
     },
 
-    async start({ gps = false, schoolId = '', schoolName = '', type = 'rock', companions = [] } = {}) {
+    async start({ gps = false, schoolId = '', schoolName = '', type = 'rock', companions = [], climb = '' } = {}) {
       if (!uid) throw Object.assign(new Error('auth'), { code: 'auth' });
       if (state.active) throw Object.assign(new Error('exists'), { code: 'exists' });
       // Con conexión, no se crea una segunda sesión si ya hay una activa en otro dispositivo (espera máx. 4 s)
@@ -644,7 +705,7 @@ const KruxSession = (() => {
         clearTimeout(waitT);
         if (other[0]) throw Object.assign(new Error('remote-active'), { code: 'remote-active', session: other[0] });
       }
-      const session = kxsNewSession({ id: col().doc().id, now: nowMs(), gps, schoolId, schoolName, type, companions });
+      const session = kxsNewSession({ id: col().doc().id, now: nowMs(), gps, schoolId, schoolName, type, companions, climb });
       state.active = { session, entries: [], track: [], dirty: true };
       persist(); emit('change'); scheduleFlush(0);
       watchRemote();
@@ -658,6 +719,14 @@ const KruxSession = (() => {
       if (!item) return;
       item.session.companions = (list || []).slice(0, 10);
       item.session.rev++; touch(item);
+    },
+
+    // Boulder o vía en la sesión de rocódromo (no cambia nada en Firestore: solo la preselección al registrar)
+    setClimb(climb) {
+      const item = state.active;
+      if (!item || item.session.type !== 'gym') return;
+      item.session.climb = climb === 'via' ? 'via' : 'boulder';
+      persist(); emit('change');
     },
 
     pause() {
@@ -735,6 +804,7 @@ const KruxSession = (() => {
       state.active = null;
       finishing = false;
       persist(); emit('change'); scheduleFlush(0);
+      notifyShared(item);
       return item;
     },
 
@@ -785,6 +855,37 @@ const KruxSession = (() => {
       const local = state.finished.find(f => f.session.id === sessionId);
       if (local) { local.session.postId = postId || null; persist(); }
       await col().doc(sessionId).set({ postId: postId || null }, { merge: true });
+    },
+
+    // Corrige un ascenso de una sesión (en curso, cerrada en este móvil o leída del historial). item: { session, entries }.
+    // Lo local se guarda al instante y se sube con la sincronización; lo del historial se escribe directamente.
+    async editEntry(item, ascentId, patch) {
+      const e = item && item.entries.find(x => x.ascentId === ascentId);
+      if (!e || !uid) return false;
+      const clean = kxsCleanEdit(patch, e);
+      if (!Object.keys(clean).length) return true;
+      const local = item === state.active || state.finished.includes(item);
+      if (!local) {
+        await db.collection('ascents').doc(ascentId).update({ ...clean, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+      }
+      Object.assign(e, clean);
+      if (item.session.status === 'finished') item.session.stats = kxsRestat(item.session.stats, item.entries);
+      if (local) {
+        if (e.synced) e.edited = true;
+        item.session.rev++; item.dirty = true;
+        persist(); emit('change'); scheduleFlush(0);
+      } else {
+        await col().doc(item.session.id).set({ stats: item.session.stats, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true })
+          .catch(err => console.warn('[sesión] estadísticas sin actualizar:', err && err.code || err));
+        emit('synced');
+      }
+      // El bloque con foto (y su copia en la ficha del rocódromo) lleva el mismo nombre y grado
+      if (e.blockId && (clean.grade !== undefined || clean.routeName !== undefined) && typeof KruxGymBlocksData !== 'undefined') {
+        const b = { ...(clean.grade !== undefined ? { grade: clean.grade } : {}), ...(clean.routeName !== undefined ? { name: clean.routeName } : {}) };
+        KruxGymBlocksData.save(uid, e.blockId, b).catch(() => {});
+        KruxGymBlocksData.pubCol().doc(e.blockId).update({ ...b, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => {});
+      }
+      return true;
     },
 
     // Adopta la sesión activa de otro dispositivo (tras un conflicto al iniciar)

@@ -497,7 +497,7 @@ const KruxGymSheet = (() => {
     if (rep) renderProposal();
     bindStage();
     bindFacilities();
-    // Bloques propios en este rocódromo (gym-blocks.js): se rellenan cuando llegan
+    // «Bloques y vías» de este rocódromo (gym-blocks.js): se rellenan cuando llegan
     if (view === 'info' && window.KruxGymBlocks) KruxGymBlocks.hydrateGymCard(body, gym);
     sheet.refresh();
   }
