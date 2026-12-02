@@ -64,7 +64,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <!-- CSS with cache busting -->
-  <link rel="stylesheet" href="./app_2.css?v=287" />
+  <link rel="stylesheet" href="./app_2.css?v=288" />
 
   <!-- Capacitor - debe cargarse primero para detectar plataforma -->
 
@@ -124,13 +124,15 @@
   <script defer src="./train-catalog-data.js?v=2"></script>
   <script defer src="./train-exercises.js?v=3"></script>
   <script defer src="./train-plans.js?v=4"></script>
-  <script defer src="./app_3.js?v=159"></script>
+  <script defer src="./app_3.js?v=160"></script>
   <script defer src="./activity-ui.js?v=11"></script>
-  <script defer src="./train-library.js?v=4"></script>
-  <script defer src="./train-plans-ui.js?v=2"></script>
+  <script defer src="./train-library.js?v=5"></script>
+  <script defer src="./train-plans-ui.js?v=3"></script>
   <script defer src="./train-profile.js?v=4"></script>
-  <script defer src="./train-recommender.js?v=4"></script>
-  <script defer src="./train-coach-ui.js?v=16"></script>
+  <script defer src="./train-recommender.js?v=6"></script>
+  <script defer src="./train-methods-data.js?v=1"></script>
+  <script defer src="./train-tests.js?v=1"></script>
+  <script defer src="./train-coach-ui.js?v=18"></script>
   <script defer src="./train-hub-ui.js?v=2"></script>
   <script defer src="./train-mental-data.js?v=1"></script>
   <script defer src="./train-mental-ops.js?v=1"></script>
@@ -1131,9 +1133,9 @@
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="8" y1="2.5" x2="8" y2="5.5"/><line x1="16" y1="2.5" x2="16" y2="5.5"/><line x1="12" y1="13" x2="12" y2="18"/><line x1="9.5" y1="15.5" x2="14.5" y2="15.5"/></svg>
                   Crear plan
                 </button>
-                <button class="train-gear-item" id="train-gear-wizard" role="menuitem">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.7 1.8L21.5 17.5l-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/></svg>
-                  Crear con asistente
+                <button class="train-gear-item" id="train-gear-tests" role="menuitem">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2 1.5M9.5 3h5M12 3v3.5"/></svg>
+                  Tests de nivel
                 </button>
                 <button class="train-gear-item" id="train-gear-edit" role="menuitem">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
@@ -4269,7 +4271,6 @@
     </div>
   </div>
   <div id="ex-library-modal" class="plan-editor-modal xl-modal hidden" role="dialog" aria-modal="true" aria-label="Ejercicios"></div>
-  <div id="plan-wizard-modal" class="plan-editor-modal xl-modal hidden" role="dialog" aria-modal="true" aria-label="Asistente de planes"></div>
   <div id="coach-modal" class="plan-editor-modal xl-modal hidden" role="dialog" aria-modal="true" aria-label="Perfil del escalador"></div>
   <div id="mental-modal" class="plan-editor-modal xl-modal hidden" role="dialog" aria-modal="true" aria-label="Biblioteca mental"></div>
   <div id="my-plans-modal" class="plan-editor-modal xl-modal hidden" role="dialog" aria-modal="true" aria-label="Mis planes"></div>

@@ -26722,11 +26722,11 @@ body.kx-sheet-open #feed-view .feed-container {
 #ex-editor-sheet,
 #plan-editor-modal,
 #ex-library-modal,
-#plan-wizard-modal,
 #my-plans-modal,
 #coach-modal,
 #mental-modal,
 #coach-welcome,
+#new-plan-sheet,
 #ex-guide-sheet {
   --tr-bg: var(--kx-chalk, #F7F6F0);
   --tr-surface: var(--kx-surface, #FFFFFF);
@@ -28101,7 +28101,7 @@ body.session-open #confirm-modal.modal { z-index: 100010; }
   .session-modal:not(.hidden) { animation: none; }}
 
 /* Entrena no hereda el estilo global de <button> (fondo, sombra, salto al pasar el ratón) */
-:where(#train-view, #session-modal, #ex-editor-sheet, #plan-editor-modal, #ex-library-modal, #plan-wizard-modal, #my-plans-modal, #coach-modal, #mental-modal, #ex-guide-sheet) button {
+:where(#train-view, #session-modal, #ex-editor-sheet, #plan-editor-modal, #ex-library-modal, #plan-wizard-modal, #my-plans-modal, #coach-modal, #mental-modal, #new-plan-sheet, #ex-guide-sheet) button {
   min-height: 0;
   border: 0;
   box-shadow: none;
@@ -28109,8 +28109,8 @@ body.session-open #confirm-modal.modal { z-index: 100010; }
   will-change: auto;
   transform: none;
 }
-:where(#train-view, #session-modal, #ex-editor-sheet, #plan-editor-modal, #ex-library-modal, #plan-wizard-modal, #my-plans-modal, #coach-modal, #mental-modal, #ex-guide-sheet) button:hover { transform: none; box-shadow: none; }
-:where(#train-view, #session-modal, #ex-editor-sheet, #plan-editor-modal, #ex-library-modal, #plan-wizard-modal, #my-plans-modal, #coach-modal, #mental-modal, #ex-guide-sheet) button:disabled:hover { transform: none; }
+:where(#train-view, #session-modal, #ex-editor-sheet, #plan-editor-modal, #ex-library-modal, #plan-wizard-modal, #my-plans-modal, #coach-modal, #mental-modal, #new-plan-sheet, #ex-guide-sheet) button:hover { transform: none; box-shadow: none; }
+:where(#train-view, #session-modal, #ex-editor-sheet, #plan-editor-modal, #ex-library-modal, #plan-wizard-modal, #my-plans-modal, #coach-modal, #mental-modal, #new-plan-sheet, #ex-guide-sheet) button:disabled:hover { transform: none; }
 
 /* :hover global pinta de blanco: cada control conserva su propio fondo (también en iOS tras tocar) */
 .train-day:not(.is-selected):hover,
@@ -28670,6 +28670,16 @@ body.xg-open { overflow: hidden; }
 .cx-btn--ghost { --xb: transparent; color: var(--tr-ink-2); }
 .cx-skip { align-self: center; min-height: 44px; padding: 0 10px; margin-left: auto; background: none; color: var(--tr-ink-2); font-size: 0.875rem; font-weight: 700; }
 .cx-field { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+/* Tests de nivel (train-coach-ui.js · tk-*) */
+.tk-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; }
+.tk-row .cx-field { margin-top: 8px; }
+.tk-steps { margin: 6px 0 12px; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 6px; color: var(--tr-ink-2); font-size: 0.9375rem; line-height: 1.45; }
+.tk-clock-card { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.tk-clock { display: block; font-size: 3.25rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--tr-ink); }
+.tk-clock--rest { font-size: 2.25rem; color: var(--tr-ink-2); }
+.tk-clock-card .cx-field, .tk-clock-card .cx-rows { width: 100%; text-align: left; }
+.tk-go { margin-top: 4px; }
+.cx-btn:disabled { opacity: 0.4; box-shadow: none; cursor: not-allowed; }
 .cx-field:first-of-type { margin-top: 8px; }
 .cx-select, .cx-input {
   width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--tr-line); border-radius: 14px;
@@ -29115,6 +29125,22 @@ html.cw-lock, html.cw-lock body { overflow: hidden; }
 /* Entrenamiento mental en el cuestionario */
 .cx-ask-note { display: flex; gap: 12px; align-items: center; margin: 0; padding: 14px 16px; border-radius: 18px; background: var(--tr-green-wash); color: var(--tr-ink-2); font-size: 0.9375rem; line-height: 1.4; }
 .cx-ask-note svg { flex: none; color: var(--tr-green); }
+
+/* Plan propuesto por el asistente */
+.cx-plan-notes { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 6px; font-size: 0.875rem; line-height: 1.45; color: var(--tr-ink-2); }
+
+/* Elegir cómo crear un plan: asistente o manual */
+#new-plan-sheet.pe-lib-sheet { position: fixed; z-index: 60001; }
+.kx-newplan-opts { display: flex; flex-direction: column; gap: 10px; }
+.kx-newplan-opt { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 14px 16px; border: 1.5px solid var(--tr-line); border-radius: 18px; background: var(--tr-surface); color: var(--tr-ink); font: inherit; text-align: left; cursor: pointer; transition: transform 0.15s var(--tr-ease), border-color 0.15s; }
+.kx-newplan-opt:active { transform: scale(0.98); }
+.kx-newplan-opt.is-main { border-color: var(--tr-green-ink); background: var(--tr-green-wash); }
+.kx-newplan-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--tr-fill); color: var(--tr-green-ink); }
+.kx-newplan-opt.is-main .kx-newplan-ic { background: var(--tr-green-btn); color: #fff; }
+.kx-newplan-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.kx-newplan-tx b { font-size: 1rem; }
+.kx-newplan-tx small { font-size: 0.8125rem; line-height: 1.4; color: var(--tr-ink-3); }
+.kx-newplan-tag { margin-left: 6px; padding: 2px 8px; border-radius: 99px; background: var(--tr-green-btn); color: #fff; font-size: 0.6875rem; font-weight: 700; vertical-align: 2px; }
 
 /* Rellenar el nivel con el registro de ascensos */
 #coach-modal .cx-wz .pe-card.cx-sync { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px; background: var(--tr-green-wash); }

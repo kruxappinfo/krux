@@ -345,6 +345,38 @@ service cloud.firestore {
         allow create, update: if isOwner(userId) && docId == 'current' && validMental(request.resource.data);
       }
 
+      // ───────── Entrena: comprobación previa y tests de nivel (datos personales: solo el propietario) ─────────
+      // Mes y año de nacimiento para saber si las suspensiones son adecuadas (menores de 18: no). Ver train-tests.js.
+      match /training_check/{docId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && docId == 'current'
+          && request.resource.data.keys().hasOnly(['schemaVersion', 'birthMonth', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['schemaVersion', 'birthMonth', 'updatedAt'])
+          && request.resource.data.schemaVersion == 1
+          && request.resource.data.birthMonth is string
+          && request.resource.data.birthMonth.matches('^(19[2-9][0-9]|20[0-9][0-9])-(0[1-9]|1[0-2])$')
+          && request.resource.data.updatedAt == request.time;
+      }
+      // Un documento por test hecho (o escrito a mano). No se editan: se borran y se repiten.
+      match /training_tests/{testId} {
+        function validTest(d) {
+          return d.keys().hasOnly(['schemaVersion', 'kind', 'dateKey', 'edgeMm', 'source', 'seconds', 'loadKg', 'bodyKg', 'createdAt'])
+            && d.keys().hasAll(['schemaVersion', 'kind', 'dateKey', 'edgeMm', 'source', 'createdAt'])
+            && d.schemaVersion == 1
+            && d.dateKey is string && d.dateKey.matches('^20[0-9]{2}-[0-1][0-9]-[0-3][0-9]$')
+            && d.edgeMm is int && d.edgeMm >= 6 && d.edgeMm <= 40
+            && d.source in ['test', 'manual']
+            && d.createdAt == request.time
+            && ((d.kind == 'hang-time' && d.seconds is number && d.seconds > 0 && d.seconds <= 600
+                   && !('loadKg' in d) && !('bodyKg' in d))
+                || (d.kind == 'max-load' && d.loadKg is number && d.loadKg >= -60 && d.loadKg <= 150
+                   && d.bodyKg is number && d.bodyKg >= 25 && d.bodyKg <= 250 && !('seconds' in d)));
+        }
+        allow read, delete: if isOwner(userId);
+        allow create: if isOwner(userId) && validTest(request.resource.data);
+        allow update: if false;
+      }
+
       match /training_state/{docId} {
         allow read: if isOwner(userId);
         // El puntero solo puede apuntar (tras la escritura) a un plan existente y «ready»

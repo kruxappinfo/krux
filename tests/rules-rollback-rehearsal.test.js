@@ -162,6 +162,13 @@ describe('los archivos de reglas conservados (anteriores y nuevas)', () => {
       const gbEnd = rules.indexOf('      }\n', rules.indexOf('match /gym_blocks/{blockId}')) + '      }\n'.length;
       rules = rules.slice(0, gbStart) + rules.slice(gbEnd);
     }
+    // Tests de nivel de Entrena (2026-12-02): users/{uid}/training_check y training_tests, justo antes de training_state; se quitan
+    const tkStart = rules.indexOf('      // ───────── Entrena: comprobación previa y tests de nivel');
+    if (tkStart > 0) {
+      const tkEnd = rules.indexOf('      match /training_state/{docId} {', tkStart);
+      expect(tkEnd).toBeGreaterThan(tkStart);
+      rules = rules.slice(0, tkStart) + rules.slice(tkEnd);
+    }
     // Moderación (2026-11-26): denuncias de publicaciones y borrado por admin; se quitan antes de comparar
     const POST_REPORTS_BLOCK = "    // Denuncias de publicaciones del feed: una por persona y publicaci\u00f3n (id = postId__uid). Privadas: solo las ve el admin\n    // y quien la envi\u00f3. No se puede denunciar la propia publicaci\u00f3n. El admin las resuelve (status) o las borra.\n    match /post_reports/{reportId} {\n      function validPostReport() {\n        let d = request.resource.data;\n        return d.keys().hasOnly(['postId', 'postAuthorId', 'reason', 'reporterId', 'createdAt', 'status'])\n          && isString(d.postId, 200) && d.reason in ['spam', 'inappropriate', 'harassment', 'other']\n          && d.reporterId == request.auth.uid && d.postAuthorId != request.auth.uid\n          && d.createdAt == request.time && d.status == 'open'\n          && reportId == d.postId + '__' + request.auth.uid\n          && get(/databases/$(database)/documents/posts/$(d.postId)).data.userId == d.postAuthorId;\n      }\n\n      // resource == null: comprobar si ya existe mi denuncia (no revela nada de las ajenas)\n      allow read: if isAuthenticated() && (resource == null || resource.data.reporterId == request.auth.uid || isAdmin() || isSuperAdmin());\n      allow create: if isAuthenticated() && validPostReport();\n      allow update, delete: if isAuthenticated() && (isAdmin() || isSuperAdmin());\n    }\n\n";
     const POST_DELETE_NEW = "      // El admin puede quitar una publicaci\u00f3n denunciada (moderaci\u00f3n)\n      allow delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin() || isSuperAdmin());\n";

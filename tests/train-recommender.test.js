@@ -191,3 +191,46 @@ describe('grados por entorno y disponibilidad para escalar', () => {
     names(run(p, { items: ['dedos'] })).forEach(n => expect(R.loadsZone('dedos', exOf(n))).toBe(false));
   });
 });
+
+describe('plan semanal del asistente', () => {
+  const plan = (o = {}) => {
+    const profile = o.profile || prof();
+    const practices = P.practices(profile).map(pr => { const g = P.gradesFor(profile, pr.env, pr.scale) || {}; return { key: pr.key, label: pr.label, env: pr.env, scale: pr.scale, usual: g.usualFrom, max: g.max }; });
+    return R.recommendPlan({ catalog, X, profile, limits: o.limits || null, practices, equipment: P.catalogEquipment(profile) });
+  };
+  it('tantas sesiones como entrenamientos complementarios, nunca en días seguidos', () => {
+    [1, 2, 3, 4, 5, 6, 7].forEach(daysPerWeek => {
+      const p = plan({ profile: prof({ daysPerWeek }) });
+      expect(p.sessions.length).toBe(R.trainPerWeek(daysPerWeek));
+      const idx = p.sessions.map(s => ['L', 'M', 'X', 'J', 'V', 'S', 'D'].indexOf(s.day));
+      idx.forEach(i => expect(i).toBeGreaterThanOrEqual(0));
+      idx.slice(1).forEach((d, i) => expect(d - idx[i]).toBeGreaterThan(1));
+      expect(p.activeDays.filter(Boolean).length).toBe(p.sessions.length);
+    });
+  });
+  it('enfoques distintos según el objetivo y sin repetir ejercicios entre sesiones', () => {
+    const p = plan();
+    expect(new Set(p.sessions.map(s => s.focus)).size).toBe(p.sessions.length);
+    const all = p.sessions.flatMap(s => s.exercises.map(e => e.exerciseId));
+    expect(new Set(all).size).toBe(all.length);
+    p.sessions.forEach(s => s.exercises.forEach(e => { expect(e.why).toBeTruthy(); expect(e._ex).toBeUndefined(); }));
+  });
+  it('respeta las limitaciones en todo el plan', () => {
+    const p = plan({ limits: { items: ['dedos'] } });
+    p.sessions.flatMap(s => s.exercises).forEach(e => expect(R.loadsZone('dedos', catalog.byId.get(e.exerciseId))).toBe(false));
+    expect(p.notes.join(' ')).toMatch(/dedos o poleas/);
+  });
+  it('principiante: sin ejercicios de exigencia alta y lo avisa', () => {
+    const p = plan({ profile: prof({ experience: 'lt1' }) });
+    expect(p.level).toBe(1);
+    p.sessions.flatMap(s => s.exercises).forEach(e => expect(catalog.byId.get(e.exerciseId).physicalDemand).toBeLessThanOrEqual(2));
+    expect(p.notes.join(' ')).toMatch(/Para tu nivel/);
+  });
+  it('el borrador tiene la forma que abre el editor de planes', () => {
+    const p = plan();
+    expect(Object.keys(X.GOALS)).toContain(p.goal);
+    expect(p.name.length).toBeLessThanOrEqual(60);
+    expect(p.weeks).toBeGreaterThan(0);
+    expect(p.minutes).toBe(60);
+  });
+});

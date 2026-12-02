@@ -1,7 +1,6 @@
-// ================== ENTRENA — BIBLIOTECA DE EJERCICIOS Y ASISTENTE DE PLANES ==================
+// ================== ENTRENA — BIBLIOTECA DE EJERCICIOS ==================
 // Interfaz sobre el catálogo (train-catalog-data.js + train-exercises.js):
 //   KruxLibrary: buscador, filtros combinables, fichas y modo «selección» para el editor de planes.
-//   KruxWizard:  asistente de 4 pasos que propone un plan editable (reglas deterministas).
 // Reutiliza los estilos y componentes de Entrena (--tr-*, pe-*). Carga después de app_3.js.
 (function () {
   'use strict';
@@ -650,7 +649,7 @@
   function addToActivePlan(ex) {
     const plan = window.kruxActivePlan;
     if (!plan || !Array.isArray(plan.sessions) || !plan.sessions.length) {
-      toast('Aún no tienes un plan', 'info', { detail: 'Crea uno desde «Crear plan» o con el asistente y vuelve a añadirlo.' });
+      toast('Aún no tienes un plan', 'info', { detail: 'Crea uno desde «Crear plan» y vuelve a añadirlo.' });
       return;
     }
     const body = `<div class="xl-rels">${plan.sessions.map((s, i) => `
@@ -674,172 +673,6 @@
         toast(`${ex.name} añadido a ${sess.name}`, 'success', signedIn ? undefined : { detail: 'Inicia sesión para guardarlo en tu cuenta.' });
       }
       if (typeof window.refreshTrainView === 'function') window.refreshTrainView();
-    };
-  }
-
-  // ═══════════════════════════════════════════════════════════════════
-  // ASISTENTE
-  // ═══════════════════════════════════════════════════════════════════
-  const GOAL_OPTIONS = [
-    ['fuerza', 'Fuerza', 'Dedos, tracción y fuerza máxima', 'dumbbell'],
-    ['resistencia', 'Resistencia', 'Aguantar más escalando', 'wave'],
-    ['potencia', 'Potencia', 'Movimientos explosivos', 'bolt'],
-    ['tecnica', 'Técnica', 'Moverte mejor con menos esfuerzo', 'route'],
-    ['general', 'Mejora general', 'Un poco de todo', 'flow']
-  ];
-  const LEVEL_OPTIONS = [
-    [1, 'Principiante', 'Empiezo o escalo de forma ocasional'],
-    [2, 'Intermedio', 'Escalo con regularidad y conozco los ejercicios básicos'],
-    [3, 'Avanzado', 'Entreno con constancia y tengo experiencia con trabajo de dedos']
-  ];
-  const MINUTES = [30, 45, 60, 90];
-
-  let wiz = null;
-
-  function wizModal() { return $('plan-wizard-modal'); }
-
-  function openWizard() {
-    wiz = { step: 1, goal: null, level: null, days: 3, minutes: 60, equipment: [], proposal: null };
-    renderWizard();
-    const modal = wizModal();
-    modal.classList.remove('hidden');
-    requestAnimationFrame(() => modal.classList.add('pe-open'));
-  }
-
-  function closeWizard() {
-    const modal = wizModal();
-    modal.classList.remove('pe-open');
-    setTimeout(() => modal.classList.add('hidden'), 280);
-    wiz = null;
-  }
-
-  const STEP_TITLES = { 1: '¿Cuál es tu objetivo?', 2: '¿Qué experiencia tienes?', 3: '¿Cuánto tiempo tienes?', 4: '¿Con qué material cuentas?' };
-
-  function canAdvance() {
-    if (wiz.step === 1) return !!wiz.goal;
-    if (wiz.step === 2) return !!wiz.level;
-    return true;
-  }
-
-  function wizBody() {
-    if (wiz.step === 1) {
-      return `<div class="xl-opts" role="radiogroup" aria-labelledby="wz-title">${GOAL_OPTIONS.map(([id, name, desc, icon]) => `
-        <button type="button" class="xl-opt${wiz.goal === id ? ' is-on' : ''}" role="radio" aria-checked="${wiz.goal === id}" data-goal="${id}">
-          <span class="xl-opt-icon">${svg(ICON_PATHS[icon], 24, 1.7)}</span>
-          <span class="xl-opt-text"><b>${name}</b><small>${desc}</small></span>
-          <span class="xl-opt-check">${I.check}</span>
-        </button>`).join('')}</div>`;
-    }
-    if (wiz.step === 2) {
-      return `<div class="xl-opts" role="radiogroup" aria-labelledby="wz-title">${LEVEL_OPTIONS.map(([id, name, desc]) => `
-        <button type="button" class="xl-opt${wiz.level === id ? ' is-on' : ''}" role="radio" aria-checked="${wiz.level === id}" data-level="${id}">
-          <span class="xl-opt-icon xl-opt-icon--n">${id}</span>
-          <span class="xl-opt-text"><b>${name}</b><small>${desc}</small></span>
-          <span class="xl-opt-check">${I.check}</span>
-        </button>`).join('')}</div>
-        <p class="pe-hint">Con nivel principiante no se proponen ejercicios intensos de dedos, campus ni cargas altas.</p>`;
-    }
-    if (wiz.step === 3) {
-      return `
-        <div class="pe-card">
-          <h3 class="pe-label" id="wz-days-label">Días por semana</h3>
-          <div class="xl-seg" role="radiogroup" aria-labelledby="wz-days-label">${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="xl-seg-btn${wiz.days === n ? ' is-on' : ''}" role="radio" aria-checked="${wiz.days === n}" data-days="${n}">${n}</button>`).join('')}</div>
-          <div class="pe-divider" aria-hidden="true"></div>
-          <h3 class="pe-label" id="wz-min-label">Tiempo por sesión</h3>
-          <div class="xl-seg" role="radiogroup" aria-labelledby="wz-min-label">${MINUTES.map(n => `<button type="button" class="xl-seg-btn${wiz.minutes === n ? ' is-on' : ''}" role="radio" aria-checked="${wiz.minutes === n}" data-min="${n}">${n} min</button>`).join('')}</div>
-          <p class="pe-hint">Los días y el tiempo se podrán ajustar después en el editor.</p>
-        </div>`;
-    }
-    return `
-      <div class="pe-card">
-        <div class="xl-fchips">${catalog.equipment.filter(e => e.id !== 'peso-corporal').map(e => `<button type="button" class="xl-chip xl-chip--lg${wiz.equipment.includes(e.id) ? ' is-on' : ''}" data-eq="${e.id}" aria-pressed="${wiz.equipment.includes(e.id)}">${esc(e.name)}</button>`).join('')}</div>
-        <p class="pe-hint">El peso corporal siempre está disponible. Solo se proponen ejercicios que puedas hacer con lo que marques.</p>
-      </div>`;
-  }
-
-  function proposalBody() {
-    const p = wiz.proposal;
-    const DAY = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-    const DAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
-    const rows = DAY.map((d, i) => {
-      const s = p.sessions.find(x => x.day === d);
-      if (!s) return `<li class="xl-week-row is-rest"><span class="xl-week-day">${d}</span><span class="xl-week-name">Descanso</span></li>`;
-      return `<li class="xl-week-row"><span class="xl-week-day is-on" title="${DAY_NAMES[i]}">${d}</span>
-        <details class="xl-week-session"><summary><span class="xl-week-name">${esc(s.name)}</span><span class="xl-week-meta">${plural(s.exercises.length, 'ejercicio', 'ejercicios')} · ≈ ${K.estimateMinutes(s.exercises)} min</span></summary>
-          <ul class="xl-why">${s.exercises.map(it => `<li><b>${esc(it.name)}</b><small>${esc(it.why || '')}</small></li>`).join('')}</ul>
-        </details></li>`;
-    }).join('');
-    return `
-      <div class="pe-card">
-        <h3 class="xl-prop-name">${esc(p.name)}</h3>
-        <p class="xl-text xl-text--muted">${K.GOALS[p.goal].label} · ${esc(levelName(p.level))} · ${plural(p.weeks, 'semana', 'semanas')} · ${plural(p.sessions.length, 'sesión', 'sesiones')} por semana</p>
-        <ul class="xl-week" aria-label="Semana tipo">${rows}</ul>
-        <p class="pe-hint">Es una semana tipo que se repite durante todo el plan. No incluye progresión semanal automática.</p>
-      </div>
-      ${p.notes.length ? `<div class="xl-alert xl-alert--soft" role="note"><h3 class="xl-alert-title">${I.warn}<span>Ten en cuenta</span></h3>${list(p.notes)}</div>` : ''}`;
-  }
-
-  function renderWizard(focusSel) {
-    const proposal = wiz.step === 5;
-    const title = proposal ? 'Tu propuesta' : STEP_TITLES[wiz.step];
-    wizModal().innerHTML = `
-      <div class="pe-screen xl-screen">
-        <header class="pe-topbar xl-topbar">
-          <button type="button" class="pe-icon-btn pe-back-btn" id="wz-back" aria-label="${wiz.step === 1 ? 'Cerrar asistente' : 'Paso anterior'}">${I.back}</button>
-          <div class="pe-heading">
-            <p class="pe-subtitle xl-step">${proposal ? 'Asistente de planes' : `Paso ${wiz.step} de 4`}</p>
-            <h2 class="pe-title xl-wz-title" id="wz-title" tabindex="-1">${title}</h2>
-          </div>
-        </header>
-        <div class="xl-progress" aria-hidden="true"><span style="width:${proposal ? 100 : (wiz.step - 1) * 25 + 10}%"></span></div>
-        <div class="xl-scroll xl-wz-scroll" id="wz-scroll">${proposal ? proposalBody() : wizBody()}</div>
-        <div class="xl-pickbar">
-          ${proposal
-            ? `<button type="button" class="pe-save-btn pe-save-btn--wide" id="wz-go"><span>Revisar y editar</span></button>`
-            : `<button type="button" class="pe-save-btn pe-save-btn--wide" id="wz-next"${canAdvance() ? '' : ' disabled'}><span>${wiz.step === 4 ? 'Ver propuesta' : 'Siguiente'}</span></button>`}
-        </div>
-      </div>`;
-    $('wz-back').onclick = () => {
-      if (wiz.step === 1) closeWizard();
-      else { wiz.step = wiz.step === 5 ? 4 : wiz.step - 1; renderWizard(); }
-    };
-    const t = $('wz-title');
-    const keep = focusSel && $('wz-scroll').querySelector(focusSel);
-    if (keep) keep.focus({ preventScroll: true });
-    else if (t) t.focus({ preventScroll: true });
-
-    const scroll = $('wz-scroll');
-    scroll.onclick = e => {
-      const el = e.target.closest('[data-goal],[data-level],[data-days],[data-min],[data-eq]');
-      if (!el) return;
-      if (el.dataset.goal) wiz.goal = el.dataset.goal;
-      else if (el.dataset.level) wiz.level = parseInt(el.dataset.level, 10);
-      else if (el.dataset.days) wiz.days = parseInt(el.dataset.days, 10);
-      else if (el.dataset.min) wiz.minutes = parseInt(el.dataset.min, 10);
-      else {
-        const id = el.dataset.eq;
-        wiz.equipment = wiz.equipment.includes(id) ? wiz.equipment.filter(x => x !== id) : wiz.equipment.concat(id);
-      }
-      const top = scroll.scrollTop;
-      const attr = Object.keys(el.dataset)[0];
-      renderWizard(`[data-${attr === 'min' ? 'min' : attr}="${el.dataset[attr]}"]`);
-      $('wz-scroll').scrollTop = top;
-    };
-    const next = $('wz-next');
-    if (next) next.onclick = () => {
-      if (!canAdvance()) return;
-      if (wiz.step === 4) {
-        wiz.proposal = K.recommendPlan(catalog, { goal: wiz.goal, level: wiz.level, days: wiz.days, minutes: wiz.minutes, equipment: wiz.equipment });
-        wiz.step = 5;
-      } else wiz.step++;
-      renderWizard();
-    };
-    const go = $('wz-go');
-    if (go) go.onclick = () => {
-      const p = wiz.proposal;
-      if (!p.sessions.length) { toast('No hay ejercicios compatibles', 'info', { detail: 'Vuelve atrás y añade material o baja la exigencia.' }); return; }
-      closeWizard();
-      if (typeof window.openPlanEditor === 'function') window.openPlanEditor({ draft: p });
     };
   }
 
@@ -946,7 +779,6 @@
     if ($('xl-sheet')) { closeSheet(); return; }
     if (lib && lib.detailId) { detailBack(); return; }
     if (lib && libModal().classList.contains('pe-open')) { closeLibrary(); return; }
-    if (wiz && wizModal().classList.contains('pe-open')) closeWizard();
   });
 
   window.KruxGuide = {
@@ -966,5 +798,4 @@
     catalog: () => catalog,
     categoryIcon
   };
-  window.KruxWizard = { open: openWizard };
 })();

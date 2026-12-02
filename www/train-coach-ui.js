@@ -2,7 +2,8 @@
 // Interfaz y persistencia del perfil de entrenamiento (users/{uid}/training_profile/current) y de la evaluación
 // mental inicial (users/{uid}/mental_profile/current). El modelo y la validación viven en train-profile.js.
 //
-// Solo se activa con KRUX_COACH (desactivado por defecto; ?coach=1 lo enciende en este navegador y ?coach=0 lo apaga).
+// La tarjeta «Para ti», la bienvenida y el menú del perfil solo se activan con KRUX_COACH (desactivado por defecto; ?coach=1 lo enciende en
+// este navegador y ?coach=0 lo apaga). El cuestionario como asistente de «Crear plan» (startAssistant) está disponible siempre.
 // No bloquea Entrena: se puede saltar, completar más tarde y editar siempre. Los datos solo los lee su propietario.
 //
 // Persistencia: se guarda cada paso (guardado progresivo). Hay una copia en este dispositivo (localStorage, por usuario)
@@ -194,7 +195,7 @@
     limits = uid ? limRead() : null;
     const item = $('train-gear-profile');
     if (item) item.hidden = !(ENABLED() && uid);
-    if (!uid || !ENABLED()) { renderCard(); return; }
+    if (!uid || !ENABLED()) { renderCard(); return; }   // sin KRUX_COACH el perfil se carga al abrir el asistente (startAssistant)
     loadAll();
   }
 
@@ -357,6 +358,7 @@
     const m = modal();
     if (!m) return;
     view = null;
+    if (typeof tkStop === 'function') tkStop();
     m.classList.remove('pe-open');
     document.body.classList.remove('plan-editor-open');
     if (now) { m.classList.add('hidden'); m.innerHTML = ''; } else setTimeout(() => { if (!view) { m.classList.add('hidden'); m.innerHTML = ''; } }, 280);
@@ -419,10 +421,17 @@
     else if (view.type === 'ready') html = readyScreen();
     else if (view.type === 'rec') html = recScreen();
     else if (view.type === 'summary') html = summaryScreen();
+    else if (view.type === 'plan') html = planScreen();
     else if (view.type === 'mental') html = mentalScreen();
     else if (view.type === 'mental-done') html = mentalDoneScreen();
     else if (view.type === 'preparing') html = preparingScreen();
     else if (view.type === 'limits') html = limitsScreen();
+    else if (view.type === 'tk-check') html = tkCheckScreen();
+    else if (view.type === 'tk-blocked') html = tkBlockedScreen();
+    else if (view.type === 'tk-tests') html = tkTestsScreen();
+    else if (view.type === 'tk-hang') html = tkHangScreen();
+    else if (view.type === 'tk-load') html = tkLoadScreen();
+    else if (view.type === 'tk-result') html = tkResultScreen();
     else html = hubScreen();
     m.innerHTML = html;
     view._last = view.type + ':' + (view.step || view.q || '');
@@ -741,7 +750,7 @@
   }
 
   // Última pantalla del cuestionario físico: ¿incluir entrenamiento mental? (no se guarda nada si responde que no)
-  const askMental = () => !!view && view.type === 'wizard' && !view.steps && !view.adjust && !PR.mentalAnswered(mental);
+  const askMental = () => ENABLED() && !!view && view.type === 'wizard' && !view.steps && !view.adjust && !PR.mentalAnswered(mental);
   function mentalAskScreen() {
     const total = flow(profile).length + 1, pick = view.pick;
     const card = (id, title, text, icon) => `<button type="button" class="xl-opt cx-ask${pick === id ? ' is-on' : ''}" role="radio" aria-checked="${pick === id}" data-mental-ask="${id}">
@@ -783,8 +792,10 @@
     if (lastStep) {
       profile.status = 'completed'; profile.step = PR.STEPS; profile.completedAtMs = Date.now();
       persist('profile');                              // 1) se guarda el perfil
-      // Antes de preparar el plan se ofrece (sin obligar) el entrenamiento mental, salvo que ya haya respuestas
-      if (!PR.mentalAnswered(mental) && !view.adjust) { view = { type: 'mental-ask', pick: null }; render(); return; }
+      // Antes del plan: tests de nivel (train-tests.js) y, después, se ofrece (sin obligar) el entrenamiento mental
+      const wantsMental = askMental();
+      if (window.KruxTests) { openTests('assistant', wantsMental); return; }
+      if (wantsMental) { view = { type: 'mental-ask', pick: null }; render(); return; }
       goPreparing();
       return;
     }
@@ -803,6 +814,7 @@
     }
     const fl = flow(profile), i = fl.indexOf(view.step);
     if (i > 0) { view.step = fl[i - 1]; render(); return; }
+    if (view.adjust && view.entry) { closeModal(); return; }
     if (view.adjust) { view = { type: 'ready' }; render(); return; }
     saveDraftAndClose();
   }
@@ -1005,15 +1017,59 @@
         <div class="cx-segs" role="progressbar" aria-valuemin="1" aria-valuemax="${total}" aria-valuenow="${total}" aria-labelledby="cx-step">${Array.from({ length: total }, () => '<span class="cx-seg is-on"></span>').join('')}</div>
         <div class="xl-scroll xl-wz-scroll cx-reveal" id="cx-scroll">
           ${flag}
-          <div class="cx-wz-head cx-wz-head--c"><h2 class="cx-wz-title" id="cx-title" tabindex="-1">¡Plan listo!</h2><p class="cx-wz-lead">Hemos creado tu entrenamiento personalizado según tus respuestas.</p></div>
+          <div class="cx-wz-head cx-wz-head--c"><h2 class="cx-wz-title" id="cx-title" tabindex="-1">¡Plan listo!</h2><p class="cx-wz-lead">Hemos preparado un plan de entrenamiento según tus respuestas.</p></div>
           <ul class="cx-facts">${rows.map(r => `<li><span class="cx-fact-ic">${r[0]}</span><b>${esc(r[1])}</b></li>`).join('')}</ul>
           ${dirty.profile ? '<p class="cx-note" role="status">Guardado en este dispositivo. Se enviará cuando haya conexión.</p>' : ''}
         </div>
         <div class="xl-pickbar cx-pickbar"><div class="cx-footer-stack">
-          <button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="to-recs"><span>Ver mi plan</span></button>
+          <button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="to-plan"><span>Ver mi plan</span></button>
           <button type="button" class="cx-btn cx-btn--ghost cx-adjust" data-cx="adjust">Ajustar respuestas</button>
         </div></div>
       </div>`;
+  }
+
+  // Plan del asistente: semana tipo (KruxRecommender.recommendPlan) con el porqué de cada ejercicio. Se revisa y se guarda en el editor.
+  function planDraft() {
+    const RC = window.KruxRecommender, X = window.KruxExercises, lib = window.KruxLibrary;
+    const cat = lib && lib.catalog && lib.catalog();
+    if (!RC || !RC.recommendPlan || !X || !cat || !profile) return null;
+    try {
+      return RC.recommendPlan({
+        catalog: cat, X, profile, limits, equipment: PR.catalogEquipment(profile), fingers: fingersForPlan(),
+        practices: PR.practices(profile).map(pr => { const g = PR.gradesFor(profile, pr.env, pr.scale) || {}; return { key: pr.key, label: pr.label, env: pr.env, scale: pr.scale, usual: g.usualFrom, max: g.max }; })
+      });
+    } catch (e) { console.error('Plan del asistente:', e); return null; }
+  }
+  function planScreen() {
+    const p = view.draft = view.draft || planDraft();
+    const DAYS = [['L', 'Lunes'], ['M', 'Martes'], ['X', 'Miércoles'], ['J', 'Jueves'], ['V', 'Viernes'], ['S', 'Sábado'], ['D', 'Domingo']];
+    const X = window.KruxExercises;
+    const mins = items => (X ? X.estimateMinutes(items) : 0);
+    const body = !p ? '<div class="pe-card"><p class="xl-text">No hemos podido preparar el plan ahora mismo. Tu perfil ya está guardado: inténtalo de nuevo en un momento.</p></div>'
+      : `<div class="pe-card">
+          <h3 class="xl-prop-name">${esc(p.name)}</h3>
+          <p class="xl-text xl-text--muted">${esc([X && X.LEVEL_LABELS[p.level], `${p.weeks} semanas`, `${p.sessions.length} ${p.sessions.length === 1 ? 'sesión' : 'sesiones'} por semana`].filter(Boolean).join(' · '))}</p>
+          <ul class="xl-week" aria-label="Semana tipo">${DAYS.map(([d, name]) => {
+            const s = p.sessions.find(x => x.day === d);
+            if (!s) return `<li class="xl-week-row is-rest"><span class="xl-week-day">${d}</span><span class="xl-week-name">Descanso o escalada</span></li>`;
+            return `<li class="xl-week-row"><span class="xl-week-day is-on" title="${name}">${d}</span>
+              <details class="xl-week-session"><summary><span class="xl-week-name">${esc(s.name)}</span><span class="xl-week-meta">${s.exercises.length} ${s.exercises.length === 1 ? 'ejercicio' : 'ejercicios'} · ≈ ${mins(s.exercises)} min</span></summary>
+                <ul class="xl-why">${s.exercises.map(it => `<li><b>${esc(it.name)}</b><small>${esc(it.why || '')}</small></li>`).join('')}</ul></details></li>`;
+          }).join('')}</ul>
+        </div>
+        <div class="xl-alert xl-alert--soft" role="note"><ul class="cx-plan-notes">${p.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
+    return shell({
+      title: 'Tu plan', sub: 'Propuesta del asistente', close: true, backLabel: 'Cerrar', body,
+      footer: `<div class="cx-footer-stack">${p && p.sessions.length ? '<button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="plan-save"><span>Revisar y guardar</span></button>' : ''}
+        <button type="button" class="cx-btn cx-btn--ghost cx-adjust" data-cx="adjust">Ajustar respuestas</button>
+        ${ENABLED() ? '<button type="button" class="cx-btn cx-btn--ghost" data-cx="to-recs">Ver entrenamientos sueltos para hoy</button>' : ''}</div>`
+    });
+  }
+  function savePlanDraft() {
+    const p = view && view.draft;
+    if (!p || !p.sessions.length || typeof window.openPlanEditor !== 'function') return;
+    closeModal(true);
+    window.openPlanEditor({ draft: p });
   }
 
   // Fin del onboarding: perfil guardado → recomendador (el mismo de «Para ti», con sus filtros de seguridad) → propuestas inmediatas
@@ -1173,6 +1229,335 @@
   }
 
   // ============================================
+  // TESTS DE NIVEL (antes del plan) — modelo en train-tests.js
+  // ============================================
+  // Flujo: comprobación previa (edad, molestias; la experiencia sale del perfil) → test de tiempo colgado → test de lastre (si el
+  // primero llega al mínimo) → resultado (nivel, qué falta y bloque de dedos) → plan. Se puede escribir un resultado que ya se conoce.
+  // Datos: users/{uid}/training_check/current y users/{uid}/training_tests (solo el propietario; ver firestore.rules).
+  const KT = window.KruxTests;
+  const KMD = window.KruxMethods;
+  let check = null;          // { birthMonth } guardado
+  let testResults = [];      // resultados guardados (y los de esta sesión si no se pudieron enviar)
+  let testsLoaded = false;
+  let painNow = null;        // respuesta de hoy: no se guarda
+  let tkTimer = null;
+  const tkStop = () => { if (tkTimer) { clearInterval(tkTimer); tkTimer = null; } };
+  const testsCol = () => firebase.firestore().collection('users').doc(uid).collection('training_tests');
+
+  async function loadTests() {
+    if (!uid || !KT) return;
+    try {
+      const [c, t] = await Promise.all([withTimeout(col('training_check').get()), withTimeout(testsCol().get())]);
+      check = c.exists ? { birthMonth: c.data().birthMonth } : null;
+      testResults = t.docs.map(d => Object.assign({ id: d.id }, d.data(), { _order: String((d.data().createdAt && d.data().createdAt.toMillis && d.data().createdAt.toMillis()) || '') }))
+        .filter(KT.validResult);
+      testsLoaded = true;
+    } catch (_) { testsLoaded = false; }
+  }
+
+  const tkScreen = () => KT.screen({ birthMonth: (view && view.bm) || (check && check.birthMonth), experience: profile && profile.experience, painNow, limits, today: todayKey() });
+  const tkLatest = () => KT.latest(testResults, todayKey());
+
+  // Bloque de dedos para el plan (recommendPlan · fingers). Sin comprobación hecha: undefined (el plan no cambia).
+  function fingersForPlan() {
+    if (!KT || painNow == null) return undefined;
+    const sc = tkScreen();
+    const b = KT.fingerBlock({ screen: sc, results: testResults, today: todayKey(), goal: profile && profile.goalPrimary });
+    if (b.mode === 'none') return { mode: 'none', text: KT.blockerText(sc.blockers[0]).replace(/^./, c => c.toLowerCase()) };
+    if (b.mode !== 'method') return undefined;
+    const m = KMD && KMD.get(b.methodId);
+    return Object.assign({}, b, { items: KT.planItems(b), why: `${m ? m.name : 'Bloque de dedos'} · según tus tests` });
+  }
+
+  async function openTests(from, wantsMental) {
+    if (!KT) { if (from === 'assistant') goPreparing(); return; }
+    if (!testsLoaded) await loadTests();
+    painNow = null;
+    view = { type: 'tk-check', from: from || 'menu', wantsMental: !!wantsMental, bm: check && check.birthMonth };
+    render();
+  }
+  function afterTests() {
+    tkStop();
+    if (view && view.from === 'assistant') {
+      if (view.wantsMental) { view = { type: 'mental-ask', pick: null }; render(); } else goPreparing();
+    } else closeModal();
+  }
+
+  const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  function tkCheckScreen() {
+    const [y, mo] = String(view.bm || '').split('-');
+    const nowY = +todayKey().slice(0, 4);
+    const years = Array.from({ length: 90 }, (_, i) => nowY - 5 - i);
+    const exp = profile && profile.experience ? PR.labelOf(PR.EXPERIENCE, profile.experience) : 'Sin indicar';
+    const pain = v => `<button type="button" class="xl-chip xl-chip--lg${painNow === v ? ' is-on' : ''}" aria-pressed="${painNow === v}" data-tk-pain="${v ? 1 : 0}">${v ? 'Sí, tengo molestias' : 'No, ninguna'}</button>`;
+    const ok = view.bm && KT.validBirthMonth(view.bm, todayKey()) && painNow != null;
+    return shell({
+      title: 'Antes de los tests', sub: 'Comprobación rápida', backLabel: view.from === 'assistant' ? 'Paso anterior' : 'Cerrar', close: view.from !== 'assistant',
+      body: `<div class="pe-card"><p class="xl-text">Antes de proponerte trabajo de dedos medimos tu nivel. Primero, tres datos para saber si las suspensiones son adecuadas para ti.</p></div>
+        <div class="pe-card"><h3 class="pe-label">¿Cuándo naciste?</h3>
+          <div class="tk-row">
+            <label class="cx-field"><span class="pe-label">Mes</span><select class="cx-select" id="tk-bm-month"><option value="">Mes</option>${MONTHS.map((n, i) => { const v = String(i + 1).padStart(2, '0'); return `<option value="${v}"${mo === v ? ' selected' : ''}>${n}</option>`; }).join('')}</select></label>
+            <label class="cx-field"><span class="pe-label">Año</span><select class="cx-select" id="tk-bm-year"><option value="">Año</option>${years.map(v => `<option value="${v}"${+y === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+          </div>
+          <p class="pe-hint">Solo guardamos el mes y el año, y solo los ves tú.</p></div>
+        <div class="pe-card"><h3 class="pe-label">¿Tienes ahora molestias en los dedos?</h3>
+          <div class="xl-fchips" role="group" aria-label="Molestias en los dedos">${pain(false)}${pain(true)}</div></div>
+        <div class="pe-card"><ul class="cx-rows"><li><span>Tiempo escalando</span><b>${esc(exp)}</b></li></ul></div>`,
+      footer: `<button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="tk-check-next"${ok ? '' : ' disabled'}><span>Continuar</span></button>`
+    });
+  }
+  async function tkCheckNext() {
+    const bm = view.bm;
+    if (!KT.validBirthMonth(bm, todayKey()) || painNow == null) return;
+    if (!check || check.birthMonth !== bm) {
+      check = { birthMonth: bm };
+      if (uid && !offline()) {
+        try { await withTimeout(col('training_check').set({ schemaVersion: 1, birthMonth: bm, updatedAt: firebase.firestore.FieldValue.serverTimestamp() })); }
+        catch (_) { toast('No se pudo guardar tu fecha de nacimiento', 'error', { detail: 'La usamos solo ahora; se volverá a preguntar.' }); }
+      }
+    }
+    const sc = tkScreen();
+    view = Object.assign({}, view, { type: sc.ok ? 'tk-tests' : 'tk-blocked', blockers: sc.blockers });
+    render();
+  }
+
+  function tkBlockedScreen() {
+    const texts = view.blockers.map(KT.blockerText).filter(Boolean);
+    return shell({
+      title: 'Sin suspensiones por ahora', sub: 'Comprobación', backLabel: 'Volver',
+      body: `<div class="pe-card"><ul class="cx-plan-notes">${texts.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+        <p class="pe-hint">KRUX no hace diagnósticos. Esto es una pauta general de prudencia.</p>`,
+      footer: `<button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="tk-done"><span>${view.from === 'assistant' ? 'Continuar con mi plan' : 'Entendido'}</span></button>`
+    });
+  }
+
+  function tkTestsScreen() {
+    const l = tkLatest();
+    const fmtDate = d => d ? d.split('-').reverse().join('/') : '';
+    const hangTxt = l.hang ? `${l.hang.seconds} s en ${l.hang.edgeMm} mm · ${fmtDate(l.hang.dateKey)}` : 'Pendiente';
+    const loadTxt = l.load ? `${l.load.loadKg > 0 ? '+' : ''}${l.load.loadKg} kg (peso ${l.load.bodyKg} kg) · ${fmtDate(l.load.dateKey)}` : (KT.canLoadTest(l.hang) ? 'Pendiente' : `Primero aguanta al menos ${KT.MIN_HANG_FOR_LOAD_S} s en el test 1`);
+    const canLoad = KT.canLoadTest(l.hang);
+    const card = (n, title, what, txt, kind, enabled) => `<div class="pe-card"><h3 class="pe-label">Test ${n} · ${title}</h3>
+        <p class="xl-text">${what}</p><p class="xl-text xl-text--muted">${esc(txt)}</p>
+        <div class="cx-card-actions"><button type="button" class="cx-btn cx-btn--primary" data-tk-run="${kind}"${enabled ? '' : ' disabled'}>${(kind === 'hang' ? l.hang : l.load) ? 'Repetir' : 'Hacer el test'}</button>
+          <button type="button" class="cx-btn cx-btn--secondary" data-tk-manual="${kind}"${enabled ? '' : ' disabled'}>Ya sé mi resultado</button></div></div>`;
+    return shell({
+      title: 'Tus tests', sub: l.due ? 'Toca repetirlos' : 'Antes de tu plan', backLabel: 'Volver',
+      body: `${l.due ? `<div class="xl-alert xl-alert--soft" role="note"><p class="xl-text">Tus últimos tests tienen más de ${KT.RETEST_WEEKS} semanas. Repítelos para ajustar el plan.</p></div>` : ''}
+        ${card(1, 'Tiempo colgado', 'Cuánto aguantas a peso corporal en una regleta. Mide tu resistencia de dedos.', hangTxt, 'hang', true)}
+        ${card(2, 'Lastre máximo', `Cuánto peso puedes añadir aguantando 5 s en regleta de ${KT.LOAD_EDGE} mm. Mide tu fuerza de dedos.`, loadTxt, 'load', canLoad)}
+        <p class="pe-hint">Hazlos descansado: sin entrenar el día antes y con un calentamiento completo. Para al instante si notas dolor en un dedo.</p>`,
+      footer: `<div class="cx-footer-stack"><button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="tk-result"${l.hang || l.load ? '' : ' disabled'}><span>Ver mi resultado</span></button>
+        <button type="button" class="cx-btn cx-btn--ghost" data-cx="tk-later">${view.from === 'assistant' ? 'Hacerlos más tarde y seguir' : 'Hacerlos más tarde'}</button></div>`
+    });
+  }
+
+  const fmtClock = s => (s < 60 ? s.toFixed(1) : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`);
+  function tkHangScreen() {
+    const d = view.draft;
+    const manual = view.manual;
+    const edges = KT.HANG_EDGES.map(e => `<button type="button" class="xl-chip xl-chip--lg${d.edgeMm === e ? ' is-on' : ''}" aria-pressed="${d.edgeMm === e}" data-tk-edge="${e}">${e} mm</button>`).join('');
+    const warm = ['Calentamiento general: 5–10 min de movilidad y escalada fácil.', '3–5 suspensiones de 10–15 s en cantos cada vez más pequeños, con 2 min de pausa. Sin llegar al fallo.', 'Descansa 10 min antes del test.'];
+    const rules = ['Agarre en semiarqueo, manos encima del canto y brazos estirados.', 'Sin balancearte. Termina al caerte o al cambiar de postura (encoger hombros, flexionar codos, recolocar dedos).'];
+    const ok = d.seconds > 0 && d.seconds <= 600;
+    return shell({
+      title: 'Test 1 · Tiempo colgado', sub: manual ? 'Escribe tu resultado' : 'Paso a paso', backLabel: 'Volver',
+      body: `<div class="pe-card"><h3 class="pe-label">Regleta</h3><div class="xl-fchips" role="group" aria-label="Tamaño de la regleta">${edges}</div>
+          <p class="pe-hint">Si puedes, usa la de 10 mm: es la que permite compararte con las referencias.</p></div>
+        ${manual ? '' : `<div class="pe-card"><h3 class="pe-label">Antes</h3><ol class="tk-steps">${warm.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+          <h3 class="pe-label">Durante</h3><ul class="tk-steps">${rules.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+        <div class="pe-card tk-clock-card"><output class="tk-clock" id="tk-clock" aria-live="off">${fmtClock(view.run ? 0 : (d.seconds || 0))}</output>
+          <button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="${view.run ? 'tk-stop' : 'tk-start'}"><span>${view.run ? 'Me he soltado' : 'Empezar (al colgarte)'}</span></button></div>`}
+        <div class="pe-card"><label class="cx-field"><span class="pe-label">Segundos aguantados</span>
+          <input type="number" inputmode="decimal" min="1" max="600" step="0.1" class="cx-input" id="tk-seconds" value="${d.seconds || ''}"></label></div>`,
+      footer: `<button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="tk-save-hang"${ok ? '' : ' disabled'}><span>Guardar resultado</span></button>`
+    });
+  }
+
+  function tkLoadScreen() {
+    const d = view.draft, a = view.att || (view.att = { list: [], phase: 'idle' });
+    const manual = view.manual;
+    const best = a.list.filter(x => x.ok).reduce((m, x) => (m == null || x.kg > m ? x.kg : m), null);
+    if (!manual) d.loadKg = best;
+    const okBody = d.bodyKg >= 25 && d.bodyKg <= 250;
+    const ok = okBody && d.loadKg != null && d.loadKg >= -60 && d.loadKg <= 150;
+    const done = a.list.length >= 5;
+    const warm = ['Calentamiento general y 1–3 suspensiones cómodas de 10–20 s con 2 min de pausa.', `1–2 suspensiones más en ${KT.LOAD_EDGE} mm y 10 min de descanso.`, 'Primer intento con un peso que aguantarías 15–20 s, pero solo 5 s.'];
+    const rules = ['Máximo 5 intentos, 5 min de pausa entre ellos.', 'Sube el lastre en pasos de 5–10 kg y afina al final con 1–2 kg.', 'El intento vale si aguantas 5 s sin cambiar la postura. Lastre negativo = con goma o polea.'];
+    let attempt = '';
+    if (!manual) {
+      const rows = a.list.map((x, i) => `<li><span>Intento ${i + 1}</span><b>${x.kg > 0 ? '+' : ''}${x.kg} kg · ${x.ok ? 'válido' : 'no válido'}</b></li>`).join('');
+      let ctrl;
+      if (done) ctrl = '<p class="xl-text">Has hecho los 5 intentos.</p>';
+      else if (a.phase === 'count') ctrl = `<output class="tk-clock" id="tk-clock">5.0</output><p class="xl-text xl-text--muted">Aguanta…</p>`;
+      else if (a.phase === 'judge') ctrl = `<p class="xl-text">¿Has aguantado los 5 s sin cambiar la postura?</p><div class="cx-card-actions"><button type="button" class="cx-btn cx-btn--primary" data-tk-judge="1">Sí, válido</button><button type="button" class="cx-btn cx-btn--secondary" data-tk-judge="0">No</button></div>`;
+      else {
+        const rest = a.phase === 'rest' ? `<output class="tk-clock tk-clock--rest" id="tk-clock">${fmtClock(Math.max(0, (a.restEnd - Date.now()) / 1000))}</output><p class="xl-text xl-text--muted">Descanso antes del siguiente intento</p>` : '';
+        ctrl = `${rest}<label class="cx-field"><span class="pe-label">Lastre de este intento (kg)</span>
+          <input type="number" inputmode="decimal" step="0.5" min="-60" max="150" class="cx-input" id="tk-kg" value="${a.next != null ? a.next : ''}"></label>
+          <button type="button" class="pe-save-btn pe-save-btn--wide tk-go" data-cx="tk-attempt"${a.next == null ? ' disabled' : ''}><span>${a.phase === 'rest' ? 'Saltar descanso y colgarme' : 'Colgarme 5 s'}</span></button>`;
+      }
+      attempt = `<div class="pe-card"><h3 class="pe-label">Antes</h3><ol class="tk-steps">${warm.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+          <h3 class="pe-label">Reglas</h3><ul class="tk-steps">${rules.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+        <div class="pe-card tk-clock-card">${ctrl}${rows ? `<ul class="cx-rows">${rows}</ul>` : ''}
+          ${best != null ? `<p class="xl-text"><b>Mejor intento válido: ${best > 0 ? '+' : ''}${best} kg</b></p>` : ''}</div>`;
+    }
+    return shell({
+      title: 'Test 2 · Lastre máximo', sub: manual ? 'Escribe tu resultado' : `Regleta de ${KT.LOAD_EDGE} mm · 5 s`, backLabel: 'Volver',
+      body: `<div class="pe-card"><label class="cx-field"><span class="pe-label">Tu peso hoy (kg)</span>
+          <input type="number" inputmode="decimal" min="25" max="250" step="0.5" class="cx-input" id="tk-body" value="${d.bodyKg || ''}"></label>
+          <p class="pe-hint">Sirve para comparar el lastre con tu peso. Solo lo ves tú.</p></div>
+        ${manual ? `<div class="pe-card"><label class="cx-field"><span class="pe-label">Lastre máximo aguantando 5 s en ${KT.LOAD_EDGE} mm (kg)</span>
+          <input type="number" inputmode="decimal" step="0.5" min="-60" max="150" class="cx-input" id="tk-manual-kg" value="${d.loadKg != null ? d.loadKg : ''}"></label>
+          <p class="pe-hint">Negativo si usaste goma o polea para quitar peso.</p></div>` : attempt}`,
+      footer: `<button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="tk-save-load"${ok ? '' : ' disabled'}><span>Guardar resultado</span></button>`
+    });
+  }
+
+  function tkRun(kind, manual) {
+    tkStop();
+    const l = tkLatest();
+    if (kind === 'hang') view = Object.assign({}, view, { type: 'tk-hang', manual, run: false, draft: { edgeMm: (l.hang && l.hang.edgeMm) || KT.HANG_EDGE_DEFAULT, seconds: null } });
+    else view = Object.assign({}, view, { type: 'tk-load', manual, att: null, draft: { bodyKg: l.load ? l.load.bodyKg : null, loadKg: null } });
+    render();
+  }
+  function tkStart() {
+    view.run = true; view.t0 = Date.now(); render();
+    tkTimer = setInterval(() => { const el = $('tk-clock'); if (el) el.textContent = fmtClock((Date.now() - view.t0) / 1000); }, 100);
+  }
+  function tkStopClock() {
+    tkStop();
+    view.draft.seconds = Math.round((Date.now() - view.t0) / 100) / 10;
+    view.run = false; render();
+  }
+  function tkAttempt() {
+    const a = view.att;
+    if (a.next == null) return;
+    tkStop();
+    a.kg = a.next; a.phase = 'count'; render();
+    const end = Date.now() + 5000;
+    tkTimer = setInterval(() => {
+      const left = (end - Date.now()) / 1000;
+      const el = $('tk-clock'); if (el) el.textContent = Math.max(0, left).toFixed(1);
+      if (left <= 0) { tkStop(); a.phase = 'judge'; render(); }
+    }, 100);
+  }
+  function tkJudge(ok) {
+    const a = view.att;
+    a.list.push({ kg: a.kg, ok });
+    a.phase = 'rest'; a.restEnd = Date.now() + 5 * 60 * 1000;
+    render();
+    tkTimer = setInterval(() => {
+      const left = (a.restEnd - Date.now()) / 1000;
+      const el = $('tk-clock'); if (el) el.textContent = fmtClock(Math.max(0, left));
+      if (left <= 0) { tkStop(); if (typeof navigator.vibrate === 'function') try { navigator.vibrate(200); } catch (_) { /* nada */ } }
+    }, 500);
+  }
+
+  async function tkSave(kind) {
+    tkStop();
+    const d = view.draft;
+    const r = kind === 'hang'
+      ? { kind: 'hang-time', dateKey: todayKey(), edgeMm: d.edgeMm, source: view.manual ? 'manual' : 'test', seconds: d.seconds }
+      : { kind: 'max-load', dateKey: todayKey(), edgeMm: KT.LOAD_EDGE, source: view.manual ? 'manual' : 'test', loadKg: d.loadKg, bodyKg: d.bodyKg };
+    if (!KT.validResult(r)) return;
+    const doc = KT.toDoc(r);
+    const local = Object.assign({}, doc, { _order: String(Date.now()) });
+    testResults.push(local);
+    view = Object.assign({}, view, { type: 'tk-tests', draft: null, att: null });
+    render();
+    if (!uid || offline()) { toast('Resultado anotado', 'info', { detail: 'Sin conexión: lo usamos para tu plan, pero no se ha guardado.' }); return; }
+    try {
+      const ref = await withTimeout(testsCol().add(Object.assign({}, doc, { createdAt: firebase.firestore.FieldValue.serverTimestamp() })));
+      local.id = ref.id;
+      toast('Resultado guardado', 'success');
+    } catch (_) { toast('No se pudo guardar el resultado', 'error', { detail: 'Lo usamos para tu plan; vuelve a anotarlo más tarde.' }); }
+  }
+
+  function tkResultScreen() {
+    const l = tkLatest();
+    const lv = KT.level(l), dx = KT.diagnose(l);
+    const b = KT.fingerBlock({ screen: tkScreen(), latest: l, goal: profile && profile.goalPrimary });
+    const LV = { inicial: 'Inicial', medio: 'Medio', alto: 'Alto' };
+    const m = b.mode === 'method' && KMD ? KMD.get(b.methodId) : null;
+    const s = b.start || {};
+    const cfg = !m ? '' : b.methodId === 'int'
+      ? `${s.sets} rondas de ${s.reps} suspensiones de ${s.hangS} s con ${s.restRepS} s de pausa · ${Math.round(s.restSetS / 60)} min entre rondas`
+      : `${s.sets} series de ${s.hangS} s en regleta de ${s.edgeMm} mm · ${Math.round(s.restSetS / 60)} min de pausa · termina con ${s.marginS} s de margen`;
+    const pct = KT.loadPct(l.load);
+    return shell({
+      title: 'Tu resultado', sub: 'Tests de nivel', backLabel: 'Volver',
+      body: `<div class="pe-card"><ul class="cx-rows">
+          ${l.hang ? `<li><span>Tiempo colgado</span><b>${l.hang.seconds} s en ${l.hang.edgeMm} mm</b></li>` : ''}
+          ${l.load ? `<li><span>Lastre máximo</span><b>${l.load.loadKg > 0 ? '+' : ''}${l.load.loadKg} kg (${Math.round(pct)} % de tu peso)</b></li>` : ''}
+          <li><span>Nivel de dedos</span><b>${LV[lv]}</b></li></ul></div>
+        ${dx.need ? `<div class="pe-card"><h3 class="pe-label">Qué te falta más</h3><p class="xl-text">${esc(KT.NEED_TEXT[dx.need])}</p></div>` : ''}
+        ${m ? `<div class="pe-card"><h3 class="pe-label">Tu bloque de dedos · ${b.weeks} semanas</h3>
+          <p class="xl-text"><b>${esc(m.name)}</b>, 2 días por semana.</p><p class="xl-text">${esc(cfg)}</p>
+          <ul class="cx-plan-notes">${b.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
+        <p class="pe-hint">Las referencias son orientativas y vienen de entrenadores y estudios con pocos escaladores. Escuchar tus sensaciones va antes que cualquier número.</p>`,
+      footer: `<div class="cx-footer-stack"><button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="tk-done"><span>${view.from === 'assistant' ? 'Crear mi plan' : 'Hecho'}</span></button>
+        <button type="button" class="cx-btn cx-btn--ghost" data-cx="tk-back-tests">Repetir o corregir un test</button></div>`
+    });
+  }
+
+  // Clics de las pantallas de tests (devuelve true si lo ha gestionado)
+  function onTestsClick(e) {
+    const pn = e.target.closest('[data-tk-pain]');
+    if (pn) { painNow = pn.dataset.tkPain === '1'; render('[data-tk-pain="' + pn.dataset.tkPain + '"]'); return true; }
+    const run = e.target.closest('[data-tk-run]');
+    if (run) { tkRun(run.dataset.tkRun, false); return true; }
+    const man = e.target.closest('[data-tk-manual]');
+    if (man) { tkRun(man.dataset.tkManual, true); return true; }
+    const ed = e.target.closest('[data-tk-edge]');
+    if (ed) { view.draft.edgeMm = +ed.dataset.tkEdge; render('[data-tk-edge="' + ed.dataset.tkEdge + '"]'); return true; }
+    const jg = e.target.closest('[data-tk-judge]');
+    if (jg) { tkJudge(jg.dataset.tkJudge === '1'); return true; }
+    const b = e.target.closest('[data-cx]');
+    if (!b) return false;
+    switch (b.dataset.cx) {
+      case 'tk-check-next': tkCheckNext(); return true;
+      case 'tk-later': case 'tk-done': afterTests(); return true;
+      case 'tk-result': view = Object.assign({}, view, { type: 'tk-result' }); render(); return true;
+      case 'tk-back-tests': view = Object.assign({}, view, { type: 'tk-tests' }); render(); return true;
+      case 'tk-start': tkStart(); return true;
+      case 'tk-stop': tkStopClock(); return true;
+      case 'tk-attempt': tkAttempt(); return true;
+      case 'tk-save-hang': tkSave('hang'); return true;
+      case 'tk-save-load': tkSave('load'); return true;
+      case 'back':
+        tkStop();
+        if (view.type === 'tk-check') { if (view.from === 'assistant') { view = { type: 'wizard', step: flow(profile)[flow(profile).length - 1] }; render(); } else closeModal(); }
+        else if (view.type === 'tk-hang' || view.type === 'tk-load' || view.type === 'tk-result') { view = Object.assign({}, view, { type: 'tk-tests' }); render(); }
+        else { view = Object.assign({}, view, { type: 'tk-check' }); render(); }
+        return true;
+    }
+    return false;
+  }
+  function onTestsInput(e) {
+    const id = e.target.id, v = e.target.value === '' ? null : parseFloat(String(e.target.value).replace(',', '.'));
+    const val = v != null && isFinite(v) ? v : null;
+    const btn = sel => { const el = modal().querySelector(sel); return el; };
+    if (id === 'tk-seconds') { view.draft.seconds = val; const b = btn('[data-cx="tk-save-hang"]'); if (b) b.disabled = !(val > 0 && val <= 600); return true; }
+    if (id === 'tk-body' || id === 'tk-manual-kg') {
+      if (id === 'tk-body') view.draft.bodyKg = val; else view.draft.loadKg = val;
+      const d = view.draft, b = btn('[data-cx="tk-save-load"]');
+      if (b) b.disabled = !(d.bodyKg >= 25 && d.bodyKg <= 250 && d.loadKg != null && d.loadKg >= -60 && d.loadKg <= 150);
+      return true;
+    }
+    if (id === 'tk-kg') { view.att.next = val; const b = btn('[data-cx="tk-attempt"]'); if (b) b.disabled = val == null || val < -60 || val > 150; return true; }
+    return false;
+  }
+  function onTestsChange(e) {
+    if (e.target.id !== 'tk-bm-month' && e.target.id !== 'tk-bm-year') return false;
+    const mo = $('tk-bm-month').value, y = $('tk-bm-year').value;
+    view.bm = mo && y ? `${y}-${mo}` : null;
+    const b = modal().querySelector('[data-cx="tk-check-next"]');
+    if (b) b.disabled = !(view.bm && KT.validBirthMonth(view.bm, todayKey()) && painNow != null);
+    return true;
+  }
+
+  // ============================================
   // EVENTOS DEL MODAL
   // ============================================
   function bindModal() {
@@ -1192,6 +1577,7 @@
       const ma = e.target.closest('[data-mental-ask]');
       if (ma && view.type === 'mental-ask') { view.pick = ma.dataset.mentalAsk; render('[data-mental-ask="' + view.pick + '"]'); return; }
       if (view.type === 'wizard' && onWizardClick(e)) return;
+      if (/^tk-/.test(view.type) && onTestsClick(e)) return;
       if (view.type === 'mental') { const a = e.target.closest('[data-ans]'); if (a) { const v = a.dataset.ans; answerMental(/^[1-5]$/.test(v) ? parseInt(v, 10) : v); return; } }
       if (view.type === 'limits') { const c = e.target.closest('[data-lim]'); if (c) { toggleLimit(c.dataset.lim); return; } }
       const ed = e.target.closest('[data-edit]');
@@ -1208,7 +1594,7 @@
         case 'sync-undo': syncUndo(); break;
         case 'back':
           if (view.type === 'wizard') wizardBack();
-          else if (view.type === 'mental-ask') { view = { type: 'wizard', step: flow(profile)[flow(profile).length - 1] }; render(); }
+          else if (view.type === 'mental-ask') { if (window.KruxTests) openTests('assistant', true); else { view = { type: 'wizard', step: flow(profile)[flow(profile).length - 1] }; render(); } }
           else if (view.type === 'mental') { if (view.q > 0) { view.q--; render(); } else if (view.from === 'hub') { view = { type: 'hub' }; render(); } else if (view.from === 'onboard') { view = { type: 'mental-ask', pick: 'yes' }; render(); } else { view = { type: 'summary' }; render(); } }
           else if (view.type === 'limits') { view = { type: 'hub' }; render(); }
           else if (view.type === 'mental-done' && view.from === 'hub') { view = { type: 'hub' }; render(); }
@@ -1225,6 +1611,8 @@
         case 'to-hub': view = { type: 'hub' }; render(); break;
         case 'adjust': view = { type: 'wizard', step: 1, adjust: true }; render(); break;
         case 'to-recs': view = { type: 'summary' }; render(); break;
+        case 'to-plan': view = { type: 'plan' }; render(); break;
+        case 'plan-save': savePlanDraft(); break;
         case 'mental-start': startMental('summary'); break;
         case 'mental-hub': startMental('hub'); break;
         case 'mental-delete': mentalDelete(); break;
@@ -1236,12 +1624,14 @@
       }
     });
     m.addEventListener('change', e => {
+      if (view && /^tk-/.test(view.type) && onTestsChange(e)) return;
       const sel = e.target.closest('[data-grade]');
       if (!sel || !profile) return;
       setGrade(sel.dataset.grade, sel.value);
       refreshNext();
     });
     m.addEventListener('input', e => {
+      if (view && /^tk-/.test(view.type) && onTestsInput(e)) return;
       if (e.target.id === 'cx-lim-other' && view && view.type === 'limits') { view.draft.other = e.target.value.slice(0, 60); return; }
       if (e.target.id !== 'cx-other') return;
       profile.equipmentOther = e.target.value.slice(0, 60);
@@ -1253,10 +1643,9 @@
   // ARRANQUE
   // ============================================
   function init() {
-    if (!ENABLED()) return;
     bindModal();
     const item = $('train-gear-profile');
-    if (item) {
+    if (item && ENABLED()) {
       item.addEventListener('click', () => {
         const menu = $('train-gear-menu'); if (menu) menu.classList.add('hidden');
         const btn = $('train-new-plan-btn'); if (btn) btn.setAttribute('aria-expanded', 'false');
@@ -1264,20 +1653,48 @@
         if (!profile) openWizard(1); else openHub();
       });
     }
+    const testsItem = $('train-gear-tests');
+    if (testsItem) testsItem.addEventListener('click', () => {
+      const menu = $('train-gear-menu'); if (menu) menu.classList.add('hidden');
+      const btn = $('train-new-plan-btn'); if (btn) btn.setAttribute('aria-expanded', 'false');
+      window.KruxCoach.openTests();
+    });
     firebase.auth().onAuthStateChanged(onUser);
     const tv = $('train-view');
-    if (tv && window.MutationObserver) new MutationObserver(() => maybeWelcome()).observe(tv, { attributes: true, attributeFilter: ['class'] });
+    if (tv && window.MutationObserver && ENABLED()) new MutationObserver(() => maybeWelcome()).observe(tv, { attributes: true, attributeFilter: ['class'] });
     document.addEventListener('krux:train-refresh', () => { if (ENABLED() && uid && loaded) renderCard(); });
     window.addEventListener('online', () => { if (uid && (dirty.profile || dirty.mental)) persist(dirty.profile ? 'profile' : 'mental'); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && uid && (dirty.profile || dirty.mental)) persist(dirty.profile ? 'profile' : 'mental'); });
   }
 
+  // «Crear plan → Con asistente»: el cuestionario completo desde la primera pregunta, con lo ya respondido marcado, y al final el plan
+  let starting = false;
+  async function startAssistant() {
+    if (!uid) { toast('Inicia sesión para usar el asistente', 'info'); return; }
+    if (starting) return;
+    if (!loaded) {
+      starting = true;
+      try { await loadAll(); } finally { starting = false; }
+      if (!uid) return;
+    }
+    hideWelcome(true);
+    if (profile && profile.status === 'completed') { view = { type: 'wizard', step: 1, adjust: true, entry: true }; render(); openModal(); }
+    else openWizard(1);
+  }
+
   window.KruxCoach = {
     enabled: ENABLED,
+    startAssistant,
     state: () => ({ uid, profile, mental, limits, dirty: { ...dirty }, loaded, loadFailed }),
     openProfile: () => { if (!profile) openWizard(1); else openHub(); },
     openMental: () => { if (!profile) { openWizard(1); return; } startMental('hub'); openModal(); },
     openPlanSession,
+    openTests: async () => {
+      if (!uid) { toast('Inicia sesión para hacer los tests', 'info'); return; }
+      if (!loaded) await loadAll();
+      await openTests('menu'); openModal();
+    },
+    fingersForPlan: () => fingersForPlan(),
     recommendations: () => recs,
     reload: loadAll,
     flush: () => persist(dirty.profile ? 'profile' : 'mental')

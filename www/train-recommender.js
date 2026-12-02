@@ -222,6 +222,108 @@
     return { items, note, empty, context: { level, minutes, planned, climbDays, soft, sessions: hist.count, weekSessions: hist.week } };
   }
 
+  // ── Plan semanal del asistente ──────────────────────────────────────
+  // Misma lógica que recommend (nivel por experiencia y grado, limitaciones, material, modalidad) pero para una semana tipo: tantas
+  // sesiones como entrenamientos complementarios le tocan (trainPerWeek), con los enfoques de su objetivo repartidos por la semana y
+  // nunca en días seguidos. Devuelve un borrador con la forma de KruxExercises.recommendPlan: lo abre el editor para revisarlo y guardarlo.
+  const PLAN_GOAL = { grado: 'general', fuerza: 'fuerza', resistencia: 'resistencia', tecnica: 'tecnica', competicion: 'potencia', forma: 'general' };
+  const PLAN_NAME = { grado: 'Mejorar mi grado', fuerza: 'Ganar fuerza', resistencia: 'Resistencia', tecnica: 'Técnica', competicion: 'Competición', forma: 'En forma' };
+  const WEEK_DAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+  const SPREAD = { 1: [2], 2: [1, 4], 3: [0, 2, 4] };                         // índices de día: nunca dos sesiones seguidas
+  function recommendPlan(o) {
+    const { catalog, X } = o;
+    const profile = o.profile || {};
+    const limits = o.limits || null;
+    const zones = limitZones(limits), other = hasOtherLimit(limits);
+    const practices = arr(o.practices);
+    const expLevel = LEVEL_OF_EXPERIENCE[profile.experience] || 1;
+    const gradeLevels = practices.map(pr => gradeLevel(pr.scale, pr.usual)).filter(Boolean);
+    const level = gradeLevels.length ? Math.min(expLevel, Math.max(...gradeLevels)) : expLevel;
+    const minutes = Math.min(180, Math.max(20, profile.minutesPerSession || 45));
+    const climbDays = profile.daysPerWeek || 3;
+    const count = trainPerWeek(climbDays);
+    const equipment = o.equipment || [];
+    const prefs = (PREFERENCE[profile.goalPrimary] || PREFERENCE.forma).slice();
+    const sec = arr(profile.goalsSecondary)[0];
+    if (sec && SECONDARY_FOCUS[sec] && !prefs.includes(SECONDARY_FOCUS[sec])) prefs.splice(1, 0, SECONDARY_FOCUS[sec]);
+    const used = new Set();                                                   // ejercicios ya puestos: se evita repetirlos entre sesiones
+    const ctx = { catalog, X, level, minutes, equipment, modality: profile.modality || null, hist: { recentIds: used }, zones, cap: level === 1 ? 2 : 3 };
+    const sessions = [];
+    let excluded = 0;
+    for (let i = 0; sessions.length < count && i < prefs.length * 2; i++) {
+      const key = prefs[i % prefs.length], focus = X.FOCUS[key];
+      if (!focus || (i < prefs.length && sessions.some(s => s.focus === key))) continue;
+      const pr = practices.length ? practices[sessions.length % practices.length] : null;
+      const sctx = pr ? { ...ctx, modality: pr.scale === 'boulder' ? 'bloque' : 'deportiva' } : ctx;
+      const b = buildSession(focus, sctx);
+      excluded = Math.max(excluded, b.excluded);
+      if (b.items.length < 2 || !b.items.some(it => it._ex.categoryIds.includes(key))) continue;
+      const exercises = b.items.map(({ _ex, ...it }) => {
+        used.add(_ex.id);
+        const eq = arr(_ex.equipment.required).filter(id => id !== 'peso-corporal').map(id => (catalog.eqById.get(id) || { name: id }).name.toLowerCase());
+        const cat = catalog.catById.get(_ex.primaryCategoryId);
+        const role = _ex.categoryIds.includes(key) ? OBJECTIVE[key]
+          : _ex.categoryIds.includes('movilidad') ? (_ex.trainingContexts.includes('calentamiento') ? 'Calentamiento' : 'Movilidad y vuelta a la calma')
+          : `Complemento (${(cat ? cat.name : 'general').toLowerCase()})`;
+        return { ...it, why: `${role}${pr ? ` · pensado para ${pr.label.toLowerCase()}` : ''} · ${eq.length ? 'usa ' + eq.join(' y ') : 'sin material'}` };
+      });
+      sessions.push({ day: '?', name: focus.name, exercises, focus: key });
+    }
+    const fingerNotes = applyFingerBlock(sessions, o.fingers, { catalog, X, equipment });
+    const dayIdx = SPREAD[sessions.length] || [];
+    sessions.forEach((s, i) => { s.day = WEEK_DAYS[dayIdx[i]] || '?'; });
+    const activeDays = WEEK_DAYS.map((_, i) => dayIdx.slice(0, sessions.length).includes(i));
+
+    const notes = fingerNotes.slice();
+    notes.push(`Son ${plural(sessions.length, 'sesión', 'sesiones')} de entrenamiento a la semana, aparte de tus ${plural(climbDays, 'día', 'días')} de escalada.`);
+    if (level === 1) notes.push('Para tu nivel no se incluyen ejercicios intensos de dedos, campus ni cargas altas.');
+    if (zones.length || other) notes.push(safetyNote(limits, zones, other).text);
+    if (!sessions.length) {
+      notes.push(zones.length && excluded
+        ? 'Con tus limitaciones, tu material y tu nivel no hay ejercicios compatibles que podamos proponerte con seguridad. Revisa el material o las limitaciones en tu perfil.'
+        : 'Con tu material y tu nivel no hay ejercicios compatibles. Revisa el material en tu perfil.');
+    }
+    notes.push('Las cargas son las de partida de cada ejercicio: ajústalas con el RPE y empieza por debajo de tu límite.');
+    const goal = PLAN_GOAL[profile.goalPrimary] || 'general';
+    return {
+      name: `${PLAN_NAME[profile.goalPrimary] || 'Mi plan'} · ${sessions.length} ${sessions.length === 1 ? 'día' : 'días'}/sem`,
+      goal, level, weeks: (o.fingers && o.fingers.mode === 'method' && o.fingers.weeks) || (goal === 'tecnica' || level === 1 ? 4 : 6), activeDays, sessions, notes, equipment, minutes
+    };
+  }
+
+  // ── Bloque de dedos a partir de los tests de nivel (train-tests.js · fingerBlock) ──
+  // fingers.mode 'none'    → sin ejercicios de dedos (menor, poca experiencia, molestias): se quitan de todas las sesiones.
+  // fingers.mode 'method'  → el método que salió de los tests, con su prescripción, en hasta FINGER_SESSIONS sesiones (Q14: 2 por
+  //                          semana); el resto de ejercicios de dedos se quita para no sumar carga. Sin multipresa no se añade.
+  // otro / ausente         → sin cambios (comportamiento anterior).
+  const FINGER_SESSIONS = 2;
+  const isFingerEx = (catalog, it) => { const ex = it.exerciseId && catalog.byId.get(it.exerciseId); return !!ex && ex.primaryCategoryId === 'dedos'; };
+  function applyFingerBlock(sessions, fingers, ctx) {
+    const { catalog, X, equipment } = ctx;
+    if (!fingers || (fingers.mode !== 'none' && fingers.mode !== 'method')) return [];
+    const strip = s => { s.exercises = s.exercises.filter(it => !isFingerEx(catalog, it)); };
+    if (fingers.mode === 'none') {
+      sessions.forEach(strip);
+      for (let i = sessions.length - 1; i >= 0; i--) if (!sessions[i].exercises.length) sessions.splice(i, 1);
+      return ['No incluimos suspensiones ni trabajo específico de dedos: ' + (fingers.text || 'según tu comprobación previa.')];
+    }
+    const ex = catalog.byId.get(fingers.exerciseId);
+    if (!ex || !X.equipmentOk(ex, equipment)) {
+      return ['Tus tests recomiendan un bloque de dedos, pero necesitas una multipresa. Márcala en tu material si la tienes.'];
+    }
+    const items = (fingers.items || []).map(it => Object.assign(X.planItemFromExercise(ex), it, { exerciseId: ex.id, why: fingers.why || 'Bloque de dedos según tus tests' }));
+    if (!items.length) return [];
+    sessions.forEach(strip);
+    const targets = sessions.filter(s => s.focus === 'dedos').concat(sessions.filter(s => s.focus !== 'dedos')).slice(0, FINGER_SESSIONS);
+    targets.forEach(s => {
+      // Después del calentamiento: los dedos se trabajan descansados, al principio de la parte principal
+      let at = 0;
+      while (at < s.exercises.length && /^Calentamiento/.test(s.exercises[at].why || '')) at++;
+      s.exercises.splice(at, 0, ...items.map(it => ({ ...it })));
+    });
+    return (fingers.notes || []).slice();
+  }
+
   function sessionCard(c, items, k) {
     const { X, catalog, profile, limits, zones, other, soft, softWhy, hist, planned } = k;
     const exs = items.map(it => it._ex);
@@ -276,5 +378,5 @@
     };
   }
 
-  return { LEVEL_OF_EXPERIENCE, PREFERENCE, trainPerWeek, gradeLevel, LOAD_RULES, OBJECTIVE, loadsZone, blockedZones, analyzeHistory, recommend };
+  return { LEVEL_OF_EXPERIENCE, PREFERENCE, trainPerWeek, gradeLevel, LOAD_RULES, OBJECTIVE, loadsZone, blockedZones, analyzeHistory, recommend, recommendPlan };
 }));

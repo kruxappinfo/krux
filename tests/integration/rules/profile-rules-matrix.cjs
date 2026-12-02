@@ -124,6 +124,38 @@ const expectOp = async (label, fn, shouldPass) => {
   await expectOp('mental: el propietario la borra', () => ment(A).delete(), true);
   await expectOp('mental: otro usuario no la borra', async () => { await ment(A).set(M({ fear: 1 })); await ment(B, A).delete(); }, false);
 
+  // ── comprobación previa y tests de nivel (train-tests.js)
+  const chk = (u, owner) => u.db.collection('users').doc((owner || u).uid).collection('training_check').doc('current');
+  const tests = (u, owner) => u.db.collection('users').doc((owner || u).uid).collection('training_tests');
+  const C = over => clean(Object.assign({ schemaVersion: 1, birthMonth: '1990-05', updatedAt: FV.serverTimestamp() }, over || {}));
+  const TH = over => clean(Object.assign({ schemaVersion: 1, kind: 'hang-time', dateKey: '2026-12-02', edgeMm: 10, source: 'test', seconds: 32.5, createdAt: FV.serverTimestamp() }, over || {}));
+  const TL = over => clean(Object.assign({ schemaVersion: 1, kind: 'max-load', dateKey: '2026-12-02', edgeMm: 15, source: 'manual', loadKg: 12.5, bodyKg: 70, createdAt: FV.serverTimestamp() }, over || {}));
+  await expectOp('check: guardar mes de nacimiento', () => chk(A).set(C()), true);
+  await expectOp('check: el propietario lo lee', () => chk(A).get(), true);
+  await expectOp('check: otro usuario no lo lee', () => chk(B, A).get(), false);
+  await expectOp('check: otro usuario no lo escribe', () => chk(B, A).set(C()), false);
+  await expectOp('check: fecha completa (día) rechazada', () => chk(A).set(C({ birthMonth: '1990-05-12' })), false);
+  await expectOp('check: mes 13', () => chk(A).set(C({ birthMonth: '1990-13' })), false);
+  await expectOp('check: clave extra', () => chk(A).set(C({ sexo: 'x' })), false);
+  await expectOp('check: id distinto de «current»', () => A.db.collection('users').doc(A.uid).collection('training_check').doc('x').set(C()), false);
+  await expectOp('check: updatedAt falso', () => chk(A).set(C({ updatedAt: firebase.firestore.Timestamp.fromMillis(1) })), false);
+  let tid = null;
+  await expectOp('tests: crear tiempo colgado', async () => { tid = (await tests(A).add(TH())).id; }, true);
+  await expectOp('tests: crear lastre máximo (negativo = asistencia)', () => tests(A).add(TL({ loadKg: -10 })), true);
+  await expectOp('tests: el propietario los lista', () => tests(A).get(), true);
+  await expectOp('tests: otro usuario no los lista', () => tests(B, A).get(), false);
+  await expectOp('tests: otro usuario no escribe', () => tests(B, A).add(TH()), false);
+  await expectOp('tests: no se editan', () => tests(A).doc(tid).update({ seconds: 99 }), false);
+  await expectOp('tests: tiempo con lastre mezclado', () => tests(A).add(TH({ loadKg: 5 })), false);
+  await expectOp('tests: lastre sin peso corporal', () => tests(A).add(TL({ bodyKg: undefined })), false);
+  await expectOp('tests: tipo desconocido', () => tests(A).add(TH({ kind: 'campus' })), false);
+  await expectOp('tests: tiempo 0', () => tests(A).add(TH({ seconds: 0 })), false);
+  await expectOp('tests: canto decimal', () => tests(A).add(TH({ edgeMm: 12.5 })), false);
+  await expectOp('tests: lastre absurdo', () => tests(A).add(TL({ loadKg: 400 })), false);
+  await expectOp('tests: createdAt falso', () => tests(A).add(TH({ createdAt: firebase.firestore.Timestamp.fromMillis(1) })), false);
+  await expectOp('tests: el propietario borra', () => tests(A).doc(tid).delete(), true);
+  await expectOp('check: el propietario lo borra', () => chk(A).delete(), true);
+
   // privacidad: tampoco se pueden listar
   await expectOp('privacidad: otro usuario no lista training_profile', () => B.db.collection('users').doc(A.uid).collection('training_profile').get(), false);
   await expectOp('privacidad: otro usuario no lista mental_profile', () => B.db.collection('users').doc(A.uid).collection('mental_profile').get(), false);

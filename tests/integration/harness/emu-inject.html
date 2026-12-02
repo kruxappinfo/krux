@@ -583,6 +583,120 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
     } catch (er) { R.err = er.message + ' ' + (er.stack || '').split('\n')[1]; }
     fin(); return;
   }
+  if (state === 'tests') {      // ── tests de nivel de Entrena (train-tests.js + pantallas tk-* de train-coach-ui.js)
+    const T = {}; const note = (k, ok, extra) => { T[k] = !!ok; if (!ok || extra) R[k] = extra === undefined ? 'FALLA' : extra; document.title = 'P|' + Object.keys(T).length + '|' + k; };
+    try {
+      const FV = firebase.firestore.FieldValue;
+      const C = window.KruxCoach;
+      const mkUser = async prefix => { const e = prefix + Date.now() + Math.floor(Math.random() * 999) + '@t.dev'; const c = await firebase.auth().createUserWithEmailAndPassword(e, 'password123'); return { uid: c.user.uid }; };
+      const waitFor = async (fn, ms) => { for (let i = 0; i < (ms || 40); i++) { try { if (fn()) return true; } catch (_) { /* aún no */ } await w(150); } return false; };
+      const ud = u => db.collection('users').doc(u.uid);
+      const click = async (sel, ms) => { const el = typeof sel === 'string' ? document.querySelector(sel) : sel; if (!el) throw new Error('no existe ' + sel); el.click(); await w(ms || 350); };
+      const pick = async (sel, value) => { const el = document.querySelector(sel); if (!el) throw new Error('no existe ' + sel); el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); await w(120); };
+      const type = async (sel, value) => { const el = document.querySelector(sel); if (!el) throw new Error('no existe ' + sel); el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); await w(120); };
+      const title = () => (document.getElementById('cx-title') || {}).textContent || '';
+      const modal = () => document.getElementById('coach-modal');
+      const dis = sel => { const el = document.querySelector(sel); return !el || el.disabled; };
+      const shot = async name => { if (!q.get('shots')) return; const top = window.top || window; top.document.title = 'S|' + name; await w(900); };
+      const navigate = () => { try { switchView('train-view'); } catch (_) { /* ya abierta */ } };
+      const profileDoc = exp => ({ schemaVersion: 1, status: 'completed', completedAt: FV.serverTimestamp(), updatedAt: FV.serverTimestamp(), step: 6, goalPrimary: 'fuerza', experience: exp,
+        daysPerWeek: 3, minutesPerSession: 75, modality: 'bloque', environment: 'rocodromo', equipment: ['multipresa', 'gimnasio'], grades: { boulder: { usualFrom: '6B', max: '7A', target: '7A' } } });
+      const openFromMenu = async () => { await click('#train-new-plan-btn', 250); await click('#train-gear-tests', 900); await waitFor(() => title() === 'Antes de los tests', 20); };
+      const answerCheck = async (month, year, pain) => { await pick('#tk-bm-month', month); await pick('#tk-bm-year', year); await click(`[data-tk-pain="${pain}"]`, 250); };
+
+      // ═══ T1: adulto con experiencia ═══
+      const u1 = await mkUser('t1');
+      await ud(u1).collection('training_profile').doc('current').set(profileDoc('gt4'));
+      await waitFor(() => C.state().uid === u1.uid, 30); await C.reload(); navigate(); await w(500);
+      note('t1_menu', !!document.getElementById('train-gear-tests'));
+      await openFromMenu();
+      note('t1_abre', modal().classList.contains('pe-open') && title() === 'Antes de los tests', title());
+      note('t1_continuarBloqueado', dis('[data-cx="tk-check-next"]'));
+      await shot('t1-comprobacion');
+      await answerCheck('05', '1990', '0');
+      note('t1_continuarActivo', !dis('[data-cx="tk-check-next"]'));
+      await click('[data-cx="tk-check-next"]', 1200);
+      note('t1_pantallaTests', title() === 'Tus tests', title());
+      const chk = await ud(u1).collection('training_check').doc('current').get({ source: 'server' });
+      note('t1_mesGuardado', chk.exists && chk.data().birthMonth === '1990-05' && Object.keys(chk.data()).length === 3, chk.exists ? JSON.stringify(Object.keys(chk.data())) : 'no');
+      note('t1_lastreBloqueadoSinTiempo', dis('[data-tk-run="load"]') && dis('[data-tk-manual="load"]'));
+      note('t1_resultadoBloqueado', dis('[data-cx="tk-result"]'));
+      await shot('t1-tests');
+      // cronómetro del test 1 (sin guardar)
+      await click('[data-tk-run="hang"]', 500);
+      note('t1_hangPantalla', title() === 'Test 1 · Tiempo colgado' && !!document.querySelector('[data-tk-edge="10"].is-on'));
+      await click('[data-cx="tk-start"]', 1300);
+      const running = document.getElementById('tk-clock').textContent;
+      await click('[data-cx="tk-stop"]', 400);
+      const sec = parseFloat(document.getElementById('tk-seconds').value);
+      note('t1_cronometro', parseFloat(running) >= 1 && sec >= 1 && sec < 3, running + ' / ' + sec);
+      await shot('t1-cronometro');
+      await click('[data-cx="back"]', 400);
+      note('t1_volverSinGuardar', title() === 'Tus tests' && (await ud(u1).collection('training_tests').get({ source: 'server' })).size === 0);
+      // test 1 a mano
+      await click('[data-tk-manual="hang"]', 400);
+      note('t1_manualSinCrono', !document.getElementById('tk-clock') && dis('[data-cx="tk-save-hang"]'));
+      await type('#tk-seconds', '30');
+      await click('[data-cx="tk-save-hang"]', 1500);
+      const t1docs = (await ud(u1).collection('training_tests').get({ source: 'server' })).docs.map(d => d.data());
+      note('t1_tiempoGuardado', t1docs.length === 1 && t1docs[0].kind === 'hang-time' && t1docs[0].seconds === 30 && t1docs[0].edgeMm === 10 && t1docs[0].source === 'manual', JSON.stringify(t1docs));
+      note('t1_lastreDesbloqueado', !dis('[data-tk-run="load"]'));
+      // test 2 con intento cronometrado
+      await click('[data-tk-run="load"]', 500);
+      note('t1_loadPantalla', title() === 'Test 2 · Lastre máximo' && dis('[data-cx="tk-save-load"]'));
+      await type('#tk-body', '70'); await type('#tk-kg', '10');
+      await click('[data-cx="tk-attempt"]', 400);
+      note('t1_cuentaAtras', !!document.getElementById('tk-clock') && parseFloat(document.getElementById('tk-clock').textContent) <= 5);
+      await shot('t1-intento');
+      await waitFor(() => document.querySelector('[data-tk-judge]'), 50);
+      await click('[data-tk-judge="1"]', 500);
+      note('t1_descanso', document.querySelector('.tk-clock--rest') && /^4:5|^5:0/.test(document.querySelector('.tk-clock--rest').textContent), (document.querySelector('.tk-clock--rest') || {}).textContent);
+      note('t1_mejorIntento', modal().textContent.includes('Mejor intento válido: +10 kg') && !dis('[data-cx="tk-save-load"]'));
+      await shot('t1-descanso');
+      await click('[data-cx="tk-save-load"]', 1500);
+      const t2docs = (await ud(u1).collection('training_tests').get({ source: 'server' })).docs.map(d => d.data()).filter(d => d.kind === 'max-load');
+      note('t1_lastreGuardado', t2docs.length === 1 && t2docs[0].loadKg === 10 && t2docs[0].bodyKg === 70 && t2docs[0].source === 'test', JSON.stringify(t2docs));
+      await click('[data-cx="tk-result"]', 600);
+      note('t1_resultado', title() === 'Tu resultado' && modal().textContent.includes('Te falta sobre todo fuerza') && modal().textContent.includes('Suspensiones máximas') && modal().textContent.includes('quita unos 6 kg'), modal().textContent.slice(0, 300));
+      await shot('t1-resultado');
+      const f = C.fingersForPlan();
+      note('t1_planDedos', f && f.mode === 'method' && f.exerciseId === 'max-hang' && f.items.length === 1 && f.items[0].sets === 2, JSON.stringify(f && { m: f.mode, e: f.exerciseId }));
+      await click('[data-cx="tk-done"]', 500);
+      note('t1_cierra', !modal().classList.contains('pe-open'));
+      // al volver a abrir se cargan los guardados
+      await openFromMenu(); await answerCheck('05', '1990', '0'); await click('[data-cx="tk-check-next"]', 800);
+      note('t1_recuerda', modal().textContent.includes('30 s en 10 mm') && modal().textContent.includes('+10 kg'));
+      await click('[data-cx="tk-later"]', 500);
+      // molestias hoy → sin suspensiones
+      await openFromMenu(); await answerCheck('05', '1990', '1'); await click('[data-cx="tk-check-next"]', 800);
+      note('t1_molestias', title() === 'Sin suspensiones por ahora' && modal().textContent.includes('profesional'));
+      note('t1_molestiasPlan', C.fingersForPlan().mode === 'none');
+      await click('[data-cx="tk-done"]', 500);
+
+      // ═══ T2: menor de edad ═══
+      await firebase.auth().signOut(); await w(800);
+      const u2 = await mkUser('t2');
+      await ud(u2).collection('training_profile').doc('current').set(profileDoc('gt4'));
+      await waitFor(() => C.state().uid === u2.uid, 30); await C.reload(); navigate(); await w(500);
+      await openFromMenu(); await answerCheck('03', '2012', '0'); await click('[data-cx="tk-check-next"]', 1000);
+      note('t2_menor', title() === 'Sin suspensiones por ahora' && modal().textContent.includes('placas de crecimiento'), modal().textContent.slice(0, 200));
+      note('t2_planSinDedos', C.fingersForPlan().mode === 'none');
+      await shot('t2-menor');
+      await click('[data-cx="tk-done"]', 500);
+
+      // ═══ T3: poca experiencia ═══
+      await firebase.auth().signOut(); await w(800);
+      const u3 = await mkUser('t3');
+      await ud(u3).collection('training_profile').doc('current').set(profileDoc('1-2'));
+      await waitFor(() => C.state().uid === u3.uid, 30); await C.reload(); navigate(); await w(500);
+      await openFromMenu(); await answerCheck('03', '1995', '0'); await click('[data-cx="tk-check-next"]', 1000);
+      note('t3_pocaExperiencia', title() === 'Sin suspensiones por ahora' && modal().textContent.includes('2 años'));
+      await click('[data-cx="tk-done"]', 500);
+      // ancho de página: nada se sale
+      note('sinDesbordes', document.documentElement.scrollWidth <= innerWidth + 1, document.documentElement.scrollWidth + '>' + innerWidth);
+    } catch (er) { R.err = er.message + ' @ ' + (document.getElementById('cx-title') || {}).textContent; }
+    R.fallos = Object.entries(T).filter(([k, v]) => !v).map(([k]) => k); R.resumen = Object.values(T).filter(Boolean).length + '/' + Object.keys(T).length; done(); return;
+  }
   if (state === 'coach') {      // ── perfil del escalador, onboarding y evaluación mental (Fase 1)
     const T = {}; const note = (k, ok, extra) => { T[k] = !!ok; if (!ok || extra) R[k] = extra === undefined ? 'FALLA' : extra; document.title = 'P|' + Object.keys(T).length + '|' + k; };
     try {
@@ -597,10 +711,12 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       const pick = async (sel, value) => { const el = document.querySelector(sel); if (!el) throw new Error('no existe ' + sel); el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); await w(120); };
       const modal = () => document.getElementById('coach-modal');
       const title = () => (document.getElementById('cx-title') || {}).textContent || '';
-      // El cuestionario acaba en «¡Plan listo!»; «Ver mi plan» lleva a las propuestas del recomendador
+      // El cuestionario acaba en «¡Plan listo!»; «Ver mi plan» lleva al plan propuesto y, desde ahí, a las propuestas del recomendador
       // Antes de preparar el plan se pregunta por el entrenamiento mental: «No por ahora» sigue sin guardar nada
-      const mentalNo = async () => { if (await waitFor(() => document.querySelector('[data-mental-ask]'), 6)) { await click('[data-mental-ask="no"]', 250); await click('#cx-next', 500); } };
-      const toRecs = async () => { await waitFor(() => title().includes('Plan listo'), 40); await click('[data-cx="to-recs"]', 700); await waitFor(() => title().includes('Tu perfil está listo'), 40); };
+      // Tras el último paso: comprobación y tests de nivel (se dejan para más tarde)
+      const testsLater = async () => { if (await waitFor(() => document.getElementById('tk-bm-month'), 8)) { await pick('#tk-bm-month', '05'); await pick('#tk-bm-year', '1990'); await click('[data-tk-pain="0"]', 250); await click('[data-cx="tk-check-next"]', 900); if (document.querySelector('[data-cx="tk-later"]')) await click('[data-cx="tk-later"]', 500); else if (document.querySelector('[data-cx="tk-done"]')) await click('[data-cx="tk-done"]', 500); } };
+      const mentalNo = async () => { await testsLater(); if (await waitFor(() => document.querySelector('[data-mental-ask]'), 6)) { await click('[data-mental-ask="no"]', 250); await click('#cx-next', 500); } };
+      const toRecs = async () => { await waitFor(() => title().includes('Plan listo'), 40); await click('[data-cx="to-plan"]', 700); await waitFor(() => title() === 'Tu plan', 40); await click('[data-cx="to-recs"]', 700); await waitFor(() => title().includes('Tu perfil está listo'), 40); };
       const nextDisabled = () => document.getElementById('cx-next').disabled;
       const navigate = () => { try { switchView('train-view'); } catch (_) { /* ya abierta */ } };
       const shot = async name => { if (!q.get('shots')) return; const top = window.top || window; top.document.title = 'S|' + name; await w(900); };
@@ -716,12 +832,16 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       note('c6_ningunoExcluyente', document.querySelectorAll('[data-eq].is-on').length === 1 && document.querySelector('[data-eq="ninguno"]').classList.contains('is-on'));
       await click('[data-eq="multipresa"]', 250);
       note('c6_multipresaQuitaNinguno', document.querySelectorAll('[data-eq].is-on').length === 1 && document.querySelector('[data-eq="multipresa"]').classList.contains('is-on'));
-      await click('#cx-next', 500);
+      await click('#cx-next', 900);
+      note('tk_comprobacionTrasPaso6', title() === 'Antes de los tests', title());
+      await testsLater();
       note('m_preguntaMentalAlFinal', title().includes('entrenamiento mental') && modal().textContent.includes('La escalada no es solo fuerza y técnica. También podemos ayudarte a trabajar la confianza, la concentración y la gestión del miedo.') && modal().textContent.includes('Siempre podrás activar el entrenamiento mental más adelante desde tu plan.') && modal().textContent.includes('Paso 7 de 7') && nextDisabled() && modal().querySelectorAll('[data-mental-ask]').length === 2 && modal().querySelectorAll('.cx-seg.is-on').length === 7, title());
       await shot('09a-mental-pregunta');
+      await click('[data-cx="back"]', 900);
+      note('m_atrasVuelveATests', title() === 'Antes de los tests', title());
       await click('[data-cx="back"]', 500);
       note('m_atrasVuelveAlPaso6', title().includes('material') && !!document.querySelector('[data-eq].is-on'), title());
-      await click('#cx-next', 500); await click('[data-mental-ask="yes"]', 250);
+      await click('#cx-next', 900); await testsLater(); await click('[data-mental-ask="yes"]', 250);
       note('m_siEsSeleccionable', document.querySelector('[data-mental-ask="yes"]').classList.contains('is-on') && !nextDisabled() && document.getElementById('cx-next').textContent.includes('Continuar'));
       await shot('09a-mental-si');
       await click('#cx-next', 600);
@@ -735,7 +855,7 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       await shot('09b-preparando');
       await waitFor(() => title().includes('Plan listo'), 40);
       { const pr = (await pdoc(u1)).data(), t = modal().textContent.replace(/\s+/g, ' ');
-        note('r_planListoConDatosReales', t.includes('Hemos creado tu entrenamiento personalizado según tus respuestas.') && t.includes(pr.daysPerWeek + ' días disponibles') && t.includes('~' + pr.minutesPerSession + ' minutos por sesión') && t.includes('Objetivo: ') && t.includes('Experiencia: ') && !!modal().querySelector('[data-cx="to-recs"]') && !!modal().querySelector('[data-cx="adjust"]') && modal().querySelectorAll('.cx-seg.is-on').length === modal().querySelectorAll('.cx-seg').length, t.slice(0, 300)); }
+        note('r_planListoConDatosReales', t.includes('Hemos preparado un plan de entrenamiento según tus respuestas.') && t.includes(pr.daysPerWeek + ' días disponibles') && t.includes('~' + pr.minutesPerSession + ' minutos por sesión') && t.includes('Objetivo: ') && t.includes('Experiencia: ') && !!modal().querySelector('[data-cx="to-plan"]') && !!modal().querySelector('[data-cx="adjust"]') && modal().querySelectorAll('.cx-seg.is-on').length === modal().querySelectorAll('.cx-seg').length, t.slice(0, 300)); }
       await shot('09c-plan-listo');
       await click('[data-cx="adjust"]', 500);
       note('r_ajustarConservaRespuestas', title().includes('objetivo') && !!document.querySelector('[data-goal].is-on') && !document.querySelector('[data-cx="skip"]'));

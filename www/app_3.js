@@ -19785,15 +19785,63 @@ function initTrainView() {
     if (gearBtn) gearBtn.setAttribute('aria-expanded', 'false');
   }
 
-  function openPlanEditor() {
-    closeGearMenu();
-    if (typeof window.openPlanEditor === 'function') window.openPlanEditor();
+  // Crear un plan: solo dos formas. Con el asistente (el cuestionario completo, con lo ya respondido marcado, y al final un plan
+  // propuesto que se revisa en el editor) o a mano (el editor). Sin el asistente disponible se abre directamente el editor.
+  const NEW_PLAN_ICONS = {
+    assistant: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.7 1.8L21.5 17.5l-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/></svg>',
+    manual: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'
+  };
+  function closeNewPlanSheet() {
+    const el = document.getElementById('new-plan-sheet');
+    if (!el) return false;
+    el.id = '';
+    el.classList.remove('pe-lib-open');
+    setTimeout(() => el.remove(), 250);
+    return true;
   }
+  function openPlanEditor(onManualClose) {
+    closeGearMenu();
+    const manual = () => { if (typeof window.openPlanEditor === 'function') window.openPlanEditor(typeof onManualClose === 'function' ? { onClose: onManualClose } : undefined); };
+    if (!(window.KruxCoach && window.KruxCoach.startAssistant)) { manual(); return; }
+    closeNewPlanSheet();
+    const el = document.createElement('div');
+    el.id = 'new-plan-sheet';
+    el.className = 'pe-lib-sheet xl-sheet';
+    el.innerHTML = `
+      <div class="pe-lib-backdrop" data-close></div>
+      <div class="pe-lib-panel" role="dialog" aria-modal="true" aria-labelledby="new-plan-title">
+        <div class="pe-lib-handle" aria-hidden="true"></div>
+        <div class="pe-lib-head"><h3 class="pe-lib-title" id="new-plan-title">Crear plan</h3>
+          <button type="button" class="pe-icon-btn" data-close aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></div>
+        <div class="xl-sheet-body"><div class="kx-newplan-opts">
+          <button type="button" class="kx-newplan-opt is-main" data-new="assistant"><span class="kx-newplan-ic">${NEW_PLAN_ICONS.assistant}</span>
+            <span class="kx-newplan-tx"><b>Con asistente<span class="kx-newplan-tag">Recomendado</span></b><small>Respondes unas preguntas sobre ti y tu escalada, y Krux te propone un plan.</small></span></button>
+          <button type="button" class="kx-newplan-opt" data-new="manual"><span class="kx-newplan-ic">${NEW_PLAN_ICONS.manual}</span>
+            <span class="kx-newplan-tx"><b>Manual</b><small>Eliges tú las sesiones y los ejercicios.</small></span></button>
+        </div></div>
+      </div>`;
+    document.body.appendChild(el);
+    el.addEventListener('click', e => {
+      if (e.target.closest('[data-close]')) { closeNewPlanSheet(); return; }
+      const b = e.target.closest('[data-new]');
+      if (!b) return;
+      closeNewPlanSheet();
+      if (b.dataset.new === 'assistant') window.KruxCoach.startAssistant();
+      else manual();
+    });
+    requestAnimationFrame(() => {
+      el.classList.add('pe-lib-open');
+      const first = el.querySelector('[data-new="assistant"]');
+      if (first) first.focus({ preventScroll: true });
+    });
+  }
+  window.kruxNewPlan = openPlanEditor;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeNewPlanSheet(); });
 
   function editActivePlan() {
     const plan = window.kruxActivePlan;
     if (!plan || !Array.isArray(plan.sessions)) {
-      if (typeof showToast === 'function') showToast('Aún no tienes un plan activo', 'info', { detail: 'Crea uno desde «Crear plan» o con el asistente.' });
+      if (typeof showToast === 'function') showToast('Aún no tienes un plan activo', 'info', { detail: 'Crea uno desde «Crear plan».' });
       return;
     }
     if (typeof window.openPlanEditor === 'function') window.openPlanEditor({ edit: true });
@@ -19810,11 +19858,7 @@ function initTrainView() {
       const open = gearMenu.classList.toggle('hidden') === false;
       gearBtn.setAttribute('aria-expanded', String(open));
     });
-    document.getElementById('train-gear-new')?.addEventListener('click', openPlanEditor);
-    document.getElementById('train-gear-wizard')?.addEventListener('click', () => {
-      closeGearMenu();
-      if (window.KruxWizard) window.KruxWizard.open();
-    });
+    document.getElementById('train-gear-new')?.addEventListener('click', () => openPlanEditor());
     document.getElementById('train-gear-edit')?.addEventListener('click', () => {
       closeGearMenu();
       editActivePlan();
@@ -19851,7 +19895,7 @@ function initTrainView() {
   document.getElementById('train-hero-cta')?.addEventListener('click', () => {
     if (multiPlans() && window.kruxPlanNotice && window.kruxPlanNotice.type === 'load-error') { KruxTrainStore.plans.retryLoad(); return; }
     if (hasReadyPlans() && window.KruxPlansUI) { window.KruxPlansUI.open(); return; }
-    openPlanEditor();
+    openPlanEditor();   // elegir: con asistente o manual
   });
   document.getElementById('train-lib-link')?.addEventListener('click', openLibrary);
 

@@ -113,7 +113,7 @@
     const list = groups[tab];
     const total = groups.ready.length + groups.archived.length;
     const empty = {
-      ready: ['Aún no tienes planes', 'Crea uno desde cero, con una plantilla o con el asistente.'],
+      ready: ['Aún no tienes planes', 'Créalo con el asistente o a mano.'],
       archived: ['No hay planes archivados', 'Archiva los planes que ya no uses para tenerlos a mano sin que estorben.'],
       trashed: ['La papelera está vacía', 'Los planes que elimines estarán aquí hasta que los borres definitivamente.']
     }[tab];
@@ -257,9 +257,11 @@
     window.openPlanEditor({ planId: id, onClose: () => open() });
   }
 
+  // Nuevo plan: con asistente o manual (el mismo selector que «Crear plan» de Entrena)
   function newPlan() {
     close(true);
-    window.openPlanEditor({ onClose: () => open() });
+    if (typeof window.kruxNewPlan === 'function') window.kruxNewPlan(() => open());
+    else window.openPlanEditor({ onClose: () => open() });
   }
 
   // ── Abrir y cerrar ──────────────────────────────────────────────────

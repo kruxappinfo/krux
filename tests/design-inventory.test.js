@@ -65,7 +65,7 @@ describe('inventario de componentes: cifras de lo pendiente', () => {
   const n = re => (html.match(re) || []).length;
 
   it('botones: 3 de 194 usan el botón común', () => {
-    expect(n(/<button\b/g)).toBe(194);
+    expect(n(/<button\b/g)).toBe(194);   // +1 (2026-12-02): «Tests de nivel» en el menú de Entrena.   // -1 (2026-12-02): «Crear con asistente» del menú (una sola forma de crear con asistente)
     expect(n(/<button[^>]*\bkx-btn\b/g)).toBe(3);
   });
 
@@ -74,8 +74,8 @@ describe('inventario de componentes: cifras de lo pendiente', () => {
     expect(n(/<(?:input|select|textarea)[^>]*\bkx-field\b/g)).toBe(3);
   });
 
-  it('modales: 33 por identificador, 11 con la clase .modal', () => {
-    expect(n(/id="[^"]*-modal"/g)).toBe(33);
+  it('modales: 32 por identificador, 11 con la clase .modal', () => {
+    expect(n(/id="[^"]*-modal"/g)).toBe(32);   // -1 (2026-12-02): asistente antiguo de 4 pasos (plan-wizard-modal)
     expect(n(/class="(?:[^"]*\s)?modal(?:\s[^"]*)?"/g)).toBe(11);
   });
 

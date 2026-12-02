@@ -170,23 +170,6 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       document.querySelector('[data-add=plancha]').click(); await w(200);
     }
 
-    if (state === 'xl-wtest') {
-      const R = {};
-      try {
-        window.KruxWizard.open(); await w(400);
-        R.s1 = document.querySelector('.xl-wz-title').textContent + '|' + document.querySelector('#wz-next').disabled;
-        document.querySelector('[data-goal=fuerza]').click(); await w(100);
-        R.afterGoal = document.querySelector('#wz-next').disabled + '|' + document.querySelectorAll('.xl-opt.is-on').length;
-        document.querySelector('#wz-next').click(); await w(200);
-        R.s2 = document.querySelector('.xl-wz-title').textContent + '|' + document.querySelector('#wz-next').disabled;
-        document.querySelector('[data-level="2"]').click(); await w(100);
-        R.afterLevel = document.querySelector('#wz-next').disabled + '|' + document.querySelectorAll('.xl-opt.is-on').length;
-        document.querySelector('#wz-next').click(); await w(200);
-        R.s3 = document.querySelector('.xl-wz-title').textContent;
-      } catch (e) { R.err = e.message + ' ' + (e.stack || '').split('\n')[1]; }
-      document.title = 'T|' + JSON.stringify(R);
-    }
-
     if (state === 'xl-menu') {
       const R = {};
       try {
@@ -200,8 +183,8 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
         $('train-lib-link').click(); await w(500);
         R.link = !$('ex-library-modal').classList.contains('hidden') + '|' + document.querySelectorAll('.xl-card').length;
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await w(500);
-        $('train-new-plan-btn').click(); $('train-gear-wizard').click(); await w(500);
-        R.wizard = !$('plan-wizard-modal').classList.contains('hidden');
+        $('train-new-plan-btn').click(); $('train-gear-new').click(); await w(500);
+        R.elegir = [...document.querySelectorAll('#new-plan-sheet [data-new]')].map(b => b.dataset.new).join('|');
       } catch (e) { R.err = e.message + ' ' + (e.stack || '').split('\n')[1]; }
       document.title = 'T|' + JSON.stringify(R);
     }
@@ -214,22 +197,10 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       window.openPlanEditor({ edit: true }); await w(600);
       const rows = document.querySelectorAll('.pe-session-card.is-open .pe-ex-open'); rows[rows.length - 1].click(); await w(600);
     }
-    if (state === 'xl-w1' || state === 'xl-w2' || state === 'xl-w3' || state === 'xl-w4' || state === 'xl-wp') {
-      window.KruxWizard.open(); await w(500);
-      const clickQ = s => document.querySelector(s).click();
-      if (state !== 'xl-w1') { clickQ('[data-goal=fuerza]'); await w(100); clickQ('#wz-next'); await w(200); }
-      if (state === 'xl-w3' || state === 'xl-w4' || state === 'xl-wp') { clickQ('[data-level="2"]'); await w(100); clickQ('#wz-next'); await w(200); }
-      if (state === 'xl-w4' || state === 'xl-wp') { clickQ('[data-days="4"]'); await w(100); clickQ('#wz-next'); await w(200); }
-      if (state === 'xl-wp') { clickQ('[data-eq=multipresa]'); clickQ('[data-eq=barra]'); clickQ('[data-eq=gomas]'); await w(100); clickQ('#wz-next'); await w(300); document.querySelector('.xl-week-session').open = true; }
-    }
     if (state === 'xl-draft' || state === 'xl-edit' || state === 'xl-editmode' || state === 'xl-exed') {
       if (state === 'xl-draft') {
-        window.KruxWizard.open(); await w(400);
-        document.querySelector('[data-goal=fuerza]').click(); await w(100); document.querySelector('#wz-next').click(); await w(150);
-        document.querySelector('[data-level="2"]').click(); await w(100); document.querySelector('#wz-next').click(); await w(150);
-        document.querySelector('#wz-next').click(); await w(150);
-        document.querySelector('[data-eq=multipresa]').click(); document.querySelector('[data-eq=barra]').click(); await w(100); document.querySelector('#wz-next').click(); await w(300);
-        document.querySelector('#wz-go').click(); await w(800);
+        // Borrador como el que propone el asistente al terminar el cuestionario
+        window.openPlanEditor({ draft: window.KruxExercises.recommendPlan(window.KruxLibrary.catalog(), { goal: 'fuerza', level: 2, days: 3, minutes: 60, equipment: ['multipresa', 'barra'] }) }); await w(800);
       } else {
         window.openPlanEditor({ edit: true }); await w(600);
         if (state === 'xl-editmode') { $('pe-sess-gear').click(); await w(200); $('pe-scroll').scrollTop = 480; await w(200); }
@@ -341,14 +312,7 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
     document.querySelector('[data-open=max-hang]').click(); await w(600); scan('ficha');
     document.querySelector('.xl-detail-scroll').scrollTop = 99999; await w(200); scan('ficha-final');
     L.close(); await w(400);
-    window.KruxWizard.open(); await w(500); scan('asistente-1');
-    document.querySelector('[data-goal=fuerza]').click(); await w(150); $('wz-next').click(); await w(250); scan('asistente-2');
-    document.querySelector('[data-level="2"]').click(); await w(150); $('wz-next').click(); await w(250); scan('asistente-3');
-    $('wz-next').click(); await w(250); scan('asistente-4');
-    ['multipresa', 'barra', 'gomas', 'pesas', 'campus', 'rocodromo', 'maquinas'].forEach(e => document.querySelector('[data-eq=' + e + ']').click());
-    await w(150); $('wz-next').click(); await w(300); scan('propuesta');
-    document.querySelectorAll('.xl-week-session').forEach(d => d.open = true); await w(150); scan('propuesta-abierta');
-    $('wz-go').click(); await w(900); scan('editor-borrador');
+    window.openPlanEditor({ draft: window.KruxExercises.recommendPlan(window.KruxLibrary.catalog(), { goal: 'fuerza', level: 2, days: 4, minutes: 60, equipment: ['multipresa', 'barra', 'gomas', 'pesas', 'campus', 'rocodromo', 'maquinas'] }) }); await w(900); scan('editor-borrador');
     $('pe-sess-gear').click(); await w(200); document.querySelectorAll('.pe-session-toggle')[0].click(); await w(150); scan('editor-edicion');
     document.querySelectorAll('.pe-ex-open')[0]?.click(); await w(500); scan('editor-ejercicio');
     R.small = [...small.entries()].map(([k, n]) => k + ' ×' + n); R.overflow = overflow.slice(0, 20); R.vw = innerWidth;
