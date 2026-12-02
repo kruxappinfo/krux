@@ -228,6 +228,66 @@
     return p;
   }
 
+  // ── Perfil desde el registro de ascensos ────────────────────────────
+  // Propuesta para el cuestionario a partir de los ascensos del usuario (docs de ascents/{id}): modalidad, entorno, experiencia y
+  // grado habitual/máximo de cada modalidad en cada entorno. Solo cuentan los encadenados (el top rope no cuenta para el máximo).
+  // Roca y rocódromo se calculan por separado y nunca se convierten. Lo que no se puede deducir con seguridad se queda sin rellenar.
+  const SEND_STYLES = ['onsight', 'flash', 'redpoint'];
+  const YEAR_MS = 365.25 * 864e5;
+  function ascentMs(d) {
+    if (!d) return NaN;
+    if (typeof d.toMillis === 'function') return d.toMillis();
+    if (typeof d.seconds === 'number') return d.seconds * 1000;
+    return new Date(d).getTime();
+  }
+  const isGymAscentDoc = a => /^(indoor|boulder)$/i.test(a.climbType || '') || /roc[oó]dromo|\bgym\b|indoor/i.test(a.schoolName || '');
+  // Grado de la escala del perfil o null. En rocódromo se usan «5» y «5+» sin letra: se leen como 5a y 5b.
+  function ascentGrade(scale, raw) {
+    let g = String(raw || '').trim().split(/[\/\s]/)[0];
+    if (scale === 'boulder') { g = g.toUpperCase(); return gradeIndex('boulder', g) >= 0 ? g : null; }
+    g = g.toLowerCase();
+    if (/^[4-9]\+?$/.test(g)) g = g[0] + (g[1] ? 'b' : 'a');
+    return gradeIndex('sport', g) >= 0 ? g : null;
+  }
+  const ascentScale = a => (String(a.climbType || '').toLowerCase() === 'boulder' || /^[3-9][ABC]\+?$/.test(String(a.grade || '').trim())) ? 'boulder' : 'sport';
+  function fromAscents(ascents, nowMs) {
+    const now = nowMs || Date.now();
+    const groups = {};
+    let first = Infinity, sends = 0;
+    (Array.isArray(ascents) ? ascents : []).forEach(a => {
+      if (!a || typeof a !== 'object') return;
+      const ms = ascentMs(a.date);
+      if (ms > 0 && ms <= now && ms < first) first = ms;
+      const style = String(a.style || '').toLowerCase();
+      if (style === 'project') return;
+      const scale = ascentScale(a), grade = ascentGrade(scale, a.grade);
+      if (!grade) return;
+      const key = (isGymAscentDoc(a) ? 'rocodromo' : 'roca') + '.' + scale;
+      (groups[key] = groups[key] || []).push({ i: gradeIndex(scale, grade), ms, send: style !== 'toprope' });
+      sends++;
+    });
+    const grades = {};
+    Object.keys(groups).forEach(key => {
+      const scale = key.split('.')[1], list = groups[key], L = SCALES[scale];
+      const recent = list.filter(x => now - x.ms <= YEAR_MS);
+      const base = (recent.length >= 5 ? recent : list).map(x => x.i).sort((a, b) => a - b);
+      const at = q => base[Math.round(q * (base.length - 1))];
+      const top = list.filter(x => x.send);
+      const out = { count: list.length, usualFrom: L[at(0.25)] };
+      if (at(0.75) > at(0.25)) out.usualTo = L[at(0.75)];
+      out.max = L[Math.max(...(top.length ? top : list).map(x => x.i))];
+      grades[key] = out;
+    });
+    const n = k => Object.keys(groups).filter(x => x.indexOf(k) >= 0).reduce((s, x) => s + groups[x].length, 0);
+    const share = (a, b) => (a + b ? a / (a + b) : 0);
+    const pick = (a, b, both, onlyA, onlyB) => !(a + b) ? undefined : share(a, b) >= 0.15 && share(b, a) >= 0.15 ? both : a >= b ? onlyA : onlyB;
+    const out = { sends, grades };
+    const mod = pick(n('.sport'), n('.boulder'), 'ambas', 'deportiva', 'bloque'); if (mod) out.modality = mod;
+    const env = pick(n('roca.'), n('rocodromo.'), 'ambos', 'roca', 'rocodromo'); if (env) out.environment = env;
+    if (first < Infinity) { const y = (now - first) / YEAR_MS; out.experience = y < 1 ? 'lt1' : y < 2 ? '1-2' : y < 4 ? '2-4' : 'gt4'; }
+    return out;
+  }
+
   // Avisos que no impiden guardar (el usuario conoce mejor su nivel)
   function gradeWarnings(p) {
     const w = [];
@@ -352,7 +412,7 @@
     LIMITS, normalizeLimits, limitsAnswered, limitsText,
     SPORT_GRADES, BOULDER_GRADES, SCALES, SCALE_NAMES, GRADE_UNKNOWN, MENTAL_QUESTIONS, MENTAL_IDS, MENTAL_SPECIAL,
     needsSport, needsBoulder, asksRock, hasRock, hasGym, practices, gradesFor, setGradeFor, withEnvironment, STEP_ORDER, labelOf, gradeIndex,
-    normalizeProfile, validateProfile, gradeWarnings, missingForStep, stepIsValid, missing, isComplete, firstIncompleteStep,
+    normalizeProfile, validateProfile, gradeWarnings, fromAscents, missingForStep, stepIsValid, missing, isComplete, firstIncompleteStep,
     catalogEquipment, summarize, gradeText, normalizeMental, validateMental, mentalAnswered, mentalIsComplete, validAnswer
   };
 }));

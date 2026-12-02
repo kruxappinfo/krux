@@ -209,3 +209,46 @@ describe('limitaciones (opcionales, solo en el dispositivo)', () => {
     expect(Object.keys(p)).not.toContain('limitations'); expect(Object.keys(p)).not.toContain('limits');
   });
 });
+
+describe('perfil desde el registro de ascensos', () => {
+  const NOW = Date.UTC(2026, 11, 1);
+  const day = n => ({ seconds: (NOW - n * 864e5) / 1000 });
+  const asc = (grade, style, extra) => ({ grade, style, date: day(30), climbType: 'outdoor', schoolName: 'Albarracín', ...extra });
+
+  it('sin ascensos no propone nada', () => {
+    expect(P.fromAscents([], NOW)).toEqual({ sends: 0, grades: {} });
+    expect(P.fromAscents([asc('6a', 'project'), asc('', 'redpoint')], NOW).sends).toBe(0);
+  });
+  it('grado habitual del último año y máximo encadenado, sin contar proyectos ni top rope para el máximo', () => {
+    const list = ['6a', '6a', '6a+', '6b', '6b', '6b+', '6c'].map(g => asc(g, 'redpoint'))
+      .concat([asc('7a', 'toprope'), asc('7c', 'project'), asc('7b', 'redpoint', { date: day(800) })]);
+    const r = P.fromAscents(list, NOW);
+    expect(r.grades['roca.sport']).toEqual({ count: 9, usualFrom: '6a+', usualTo: '6b+', max: '7b' });
+    expect(r).toMatchObject({ modality: 'deportiva', environment: 'roca', experience: '2-4' });
+  });
+  it('roca y rocódromo, deportiva y bloque se calculan por separado y nunca se convierten', () => {
+    const r = P.fromAscents([
+      asc('7a', 'redpoint'),
+      asc('6B+', 'flash', { climbType: 'boulder', schoolName: 'Sharma' }),
+      asc('6b', 'onsight', { climbType: 'indoor', schoolName: 'Sharma' }),
+      asc('5+', 'redpoint', { climbType: 'indoor', schoolName: 'Sharma' }),
+      asc('7A', 'redpoint', { schoolName: 'Albarracín' })
+    ], NOW);
+    expect(Object.keys(r.grades).sort()).toEqual(['roca.boulder', 'roca.sport', 'rocodromo.boulder', 'rocodromo.sport']);
+    expect(r.grades['roca.boulder'].max).toBe('7A');
+    expect(r.grades['rocodromo.boulder'].max).toBe('6B+');
+    expect(r.grades['rocodromo.sport']).toMatchObject({ usualFrom: '5b', max: '6b' });
+    expect(r).toMatchObject({ modality: 'ambas', environment: 'ambos', experience: 'lt1' });
+  });
+  it('los ascensos antiguos sin tipo cuentan como rocódromo por el nombre', () => {
+    const r = P.fromAscents([asc('6a', 'redpoint', { climbType: undefined, schoolName: 'Rocódromo Central' })], NOW);
+    expect(r.grades).toHaveProperty('rocodromo.sport');
+    expect(r.environment).toBe('rocodromo');
+  });
+  it('lo propuesto pasa la normalización del perfil', () => {
+    const r = P.fromAscents([asc('6a', 'redpoint'), asc('6c', 'redpoint')], NOW);
+    const g = r.grades['roca.sport'];
+    const p = P.normalizeProfile({ modality: r.modality, environment: r.environment, experience: r.experience, grades: { sport: { usualFrom: g.usualFrom, usualTo: g.usualTo, max: g.max } } });
+    expect(p.grades.sport).toEqual({ usualFrom: g.usualFrom, usualTo: g.usualTo, max: g.max });
+  });
+});
