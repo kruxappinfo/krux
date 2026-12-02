@@ -28181,6 +28181,7 @@ body.session-open #confirm-modal.modal { z-index: 100010; }
 
 .xl-screen { display: flex; flex-direction: column; }
 .xl-screen > .pe-topbar { position: relative; flex-shrink: 0; }
+.xl-detail > .pe-topbar { position: relative; flex-shrink: 0; }   /* la cabecera de la ficha no tapa el contenido */
 .xl-step { margin: 0 0 2px; font-weight: 600; }
 .xl-wz-title { font-size: 1.25rem; }
 .pe-title:focus, .xl-detail-title:focus { outline: none; }
@@ -28343,6 +28344,32 @@ body.session-open #confirm-modal.modal { z-index: 100010; }
 .xl-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 12px; }
 .xl-steps li { position: relative; display: flex; flex-direction: column; gap: 2px; padding-left: 38px; counter-increment: step; }
 .xl-steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--tr-green-wash); color: var(--tr-green-ink); font-size: 0.875rem; font-weight: 800; }
+
+/* Biblioteca ampliada: miniatura con foto, músculos y ficha por pestañas */
+.xl-thumb { position: relative; overflow: hidden; }
+.xl-thumb-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.xl-thumb.has-img .xl-thumb-icon { visibility: hidden; }
+.xl-hero-media .xg-media-el { max-height: 46vh; aspect-ratio: 4 / 3; object-fit: cover; object-position: center 30%; }
+.xl-mlabel { margin: 0 0 6px; font-size: 0.75rem; font-weight: 600; color: var(--tr-ink-3); }
+.xl-tagrow + .xl-mlabel { margin-top: 12px; }
+.xl-tabs {
+  position: sticky; top: -12px; z-index: 2; display: flex; gap: 4px; margin: 0 -16px; padding: 8px 16px;
+  background: var(--tr-bg);
+}
+.xl-tab {
+  --xb: transparent;
+  flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 8px; border: 0; border-radius: 999px;
+  background: var(--xb); color: var(--tr-ink-2); font-size: 0.9375rem; font-weight: 600; cursor: pointer;
+  transition: background-color 0.18s, color 0.18s;
+}
+.xl-tab.is-on { --xb: var(--tr-green-wash); color: var(--tr-green-ink); font-weight: 700; }
+.xl-tab:focus-visible { outline: 2px solid var(--tr-green); outline-offset: 2px; }
+.xl-panel { display: flex; flex-direction: column; gap: 12px; }
+.xl-panel[hidden] { display: none; }
+.xl-panel > * { flex-shrink: 0; }
+.xl-phases { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.xl-phases .xg-media-el { aspect-ratio: 1 / 1; object-fit: cover; max-height: none; }
+@media (prefers-reduced-motion: reduce) { .xl-tab { transition: none; } }
 .xl-steps b, .xl-mistakes b { font-size: 0.9375rem; color: var(--tr-ink); }
 .xl-steps span, .xl-mistakes span { font-size: 0.9375rem; line-height: 1.45; color: var(--tr-ink-2); }
 .xl-mistakes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
@@ -28925,6 +28952,7 @@ html.cw-lock, html.cw-lock body { overflow: hidden; }
 .cx-art--piernas { --art: #E2EFEC; --art-ink: #2C6258; }
 .cx-art--core { --art: #EFEDE2; --art-ink: #635C2B; }
 .cx-art--antagonistas { --art: #E8ECEF; --art-ink: #44545F; }
+.cx-art--prevencion { --art: #E6EEEA; --art-ink: #3B5A4C; }
 .cx-art--movilidad, .cx-art--recuperacion { --art: #E7F0EE; --art-ink: #2F5E55; }
 .cx-art--general { --art: #ECEDE7; --art-ink: #46503F; }
 .cx-art--mental { --art: #ECE9F4; --art-ink: #53487A; }

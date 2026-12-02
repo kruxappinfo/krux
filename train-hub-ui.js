@@ -198,7 +198,7 @@
     const cat = catalog();
     if (!cat) { el.innerHTML = '<div class="cxh-empty"><p>El catálogo de ejercicios no está disponible ahora mismo.</p></div>'; return; }
     el.innerHTML = `<label class="cxh-search">${IC.search}<input type="search" id="cxh-q" placeholder="Buscar ejercicio" value="${esc(exQ)}" autocomplete="off" aria-label="Buscar ejercicio"></label>
-      <div class="cxh-chips" role="group" aria-label="Categorías"><button type="button" class="cxh-chip${exCat ? '' : ' is-on'}" data-cxh-cat="" aria-pressed="${!exCat}">Todos</button>${cat.categories.map(c => `<button type="button" class="cxh-chip${exCat === c.id ? ' is-on' : ''}" data-cxh-cat="${esc(c.id)}" aria-pressed="${exCat === c.id}">${esc(catShort(c))}</button>`).join('')}</div>
+      <div class="cxh-chips" role="group" aria-label="Categorías"><button type="button" class="cxh-chip${exCat ? '' : ' is-on'}" data-cxh-cat="" aria-pressed="${!exCat}">Todos</button>${cat.categories.filter(c => !c.hidden).map(c => `<button type="button" class="cxh-chip${exCat === c.id ? ' is-on' : ''}" data-cxh-cat="${esc(c.id)}" aria-pressed="${exCat === c.id}">${esc(catShort(c))}</button>`).join('')}</div>
       <div id="cxh-ex-list" class="cxh-ex-list"></div>
       <button type="button" class="cxh-btn cxh-btn--ghost" data-cxh-act="library">Abrir biblioteca completa</button>`;
     renderExList();

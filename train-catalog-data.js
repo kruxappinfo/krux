@@ -6,20 +6,36 @@
 // «pendiente de revisión»: hasta que las revise una persona cualificada
 // (review.status = 'reviewed' con reviewedBy y reviewedAt) la app lo indica.
 // No contiene vídeos ni imágenes: media.items queda vacío hasta disponer de recursos propios o con licencia.
+// Para añadir una imagen cuando EXISTA el archivo: ver design/IMAGENES-EJERCICIOS.md (assetPath en assets/train/ex/,
+// fase y reviewStatus 'verified' solo tras revisarla). La biblioteca nunca deduce rutas a partir del id.
 (function (root) {
   'use strict';
 
+  // Categorías de la biblioteca. «planName» es el nombre anterior: lo usan los generadores de planes en sus textos
+  // (la lógica de planes sigue la clasificación anterior, ver compat). «hidden»: no se muestra como filtro.
   const CATEGORIES = [
-    { id: 'dedos', order: 1, name: 'Dedos y agarre', icon: 'finger', description: 'Fuerza y resistencia de los dedos y el antebrazo.' },
-    { id: 'traccion', order: 2, name: 'Fuerza de tracción', icon: 'pull', description: 'Espalda, brazos y hombros al tirar.' },
-    { id: 'potencia', order: 3, name: 'Potencia y explosividad', icon: 'bolt', description: 'Fuerza aplicada con rapidez.' },
-    { id: 'resistencia', order: 4, name: 'Resistencia específica', icon: 'wave', description: 'Aguantar escalando durante más tiempo.' },
-    { id: 'piernas', order: 5, name: 'Piernas y trabajo de pies', icon: 'foot', description: 'Fuerza de piernas y precisión al pisar.' },
-    { id: 'core', order: 6, name: 'Core y tensión corporal', icon: 'core', description: 'Tronco estable para transmitir fuerza.' },
-    { id: 'tecnica', order: 7, name: 'Técnica y coordinación', icon: 'route', description: 'Mover mejor con menos esfuerzo.' },
-    { id: 'antagonistas', order: 8, name: 'Antagonistas, hombros y prevención', icon: 'shield', description: 'Equilibrio muscular y salud articular.' },
-    { id: 'movilidad', order: 9, name: 'Movilidad, calentamiento y recuperación', icon: 'flow', description: 'Preparar el cuerpo y recuperarlo.' },
-    { id: 'general', order: 10, name: 'Fuerza general y acondicionamiento', icon: 'dumbbell', description: 'Base de fuerza y forma física.' }
+    { id: 'traccion', order: 1, name: 'Fuerza de tracción', icon: 'pull', description: 'Espalda, brazos y hombros al tirar.',
+      subcategories: [{ id: 'dominadas', name: 'Dominadas' }, { id: 'remos', name: 'Remos' }, { id: 'jalones', name: 'Jalones y accesorios' }, { id: 'bloqueos', name: 'Bloqueos' }] },
+    { id: 'dedos', order: 2, name: 'Fuerza de dedos', planName: 'Dedos y agarre', icon: 'finger', description: 'Fuerza y resistencia de los dedos y el antebrazo.',
+      subcategories: [{ id: 'suspensiones', name: 'Suspensiones' }, { id: 'agarres', name: 'Agarres y tirones' }] },
+    { id: 'antagonistas', order: 3, name: 'Antagonistas y empuje', planName: 'Antagonistas, hombros y prevención', icon: 'push', description: 'Empujes que equilibran todo lo que tiras al escalar.',
+      subcategories: [{ id: 'empuje-horizontal', name: 'Empuje horizontal' }, { id: 'empuje-vertical', name: 'Empuje vertical' }, { id: 'triceps', name: 'Tríceps' }] },
+    { id: 'core', order: 4, name: 'Core y tensión corporal', icon: 'core', description: 'Tronco estable para transmitir fuerza.',
+      subcategories: [{ id: 'antiextension', name: 'Antiextensión' }, { id: 'flexion-cadera', name: 'Flexión de cadera' }, { id: 'lateral', name: 'Estabilidad lateral' }, { id: 'tension', name: 'Tensión en pared' }] },
+    { id: 'piernas', order: 5, name: 'Fuerza de piernas', planName: 'Piernas y trabajo de pies', icon: 'foot', description: 'Fuerza de piernas y precisión al pisar.',
+      subcategories: [{ id: 'bilateral', name: 'Sentadillas y bisagras' }, { id: 'unilateral', name: 'A una pierna' }, { id: 'pies', name: 'Trabajo de pies' }] },
+    { id: 'prevencion', order: 6, name: 'Estabilidad y prevención', icon: 'shield', description: 'Hombro, escápulas y muñecas fuertes y estables.',
+      subcategories: [{ id: 'manguito', name: 'Manguito rotador' }, { id: 'escapulas', name: 'Escápulas' }, { id: 'hombro', name: 'Control y movilidad de hombro' }, { id: 'muneca', name: 'Muñeca y antebrazo' }] },
+    { id: 'potencia', order: 7, name: 'Potencia y explosividad', icon: 'bolt', description: 'Fuerza aplicada con rapidez.',
+      subcategories: [{ id: 'traccion-explosiva', name: 'Tracción explosiva' }, { id: 'campus', name: 'Campus' }, { id: 'dinamicos', name: 'Dinámicos y coordinación' }, { id: 'cuerpo-entero', name: 'Saltos y lanzamientos' }] },
+    { id: 'resistencia', order: 8, name: 'Resistencia específica', icon: 'wave', description: 'Aguantar escalando durante más tiempo.',
+      subcategories: [{ id: 'continua', name: 'Continua' }, { id: 'intervalos', name: 'Intervalos y bloques' }, { id: 'acondicionamiento', name: 'Acondicionamiento general' }] },
+    { id: 'tecnica', order: 9, name: 'Técnica y coordinación', icon: 'route', description: 'Mover mejor con menos esfuerzo.',
+      subcategories: [{ id: 'pies-equilibrio', name: 'Pies y equilibrio' }, { id: 'tactica', name: 'Reposos y proyecto' }] },
+    { id: 'movilidad', order: 10, name: 'Movilidad, calentamiento y recuperación', icon: 'flow', description: 'Preparar el cuerpo y recuperarlo.',
+      subcategories: [{ id: 'calentamiento', name: 'Calentamiento' }, { id: 'movilidad', name: 'Movilidad' }, { id: 'recuperacion', name: 'Recuperación' }] },
+    // Sin ejercicios propios desde la reorganización: se conserva por compatibilidad (planes antiguos y enfoque «Fuerza general»)
+    { id: 'general', order: 11, name: 'Fuerza general y acondicionamiento', icon: 'dumbbell', description: 'Base de fuerza y forma física.', hidden: true }
   ];
 
   const EQUIPMENT = [
@@ -30,7 +46,8 @@
     { id: 'gomas', name: 'Gomas elásticas', short: 'Gomas' },
     { id: 'pesas', name: 'Pesas y mancuernas', short: 'Pesas' },
     { id: 'maquinas', name: 'Máquinas y poleas', short: 'Máquinas' },
-    { id: 'peso-corporal', name: 'Peso corporal', short: 'Sin material' }
+    { id: 'peso-corporal', name: 'Peso corporal', short: 'Sin material' },
+    { id: 'balon-medicinal', name: 'Balón medicinal', short: 'Balón' }
   ];
 
   // ── Perfiles de prescripción ───────────────────────────────────────
@@ -840,7 +857,7 @@
     rel: { alt: [['zancadas', 'Patrón unilateral.']], prog: [['sentadilla-bulgara', 'Mayor exigencia.']] }
   });
   ex('peso-muerto', 'Peso muerto', 'general', {
-    al: ['deadlift', 'peso muerto rumano'],
+    al: ['deadlift'],
     desc: 'Levantar una carga del suelo extendiendo cadera y rodillas.',
     purpose: 'Fortalecer la cadena posterior: espalda, glúteos y piernas.',
     ab: ['fuerza-maxima'], body: ['espalda', 'caderas', 'piernas', 'core'], pat: ['traccion'], ctx: ['principal'],
@@ -905,6 +922,371 @@
     done: ['Tiempo completado a ritmo cómodo'], stop: [DOLOR, 'Mareo o dolor en el pecho.'],
     rx: RX.endurance(1, 1800, 0, 4),
     rel: { alt: [['arc', 'Resistencia específica en pared.']] }
+  });
+
+
+  // ═══ AMPLIACIÓN DE LA BIBLIOTECA (fichas nuevas) ═══
+  // Entran con autoSelect: false — se ven en la biblioteca y se pueden añadir a un plan a mano, pero los generadores
+  // de planes no las eligen solos hasta validarlas. Así los planes que se proponen hoy no cambian.
+  const NEW_IDS = [];
+  const exNew = (id, name, cat, o) => { ex(id, name, cat, o); NEW_IDS.push(id); };
+  const HOMBRO_WARN = 'Si tienes molestias de hombro, empieza sin carga y con un recorrido que no moleste.';
+
+  // — Tracción —
+  exNew('remo-barra', 'Remo con barra', 'traccion', {
+    al: ['remo con barra', 'barbell row', 'remo inclinado', 'remo pendlay'],
+    desc: 'Tirar de una barra hacia el abdomen con el tronco inclinado.',
+    purpose: 'Fortalecer la espalda media y alta con tracción horizontal y cargas medias, compensando el predominio de la tracción vertical.',
+    ab: ['fuerza-maxima'], body: ['espalda', 'hombros', 'antebrazo'], pat: ['traccion'], ctx: ['principal', 'accesorio'],
+    tl: 2, pd: 2, min: 12, eq: ['pesas'], eqn: 'Barra con discos. Empieza con la barra sola para aprender la postura.',
+    setup: 'Barra en el suelo, pies a la anchura de las caderas y agarre algo más ancho que los hombros.',
+    steps: [['Inclina el tronco', 'Rodillas algo flexionadas y cadera hacia atrás hasta que el tronco quede inclinado unos 45°, con la espalda neutra.'], ['Tira hacia el abdomen', 'Lleva la barra a la parte baja del pecho juntando las escápulas, con los codos cerca del cuerpo.'], ['Baja con control', 'Estira los brazos sin redondear la espalda ni levantar el tronco.']],
+    br: 'Toma aire antes de tirar y suéltalo al bajar.',
+    cues: ['Espalda neutra todo el recorrido', 'Primero escápulas, luego codos', 'El tronco no sube para ayudar'],
+    mis: [['Redondear la espalda', 'Baja la carga y mantén el pecho abierto.'], ['Usar impulso del tronco', 'Fija el ángulo del tronco; si no puedes, la carga es excesiva.']],
+    done: ['Barra hasta el abdomen sin impulso', 'Espalda neutra en todas las repeticiones'], stop: [DOLOR, 'Dolor en la zona lumbar.'],
+    rx: RX.reps(3, 8, 120, 7),
+    rel: { reg: [['remo-invertido', 'Con el peso del cuerpo y menos carga lumbar.'], ['remo-mancuerna', 'Un brazo cada vez y con apoyo.']], alt: [['remo-polea', 'Sentado y con carga regulable.']] },
+    warn: ['Si tienes molestias lumbares, elige el remo con mancuerna con apoyo.']
+  });
+  exNew('remo-mancuerna', 'Remo con mancuerna', 'traccion', {
+    al: ['remo a una mano', 'dumbbell row', 'remo unilateral'],
+    desc: 'Remo a un brazo con la otra mano y la rodilla apoyadas en un banco.',
+    purpose: 'Trabajar la espalda de cada lado por separado, con la zona lumbar apoyada y estable.',
+    ab: ['fuerza-maxima'], body: ['espalda', 'hombros', 'antebrazo'], pat: ['traccion', 'unilateral'], ctx: ['principal', 'accesorio'],
+    tl: 1, pd: 2, min: 10, eq: ['pesas'], eqn: 'Una mancuerna y un banco o superficie estable.',
+    setup: 'Mano y rodilla del mismo lado sobre el banco; espalda paralela al suelo; mancuerna en la otra mano con el brazo estirado.',
+    steps: [['Coloca la escápula', 'Antes de doblar el codo, lleva el hombro hacia atrás y lejos de la oreja.'], ['Tira hacia la cadera', 'Sube la mancuerna en arco hacia la cadera con el codo pegado.'], ['Baja despacio', 'Estira el brazo del todo sin girar el tronco.']],
+    br: 'Suelta el aire al subir.',
+    cues: ['Codo hacia la cadera, no hacia arriba', 'Tronco quieto, sin rotar'],
+    mis: [['Girar el tronco para subir', 'Reduce el peso y mantén los hombros paralelos al suelo.'], ['Recorrido corto', 'Estira el brazo del todo abajo.']],
+    done: ['Recorrido completo en las dos manos'], stop: [DOLOR, 'Dolor en el hombro o el codo.'],
+    rx: RX.reps(3, 10, 90, 7),
+    rel: { prog: [['remo-barra', 'Los dos brazos a la vez y más carga.']], alt: [['remo-polea', 'Sentado en máquina.'], ['remo-invertido', 'Sin pesas.']] }
+  });
+  exNew('remo-polea', 'Remo en polea', 'traccion', {
+    al: ['remo sentado', 'seated row', 'remo en máquina', 'remo gironda'],
+    desc: 'Remo sentado tirando de un agarre conectado a una polea.',
+    purpose: 'Tracción horizontal con carga fácil de regular y la espalda apoyada en una postura estable.',
+    ab: ['fuerza-maxima'], body: ['espalda', 'hombros', 'antebrazo'], pat: ['traccion'], ctx: ['principal', 'accesorio'],
+    tl: 1, pd: 2, min: 10, eq: ['maquinas'], eqa: ['gomas'], eqn: 'Sin máquina, una goma anclada a la altura del pecho sirve como alternativa.',
+    setup: 'Sentado con los pies apoyados, rodillas algo flexionadas y tronco erguido.',
+    steps: [['Agarra con los brazos estirados', 'Tronco vertical y hombros relajados.'], ['Tira hacia el abdomen', 'Junta las escápulas y lleva los codos atrás, cerca del cuerpo.'], ['Vuelve controlando', 'Deja que los brazos se estiren sin que el peso te arrastre el tronco.']],
+    cues: ['Pecho alto', 'El tronco no se balancea'],
+    mis: [['Balancear el tronco', 'Baja el peso y fija el tronco vertical.'], ['Encoger los hombros', 'Mantén los hombros lejos de las orejas.']],
+    done: ['Repeticiones completas sin balanceo'], stop: [DOLOR, 'Dolor en el hombro o la espalda.'],
+    rx: RX.reps(3, 10, 90, 7),
+    rel: { alt: [['remo-mancuerna', 'Con pesas libres.'], ['jalon-polea', 'Tracción vertical en máquina.']] }
+  });
+
+  // — Antagonistas y empuje —
+  exNew('press-militar', 'Press militar', 'antagonistas', {
+    al: ['press de hombros', 'overhead press', 'press por encima de la cabeza'],
+    desc: 'Empujar una carga desde los hombros hasta estirar los brazos por encima de la cabeza.',
+    purpose: 'Fortalecer el empuje vertical y los hombros, que la escalada apenas trabaja en esa dirección.',
+    ab: ['fuerza-maxima'], body: ['hombros', 'core'], pat: ['empuje'], ctx: ['accesorio'],
+    tl: 2, pd: 2, min: 10, eq: ['pesas'], eqn: 'Mancuernas o barra. Con mancuernas cada brazo sigue su recorrido natural.',
+    setup: 'De pie, pies a la anchura de las caderas, glúteos y abdomen activos; la carga a la altura de los hombros.',
+    steps: [['Prepara el tronco', 'Costillas abajo y glúteos activos para no arquear la espalda.'], ['Empuja hacia arriba', 'Estira los brazos por encima de la cabeza; la cabeza pasa "a través" de los brazos al final.'], ['Baja con control', 'Vuelve a la altura de los hombros sin perder la postura.']],
+    br: 'Suelta el aire al empujar.',
+    cues: ['Sin arquear la zona lumbar', 'Codos ligeramente por delante de la barra'],
+    mis: [['Arquear la espalda', 'Reduce la carga y activa abdomen y glúteos.'], ['Recorrido incompleto', 'Estira los brazos del todo si el hombro lo permite.']],
+    done: ['Brazos extendidos sin arquear la espalda'], stop: [DOLOR, 'Dolor en el hombro al subir el brazo.'],
+    rx: RX.reps(3, 8, 120, 7),
+    rel: { reg: [['flexiones', 'Empuje con el peso del cuerpo.']], alt: [['fondos', 'Empuje vertical hacia abajo.']] },
+    warn: [HOMBRO_WARN]
+  });
+  exNew('fondos', 'Fondos', 'antagonistas', {
+    al: ['fondos en paralelas', 'dips', 'fondos en banco'],
+    desc: 'Bajar y subir el cuerpo entre dos apoyos estirando los brazos.',
+    purpose: 'Fortalecer tríceps, pecho y hombro anterior; útil también para los «mantles» o restablecimientos.',
+    ab: ['fuerza-maxima'], body: ['hombros'], pat: ['empuje'], ctx: ['accesorio'],
+    tl: 2, pd: 2, min: 10, eq: ['barra'], eqa: ['peso-corporal'], eqn: 'Paralelas. Sin ellas, fondos con las manos en un banco y los pies en el suelo.',
+    setup: 'Manos en las paralelas, brazos estirados y hombros bajos.',
+    steps: [['Baja controlando', 'Dobla los codos hacia atrás con el tronco algo inclinado.'], ['Para a una profundidad cómoda', 'Hasta unos 90° de codo, sin que el hombro se vaya hacia delante.'], ['Sube', 'Empuja hasta estirar los brazos sin encoger los hombros.']],
+    cues: ['Hombros lejos de las orejas', 'Profundidad que no moleste'],
+    mis: [['Bajar demasiado', 'Limita la profundidad a 90° de codo.'], ['Encoger los hombros arriba', 'Empuja las paralelas hacia el suelo.']],
+    done: ['Repeticiones completas sin dolor'], stop: [DOLOR, 'Dolor en la parte delantera del hombro o en el esternón.'],
+    rx: RX.bodyReps(3, 8, 90, 7, [P('externalLoadKg', 0, 0, 40, 0.5)]),
+    rel: { reg: [['flexiones', 'Empuje más asequible.']], alt: [['extension-triceps', 'Tríceps aislado.']] },
+    warn: [HOMBRO_WARN], minLevel: 2
+  });
+  exNew('extension-triceps', 'Extensiones de tríceps', 'antagonistas', {
+    al: ['extensión de tríceps', 'press francés', 'tríceps en polea', 'triceps pushdown'],
+    desc: 'Estirar el codo contra resistencia con el brazo quieto.',
+    purpose: 'Fortalecer el tríceps de forma aislada, el antagonista del bíceps y del bloqueo de brazo.',
+    ab: ['fuerza-maxima'], body: ['hombros'], pat: ['empuje'], ctx: ['accesorio'],
+    tl: 1, pd: 1, min: 8, eq: ['gomas'], eqa: ['maquinas', 'pesas'],
+    setup: 'Goma o polea anclada en alto; codos pegados al cuerpo.',
+    steps: [['Fija los codos', 'Brazos pegados al tronco, codos doblados.'], ['Estira', 'Lleva las manos hacia abajo hasta estirar el codo.'], ['Vuelve despacio', 'Sin que los codos se separen del cuerpo.']],
+    cues: ['Solo se mueve el antebrazo'],
+    mis: [['Mover los hombros', 'Mantén los codos fijos; baja la resistencia.']],
+    done: ['Extensión completa y controlada'], stop: [DOLOR, 'Dolor en el codo.'],
+    rx: RX.bodyReps(3, 12, 60, 6),
+    rel: { alt: [['fondos', 'Empuje compuesto con más carga.']] }
+  });
+
+  // — Core —
+  exNew('dragon-flag', 'Dragon flag', 'core', {
+    al: ['dragon flags', 'bandera del dragón'],
+    desc: 'Tumbado y agarrado por detrás de la cabeza, bajar el cuerpo recto apoyado solo en la espalda alta.',
+    purpose: 'Desarrollar una tensión corporal muy alta, cercana a la que piden los techos y los talones.',
+    ab: ['fuerza-maxima', 'control-corporal'], body: ['core'], pat: ['isometrico'], disc: ['bloque', 'deportiva'], ctx: ['principal', 'accesorio'],
+    tl: 3, pd: 3, min: 8, eq: ['peso-corporal'], eqn: 'Banco firme o un poste al que agarrarse por detrás de la cabeza.',
+    setup: 'Tumbado en un banco, agarrado por detrás de la cabeza, con el cuerpo subido en vertical sobre los hombros.',
+    steps: [['Ponte en vela', 'Cuerpo recto desde los hombros hasta los pies.'], ['Baja despacio', 'Desciende como una tabla, sin doblar la cadera.'], ['Para antes de perder la línea', 'Sube o apoya en cuanto la cadera se doble o la zona lumbar se arquee.']],
+    cues: ['Cuerpo como una tabla', 'Mejor recorrido corto que cadera doblada'],
+    mis: [['Doblar la cadera', 'Haz solo la bajada o con las rodillas dobladas.'], ['Apoyar el peso en el cuello', 'El apoyo está en la espalda alta, nunca en la cabeza.']],
+    done: ['Bajada controlada con el cuerpo recto'], stop: [DOLOR, 'Dolor lumbar o en el cuello.'],
+    rx: RX.bodyReps(3, 4, 120, 8),
+    rel: { reg: [['hollow-body', 'La misma tensión desde el suelo.'], ['rueda-abdominal', 'Antiextensión más asequible.']] },
+    warn: ['Ejercicio avanzado: exige un hollow body sólido y una zona lumbar sin molestias.'], minLevel: 3
+  });
+  exNew('plancha-lateral', 'Plancha lateral', 'core', {
+    al: ['side plank', 'plancha de lado'],
+    desc: 'Mantener el cuerpo recto de lado, apoyado en un antebrazo y en los pies.',
+    purpose: 'Fortalecer oblicuos y la estabilidad lateral del tronco, útil en posiciones de lado y en bavaresas.',
+    ab: ['control-corporal'], body: ['core', 'caderas'], pat: ['isometrico'], ctx: ['accesorio', 'calentamiento'],
+    tl: 1, pd: 1, min: 6, eq: ['peso-corporal'],
+    setup: 'Tumbado de lado, codo bajo el hombro y piernas estiradas una encima de otra.',
+    steps: [['Eleva la cadera', 'Forma una línea recta de la cabeza a los pies.'], ['Mantén', 'Respira sin dejar caer la cadera.'], ['Cambia de lado', 'Mismo tiempo en los dos lados.']],
+    br: 'Respiración tranquila y constante.',
+    cues: ['Cadera alta', 'Hombro activo, no colgado'],
+    mis: [['Cadera caída', 'Reduce el tiempo o apoya la rodilla de abajo.'], ['Rotar el tronco', 'Pecho mirando al frente.']],
+    done: ['Tiempo completado en los dos lados'], stop: [DOLOR, 'Dolor en el hombro de apoyo.'],
+    rx: RX.timed(3, 30, 30, 6),
+    rel: { rel: [['plancha', 'Antiextensión frontal.']] }
+  });
+  exNew('rueda-abdominal', 'Rueda abdominal', 'core', {
+    al: ['ab wheel', 'rueda de abdominales', 'rollout'],
+    desc: 'Rodar una rueda hacia delante desde las rodillas y volver sin arquear la espalda.',
+    purpose: 'Fortalecer el core contra la extensión, la base de la tensión corporal en desplomes.',
+    ab: ['fuerza-maxima', 'control-corporal'], body: ['core', 'hombros'], pat: ['isometrico'], ctx: ['principal', 'accesorio'],
+    tl: 2, pd: 2, min: 8, eq: ['peso-corporal'], eqn: 'Rueda abdominal; una barra con discos redondos sirve igual.',
+    setup: 'De rodillas sobre una superficie blanda, manos en la rueda bajo los hombros.',
+    steps: [['Rueda hacia delante', 'Alarga el cuerpo manteniendo la pelvis metida.'], ['Para antes de arquear', 'El recorrido termina donde la zona lumbar empezaría a hundirse.'], ['Vuelve', 'Tira de la rueda hacia las rodillas con el abdomen.']],
+    cues: ['Pelvis metida (retroversión)', 'Recorrido según control'],
+    mis: [['Arquear la zona lumbar', 'Acorta el recorrido; empieza frente a una pared que frene la rueda.']],
+    done: ['Ida y vuelta sin arquear'], stop: [DOLOR, 'Dolor lumbar.'],
+    rx: RX.bodyReps(3, 8, 90, 7),
+    rel: { reg: [['plancha', 'Antiextensión estática.']], prog: [['dragon-flag', 'Antiextensión avanzada.']] }
+  });
+
+  // — Piernas —
+  exNew('peso-muerto-rumano', 'Peso muerto rumano', 'piernas', {
+    al: ['rdl', 'romanian deadlift', 'peso muerto piernas semirrígidas'],
+    desc: 'Bajar una carga deslizándola por los muslos llevando la cadera atrás, con las rodillas casi fijas.',
+    purpose: 'Fortalecer isquiotibiales y glúteos, que intervienen en talones, enganches y en la estabilidad de la cadera.',
+    ab: ['fuerza-maxima'], body: ['piernas', 'espalda', 'caderas'], pat: ['traccion'], ctx: ['principal', 'accesorio'],
+    tl: 2, pd: 2, min: 12, eq: ['pesas'],
+    setup: 'De pie con la carga en las manos delante de los muslos, rodillas ligeramente flexionadas.',
+    steps: [['Lleva la cadera atrás', 'La carga baja pegada a las piernas; la espalda sigue neutra.'], ['Para al notar tensión', 'Cuando los isquiotibiales tiran o la espalda empezaría a redondearse.'], ['Sube empujando con la cadera', 'Vuelve a la posición erguida apretando glúteos.']],
+    br: 'Toma aire arriba, mantenlo en la bajada y suéltalo al subir.',
+    cues: ['Bisagra de cadera, no sentadilla', 'Carga pegada a las piernas'],
+    mis: [['Redondear la espalda', 'Baja menos y reduce la carga.'], ['Doblar mucho las rodillas', 'Mantén el ángulo de rodilla casi fijo.']],
+    done: ['Recorrido controlado con la espalda neutra'], stop: [DOLOR, 'Dolor lumbar.'],
+    rx: RX.reps(3, 8, 120, 7),
+    rel: { alt: [['peso-muerto', 'Desde el suelo, con más rodilla.']] },
+    warn: ['Si tienes molestias lumbares, empieza con muy poca carga o sin ella.']
+  });
+
+  // — Estabilidad y prevención —
+  exNew('protraccion-escapular', 'Protracciones escapulares', 'prevencion', {
+    al: ['protracción escapular', 'push-up plus', 'flexión plus', 'serrato'],
+    desc: 'En posición de flexión con los brazos estirados, separar las escápulas empujando el suelo.',
+    purpose: 'Fortalecer el serrato anterior, que estabiliza la escápula y protege el hombro.',
+    ab: ['control-corporal'], body: ['hombros'], pat: ['empuje', 'isometrico'], ctx: ['accesorio', 'calentamiento'],
+    tl: 1, pd: 1, min: 6, eq: ['peso-corporal'],
+    setup: 'Posición de plancha alta o de rodillas, manos bajo los hombros y brazos estirados.',
+    steps: [['Junta las escápulas', 'Deja que el pecho baje un poco sin doblar los codos.'], ['Empuja el suelo', 'Separa las escápulas y redondea ligeramente la espalda alta.'], ['Vuelve despacio', 'Sin doblar los brazos en ningún momento.']],
+    cues: ['Los codos no se doblan', 'Solo se mueven las escápulas'],
+    mis: [['Doblar los codos', 'Hazlo de rodillas o contra una pared.']],
+    done: ['Movimiento escapular completo'], stop: [DOLOR, 'Dolor en el hombro.'],
+    rx: RX.bodyReps(3, 12, 45, 4),
+    rel: { rel: [['trabajo-escapular', 'El movimiento contrario: retracción y depresión.']], reg: [['control-hombro', 'Control de hombro sin carga.']] }
+  });
+  exNew('movilidad-hombros', 'Movilidad de hombros', 'prevencion', {
+    al: ['dislocaciones con pica', 'wall slides', 'deslizamientos en pared', 'movilidad de hombro'],
+    desc: 'Movimientos amplios y lentos de los brazos para recorrer el rango del hombro.',
+    purpose: 'Mantener la movilidad del hombro por encima de la cabeza y en rotación, que la escalada tiende a cerrar.',
+    ab: ['movilidad'], body: ['hombros', 'espalda'], pat: ['isometrico'], ctx: ['calentamiento', 'recuperacion'],
+    tl: 1, pd: 1, min: 6, eq: ['peso-corporal'], eqo: ['gomas'], eqn: 'Una pica, un palo o una goma larga.',
+    setup: 'De pie, con la pica o la goma agarrada con las manos muy separadas.',
+    steps: [['Sube los brazos', 'Llévalos por encima de la cabeza sin arquear la espalda.'], ['Pasa por detrás', 'Solo hasta donde puedas sin doblar los codos ni sentir dolor.'], ['Vuelve por delante', 'Despacio y con el mismo control.']],
+    br: 'Respira con calma, sin forzar.',
+    cues: ['Sin dolor', 'Agarre más ancho si cuesta'],
+    mis: [['Forzar el rango', 'Abre más el agarre y reduce el recorrido.']],
+    done: ['Recorrido cómodo y controlado'], stop: [DOLOR, 'Pinchazo o sensación de inestabilidad en el hombro.'],
+    rx: RX.mobility(2, 45, 15),
+    rel: { rel: [['movilidad-toracica', 'La espalda alta condiciona el hombro.'], ['control-hombro', 'Control activo en esos rangos.']] }
+  });
+  exNew('estabilidad-muneca', 'Estabilidad de muñeca', 'prevencion', {
+    al: ['pronosupinación', 'rotaciones de muñeca', 'martillo de muñeca', 'desviación radial'],
+    desc: 'Girar y balancear la muñeca contra una palanca ligera, como un martillo o una mancuerna sujeta por un extremo.',
+    purpose: 'Fortalecer los músculos que estabilizan la muñeca en giros y laterales, frecuentes en romos, pinzas y bavaresas.',
+    ab: ['control-corporal'], body: ['antebrazo'], pat: ['isometrico'], ctx: ['accesorio', 'calentamiento'],
+    tl: 1, pd: 1, min: 6, eq: ['pesas'], eqn: 'Un martillo o una mancuerna cargada solo en un extremo. Cuanto más lejos agarras, más carga.',
+    setup: 'Sentado con el antebrazo apoyado en el muslo y la muñeca fuera de la rodilla.',
+    steps: [['Gira hacia fuera y hacia dentro', 'Palma arriba y palma abajo, despacio, con el antebrazo quieto.'], ['Balancea arriba y abajo', 'Con el pulgar hacia arriba, inclina la mano hacia el pulgar y hacia el meñique.'], ['Controla la vuelta', 'Sin dejar caer la carga.']],
+    cues: ['Lento y sin rebotes', 'Antebrazo inmóvil'],
+    mis: [['Agarrar demasiado lejos', 'Acorta la palanca acercando la mano a la carga.']],
+    done: ['Movimientos controlados en ambas direcciones'], stop: [DOLOR, 'Dolor en la muñeca o en el borde del meñique.'],
+    rx: RX.bodyReps(2, 12, 30, 4),
+    rel: { rel: [['extensores-muneca', 'Extensión de muñeca.'], ['estiramiento-muneca', 'Estiramiento posterior.']] }
+  });
+
+  // — Potencia —
+  exNew('lanzamiento-balon', 'Lanzamientos con balón medicinal', 'potencia', {
+    al: ['balón medicinal', 'med ball', 'lanzamientos', 'slam ball'],
+    desc: 'Lanzar un balón medicinal con la máxima velocidad: contra el suelo, la pared o hacia arriba.',
+    purpose: 'Entrenar la producción rápida de fuerza de todo el cuerpo y la coordinación entre piernas, tronco y brazos.',
+    ab: ['potencia', 'coordinacion'], body: ['core', 'hombros', 'piernas'], pat: ['dinamico'], ctx: ['principal', 'accesorio'],
+    tl: 1, pd: 2, min: 10, eq: ['balon-medicinal'], eqn: 'Balón ligero (la velocidad importa más que el peso) y una pared o suelo resistentes.',
+    setup: 'Espacio despejado y una pared o suelo donde el balón pueda rebotar con seguridad.',
+    steps: [['Prepara', 'Balón sobre la cabeza o junto al pecho, piernas listas para impulsar.'], ['Lanza explosivo', 'Encadena piernas, tronco y brazos en un solo gesto rápido.'], ['Recupera', 'Recoge el balón y descansa hasta poder repetir igual de rápido.']],
+    cues: ['Cada lanzamiento a máxima velocidad', 'Pocas repeticiones, mucho descanso'],
+    mis: [['Hacerlo cansado', 'Para cuando la velocidad baje.'], ['Balón demasiado pesado', 'Si el gesto se vuelve lento, usa uno más ligero.']],
+    done: ['Lanzamientos rápidos y sin pérdida de velocidad'], stop: [DOLOR, 'Dolor en hombros o espalda.'],
+    rx: RX.bodyReps(4, 5, 90, 7),
+    rel: { rel: [['saltos-pliometricos', 'Potencia de piernas.'], ['dominada-explosiva', 'Potencia de tracción.']] }
+  });
+  exNew('saltos-pliometricos', 'Saltos', 'potencia', {
+    al: ['saltos al cajón', 'pliometría', 'box jump', 'saltos verticales'],
+    desc: 'Saltos verticales o a un cajón buscando la máxima altura con un aterrizaje suave.',
+    purpose: 'Mejorar la potencia de piernas para lanzamientos, dinámicos y salidas explosivas en bloque.',
+    ab: ['potencia', 'coordinacion'], body: ['piernas', 'tobillos', 'caderas'], pat: ['dinamico'], disc: ['bloque', 'competicion'], ctx: ['principal', 'accesorio'],
+    tl: 1, pd: 2, min: 10, eq: ['peso-corporal'], eqn: 'Suelo firme y antideslizante. Un cajón bajo y estable si saltas encima.',
+    setup: 'Calentamiento de piernas previo. Pies a la anchura de las caderas.',
+    steps: [['Contramovimiento', 'Baja rápido flexionando cadera y rodillas mientras los brazos van atrás.'], ['Salta', 'Extiende todo el cuerpo con fuerza y lleva los brazos arriba.'], ['Aterriza suave', 'Recibe con las rodillas flexionadas, alineadas con los pies, y estabiliza.']],
+    cues: ['Calidad antes que cantidad', 'Aterrizaje silencioso'],
+    mis: [['Rodillas hacia dentro al caer', 'Salta menos alto y aterriza con las rodillas hacia fuera.'], ['Bajar del cajón saltando', 'Baja andando para cuidar tendones.']],
+    done: ['Saltos explosivos con aterrizaje estable'], stop: [DOLOR, 'Dolor en rodillas, tobillos o tendón de Aquiles.'],
+    rx: RX.bodyReps(4, 5, 90, 7),
+    rel: { rel: [['dino', 'Potencia aplicada en pared.']], reg: [['sentadilla', 'Fuerza base antes de saltar.']] }
+  });
+
+  // ═══ DATOS DE BIBLIOTECA PARA TODAS LAS FICHAS ═══
+  // id: [subcategoría, tipo, músculos principales, secundarios, nota de intensidad, posición inicial, posición final]
+  // La intensidad nunca es una carga universal: se expresa con margen de esfuerzo (RPE o repeticiones en reserva).
+  const RIR2 = 'Deja 1-2 repeticiones en reserva; sube la carga solo si todas las series salen limpias.';
+  const HOLD = 'Elige la carga para acabar cada suspensión con margen (2-3 s de reserva), nunca al fallo.';
+  const EASY = 'Esfuerzo bajo: debes terminar sin fatiga ni molestias.';
+  const MAXV = 'Cada repetición a máxima velocidad; para cuando la velocidad o la calidad bajen.';
+  const LIB = {
+    'suspension-pasiva': ['suspensiones', 'fuerza', ['flexores-antebrazo'], ['dorsal', 'trapecio'], EASY, 'Colgado de la barra con los brazos estirados y los pies sin tocar el suelo.', 'Bajas los pies al suelo con control antes de soltar.'],
+    'suspension-regleta': ['suspensiones', 'fuerza', ['flexores-antebrazo'], ['dorsal', 'trapecio'], HOLD, 'Dedos sobre el canto, brazos estirados y hombros activos.', 'Apoyas los pies antes de soltar el canto.'],
+    'max-hang': ['suspensiones', 'fuerza', ['flexores-antebrazo'], ['dorsal', 'trapecio'], HOLD, 'Colgado del canto con la carga ajustada, brazos estirados y hombros activos.', 'Apoyas los pies al terminar el tiempo, sin soltar de golpe.'],
+    'repeaters': ['suspensiones', 'resistencia', ['flexores-antebrazo'], ['dorsal'], 'Ajusta la carga para completar todas las repeticiones de la serie con la técnica intacta.', 'Colgado del canto, listo para la primera suspensión del ciclo.', 'Apoyas los pies tras la última suspensión de la serie.'],
+    'suspension-asistida': ['suspensiones', 'fuerza', ['flexores-antebrazo'], ['dorsal'], HOLD, 'Colgado con la goma descargando parte del peso.', 'Apoyas los pies y sales de la goma con control.'],
+    'suspension-lastrada': ['suspensiones', 'fuerza', ['flexores-antebrazo'], ['dorsal', 'trapecio'], HOLD, 'Colgado del canto con el lastre bien sujeto al cinturón.', 'Apoyas los pies y descargas el lastre.'],
+    'agarres-especificos': ['agarres', 'fuerza', ['flexores-antebrazo'], ['extensores-antebrazo'], HOLD, 'Mano colocada en el agarre elegido (pinza, bolsillo, regleta abierta o cerrada).', 'Sueltas el agarre de forma controlada.'],
+    'block-pull': ['agarres', 'fuerza', ['flexores-antebrazo'], ['trapecio'], HOLD, 'De pie, agarrando el bloque con el brazo estirado y la espalda neutra.', 'Apoyas el bloque en el suelo sin soltarlo de golpe.'],
+    'dominada-estricta': ['dominadas', 'fuerza', ['dorsal', 'biceps'], ['trapecio', 'flexores-antebrazo', 'abdominales'], RIR2, 'Colgado con los brazos estirados y los hombros activos.', 'Barbilla por encima de la barra antes de bajar controlando.'],
+    'dominada-lastrada': ['dominadas', 'fuerza', ['dorsal', 'biceps'], ['trapecio', 'flexores-antebrazo', 'abdominales'], RIR2, 'Colgado con el lastre sujeto y los brazos estirados.', 'Barbilla sobre la barra y bajada controlada.'],
+    'dominada-asistida': ['dominadas', 'fuerza', ['dorsal', 'biceps'], ['trapecio', 'flexores-antebrazo'], RIR2, 'Colgado con la goma colocada bajo los pies o las rodillas.', 'Barbilla sobre la barra y bajada lenta.'],
+    'bloqueo-isometrico': ['bloqueos', 'fuerza', ['biceps', 'dorsal'], ['flexores-antebrazo', 'trapecio'], 'Mantén cada bloqueo con 2-3 s de margen; trabaja varias aperturas de codo (completa, 90° y 120°).', 'Brazo flexionado en el ángulo elegido, hombro activo.', 'Bajas con control hasta estirar los brazos.'],
+    'remo-invertido': ['remos', 'fuerza', ['dorsal', 'trapecio'], ['biceps', 'deltoides-posterior'], RIR2, 'Colgado bajo la barra con el cuerpo recto y los talones apoyados.', 'Pecho junto a la barra antes de bajar con control.'],
+    'jalon-polea': ['jalones', 'fuerza', ['dorsal'], ['biceps', 'trapecio'], RIR2, 'Sentado con los muslos fijos y los brazos estirados hacia la barra.', 'Barra a la altura de la clavícula antes de volver despacio.'],
+    'pullover-isometrico': ['jalones', 'estabilidad', ['dorsal'], ['abdominales', 'serrato'], EASY, 'Brazos estirados por encima de la cabeza con la goma en tensión.', 'Sueltas la tensión despacio.'],
+    'campus-board': ['campus', 'potencia', ['flexores-antebrazo', 'dorsal'], ['biceps'], MAXV, 'Colgado del peldaño inicial con los brazos activos y los pies libres.', 'Te bajas con control a los pies; nunca caer con los brazos bloqueados.'],
+    'dino': ['dinamicos', 'potencia', ['dorsal', 'flexores-antebrazo'], ['gluteos', 'cuadriceps', 'abdominales'], MAXV, 'Bien colocado en los agarres de salida con las piernas cargadas.', 'Agarrado a la presa de destino, controlando el péndulo.'],
+    'dominada-explosiva': ['traccion-explosiva', 'potencia', ['dorsal', 'biceps'], ['trapecio', 'flexores-antebrazo'], MAXV, 'Colgado con los brazos estirados y el cuerpo quieto.', 'Bajas controlando para repetir desde parado.'],
+    'movimientos-contacto': ['dinamicos', 'potencia', ['flexores-antebrazo', 'dorsal'], ['abdominales'], MAXV, 'Colocado en la pared con los pies apoyados y una mano preparada.', 'La mano atrapa la presa con precisión y el cuerpo queda estable.'],
+    'arc': ['continua', 'resistencia', ['flexores-antebrazo'], ['dorsal', 'gemelos'], 'Intensidad baja: un ligero bombeo, nunca hasta el fallo.', 'En la pared con agarres cómodos.', 'Bajas al terminar el tiempo sin llegar a la congestión.'],
+    'travesias-continuas': ['continua', 'resistencia', ['flexores-antebrazo'], ['dorsal', 'gemelos'], 'Ritmo que puedas mantener todo el bloque sin descansar.', 'En la pared, al inicio de la travesía.', 'Al final de la travesía, bajando con control.'],
+    'circuito-4x4': ['intervalos', 'resistencia', ['flexores-antebrazo', 'dorsal'], ['abdominales'], 'Bloques que puedas encadenar en la primera ronda; la última debe costar.', 'Al pie del primer bloque, preparado.', 'Al terminar la cuarta ronda, descansa por completo.'],
+    'intervalos-pared': ['intervalos', 'resistencia', ['flexores-antebrazo', 'dorsal'], ['abdominales'], 'Esfuerzo alto en el trabajo y descanso completo según el tiempo marcado.', 'En la pared, listo para el intervalo.', 'Bajas al terminar el tiempo de trabajo.'],
+    'repeticion-secciones': ['intervalos', 'resistencia', ['flexores-antebrazo'], ['dorsal'], 'Repite la sección mientras la ejecución siga siendo limpia.', 'Al inicio de la sección elegida.', 'Al final de la sección, bajando o descansando.'],
+    'sentadilla-una-pierna-goma': ['unilateral', 'fuerza', ['cuadriceps', 'gluteos'], ['aductores', 'gemelos'], RIR2, 'De pie sobre una pierna con la goma sujeta.', 'De pie de nuevo con la rodilla estirada y estable.'],
+    'pistol-asistida': ['unilateral', 'fuerza', ['cuadriceps', 'gluteos'], ['abdominales', 'gemelos'], RIR2, 'De pie sobre una pierna, agarrado a un apoyo.', 'De pie sobre la pierna de trabajo, estable.'],
+    'zancadas': ['unilateral', 'fuerza', ['cuadriceps', 'gluteos'], ['isquiotibiales', 'aductores'], RIR2, 'De pie con los pies juntos.', 'De vuelta a pies juntos tras el paso.'],
+    'elevaciones-gemelos': ['bilateral', 'fuerza', ['gemelos'], [], RIR2, 'De pie con los talones en el suelo o al borde de un escalón.', 'Talones abajo de nuevo, con control.'],
+    'precision-pies': ['pies', 'tecnica', ['gemelos'], ['cuadriceps'], EASY, 'En la pared con agarres cómodos.', 'Pie quieto en el apoyo sin recolocar.'],
+    'cambios-apoyo': ['pies', 'tecnica', ['gemelos'], ['cuadriceps'], EASY, 'Un pie bien colocado en el apoyo.', 'El otro pie ocupa el apoyo sin perder el equilibrio.'],
+    'plancha': ['antiextension', 'estabilidad', ['abdominales'], ['oblicuos', 'deltoides-anterior', 'gluteos'], 'Mantén con la técnica perfecta y para 5 s antes de perderla.', 'Apoyado en antebrazos y puntas, cuerpo recto.', 'Apoyas las rodillas y descansas.'],
+    'hollow-body': ['antiextension', 'estabilidad', ['abdominales'], ['flexores-cadera', 'oblicuos'], 'Mantén mientras la zona lumbar siga pegada al suelo.', 'Tumbado boca arriba, zona lumbar pegada al suelo.', 'Bajas hombros y piernas al suelo con control.'],
+    'elevacion-piernas': ['flexion-cadera', 'fuerza', ['abdominales', 'flexores-cadera'], ['oblicuos', 'flexores-antebrazo'], RIR2, 'Colgado o tumbado con las piernas estiradas.', 'Piernas abajo sin balanceo.'],
+    'toes-to-bar': ['flexion-cadera', 'fuerza', ['abdominales', 'flexores-cadera'], ['dorsal', 'flexores-antebrazo'], RIR2, 'Colgado de la barra con el cuerpo quieto.', 'Pies abajo de nuevo sin balanceo.'],
+    'l-sit': ['flexion-cadera', 'estabilidad', ['abdominales', 'flexores-cadera'], ['triceps', 'cuadriceps'], 'Mantén mientras las piernas sigan estiradas y altas.', 'Manos apoyadas y piernas estiradas al frente.', 'Bajas los pies al suelo con control.'],
+    'tension-corporal-pared': ['tension', 'estabilidad', ['abdominales'], ['dorsal', 'isquiotibiales'], 'Moverte sin despegar los pies; si se despegan, el desplome es excesivo.', 'En el desplome con pies y manos en presas.', 'Mismo control al bajar.'],
+    'escalada-silenciosa': ['pies-equilibrio', 'tecnica', ['gemelos'], ['cuadriceps'], EASY, 'Al pie de una vía fácil.', 'Arriba de la vía sin haber hecho ruido.'],
+    'equilibrio-pared': ['pies-equilibrio', 'tecnica', ['gemelos', 'abdominales'], ['gluteos'], EASY, 'En la pared con el peso sobre los pies.', 'Posición mantenida con poco peso en las manos.'],
+    'cambios-centro-gravedad': ['pies-equilibrio', 'tecnica', ['abdominales', 'gluteos'], ['gemelos'], EASY, 'En la pared, cadera alejada.', 'Cadera colocada sobre el pie de apoyo.'],
+    'practica-reposos': ['tactica', 'tecnica', ['flexores-antebrazo'], [], EASY, 'En la vía, al llegar a una zona de reposo.', 'Brazos recuperados antes de seguir.'],
+    'trabajo-proyecto': ['tactica', 'tecnica', ['flexores-antebrazo', 'dorsal'], ['abdominales'], 'Intentos de calidad con descanso completo; para cuando la ejecución empeore.', 'Al pie del proyecto, calentado.', 'Bajas y descansas antes del siguiente intento.'],
+    'rotacion-externa-goma': ['manguito', 'estabilidad', ['manguito-rotador'], ['deltoides-posterior'], EASY, 'Codo pegado al cuerpo y doblado a 90°, antebrazo al frente.', 'Antebrazo de vuelta al frente sin separar el codo.'],
+    'face-pull': ['manguito', 'estabilidad', ['deltoides-posterior', 'trapecio'], ['manguito-rotador'], EASY, 'Brazos estirados al frente agarrando la goma o la cuerda.', 'Manos junto a las orejas y vuelta controlada.'],
+    'trabajo-escapular': ['escapulas', 'estabilidad', ['trapecio'], ['dorsal', 'serrato'], EASY, 'Colgado con los brazos estirados y las escápulas relajadas.', 'Escápulas bajas y juntas antes de volver.'],
+    'extensores-muneca': ['muneca', 'estabilidad', ['extensores-antebrazo'], [], EASY, 'Antebrazo apoyado, palma abajo y muñeca fuera del borde.', 'Muñeca extendida y bajada lenta.'],
+    'control-hombro': ['hombro', 'estabilidad', ['trapecio', 'deltoides-posterior'], ['manguito-rotador'], EASY, 'Boca abajo o de pie inclinado, brazos colgando.', 'Brazos de nuevo abajo tras dibujar Y, T y W.'],
+    'movilidad-tobillos': ['movilidad', 'movilidad', ['gemelos'], [], EASY, 'Pie delante de una pared, rodilla alineada.', 'Rodilla de nuevo atrás tras tocar la pared.'],
+    'movilidad-caderas': ['movilidad', 'movilidad', ['aductores', 'gluteos'], ['flexores-cadera'], EASY, 'En el suelo o de pie, cadera relajada.', 'Posición neutra tras la apertura.'],
+    'movilidad-toracica': ['movilidad', 'movilidad', ['trapecio'], ['oblicuos'], EASY, 'A cuatro patas o tumbado de lado.', 'Tronco neutro tras la rotación.'],
+    'calentamiento-progresivo': ['calentamiento', 'movilidad', ['flexores-antebrazo', 'dorsal'], ['cuadriceps'], 'De muy suave a moderado; nunca llegues cansado al bloque principal.', 'En reposo, antes de empezar a moverte.', 'Listo para el ejercicio principal, sin fatiga.'],
+    'vuelta-calma': ['recuperacion', 'movilidad', ['flexores-antebrazo'], [], EASY, 'Al terminar la parte intensa de la sesión.', 'Respiración tranquila y pulso bajo.'],
+    'estiramiento-muneca': ['recuperacion', 'movilidad', ['flexores-antebrazo', 'extensores-antebrazo'], [], EASY, 'Brazo estirado al frente, palma arriba o abajo.', 'Brazo relajado tras mantener el estiramiento.'],
+    'sentadilla': ['bilateral', 'fuerza', ['cuadriceps', 'gluteos'], ['aductores', 'lumbares'], RIR2, 'De pie, pies a la anchura de los hombros.', 'De pie de nuevo con caderas y rodillas extendidas.'],
+    'peso-muerto': ['bilateral', 'fuerza', ['gluteos', 'isquiotibiales'], ['lumbares', 'cuadriceps', 'trapecio'], RIR2, 'Carga en el suelo, espalda neutra y brazos estirados.', 'De pie, cadera extendida, y vuelta al suelo con control.'],
+    'flexiones': ['empuje-horizontal', 'fuerza', ['pectoral', 'triceps'], ['deltoides-anterior', 'abdominales', 'serrato'], RIR2, 'Manos bajo los hombros, cuerpo recto de la cabeza a los pies.', 'Brazos estirados de nuevo sin hundir la cadera.'],
+    'press-banca': ['empuje-horizontal', 'fuerza', ['pectoral', 'triceps'], ['deltoides-anterior'], RIR2, 'Tumbado en el banco con la carga sobre el pecho y los pies apoyados.', 'Brazos estirados y bajada controlada.'],
+    'sentadilla-bulgara': ['unilateral', 'fuerza', ['cuadriceps', 'gluteos'], ['aductores', 'isquiotibiales'], RIR2, 'Pie trasero sobre el banco, pie delantero adelantado.', 'De pie sobre la pierna delantera con la rodilla estirada.'],
+    'acondicionamiento-cardio': ['acondicionamiento', 'resistencia', ['cuadriceps', 'gemelos'], ['gluteos'], 'Ritmo con el que puedas mantener una conversación.', 'Preparado para empezar a ritmo suave.', 'Ritmo reducido los últimos minutos hasta parar.'],
+    // — nuevas —
+    'remo-barra': ['remos', 'fuerza', ['dorsal', 'trapecio'], ['biceps', 'deltoides-posterior', 'lumbares'], RIR2, 'Tronco inclinado unos 45°, espalda neutra y barra colgando con los brazos estirados.', 'Barra junto al abdomen y bajada controlada hasta estirar.'],
+    'remo-mancuerna': ['remos', 'fuerza', ['dorsal'], ['trapecio', 'biceps', 'deltoides-posterior'], RIR2, 'Mano y rodilla en el banco, brazo libre estirado con la mancuerna.', 'Mancuerna junto a la cadera y bajada hasta estirar.'],
+    'remo-polea': ['remos', 'fuerza', ['dorsal', 'trapecio'], ['biceps', 'deltoides-posterior'], RIR2, 'Sentado, tronco vertical y brazos estirados hacia la polea.', 'Agarre junto al abdomen y vuelta controlada.'],
+    'press-militar': ['empuje-vertical', 'fuerza', ['deltoides-anterior', 'triceps'], ['trapecio', 'abdominales', 'serrato'], RIR2, 'De pie, carga a la altura de los hombros, abdomen y glúteos activos.', 'Brazos extendidos por encima de la cabeza y bajada controlada.'],
+    'fondos': ['empuje-vertical', 'fuerza', ['triceps', 'pectoral'], ['deltoides-anterior'], RIR2, 'Apoyado en las paralelas con los brazos estirados y los hombros bajos.', 'Brazos estirados de nuevo arriba, sin encoger los hombros.'],
+    'extension-triceps': ['triceps', 'fuerza', ['triceps'], [], RIR2, 'Codos pegados al cuerpo y doblados, agarrando la goma o la polea.', 'Codos estirados y vuelta lenta.'],
+    'dragon-flag': ['antiextension', 'fuerza', ['abdominales'], ['flexores-cadera', 'dorsal', 'oblicuos'], 'Pocas repeticiones de calidad; acaba antes de que la cadera se doble.', 'En vela sobre la espalda alta, cuerpo recto y agarrado tras la cabeza.', 'Cuerpo bajado en línea recta y subida o apoyo controlado.'],
+    'plancha-lateral': ['lateral', 'estabilidad', ['oblicuos'], ['abdominales', 'gluteos', 'deltoides-anterior'], 'Mantén con la cadera alta y para 5 s antes de perderla.', 'De lado, codo bajo el hombro y cadera elevada.', 'Bajas la cadera y cambias de lado.'],
+    'rueda-abdominal': ['antiextension', 'fuerza', ['abdominales'], ['dorsal', 'serrato', 'oblicuos'], RIR2, 'De rodillas, manos en la rueda bajo los hombros y pelvis metida.', 'De vuelta a las rodillas tras el recorrido controlado.'],
+    'peso-muerto-rumano': ['bilateral', 'fuerza', ['isquiotibiales', 'gluteos'], ['lumbares', 'trapecio'], RIR2, 'De pie con la carga delante de los muslos y las rodillas algo flexionadas.', 'Erguido de nuevo, cadera extendida.'],
+    'protraccion-escapular': ['escapulas', 'estabilidad', ['serrato'], ['pectoral', 'deltoides-anterior'], EASY, 'Plancha alta con los brazos estirados y las manos bajo los hombros.', 'Escápulas separadas y vuelta controlada.'],
+    'movilidad-hombros': ['hombro', 'movilidad', ['deltoides-anterior', 'pectoral'], ['manguito-rotador', 'dorsal'], EASY, 'De pie con la pica o la goma agarrada muy ancha delante del cuerpo.', 'Pica de nuevo delante tras el recorrido completo.'],
+    'estabilidad-muneca': ['muneca', 'estabilidad', ['flexores-antebrazo', 'extensores-antebrazo'], [], EASY, 'Antebrazo apoyado en el muslo y la muñeca libre con la palanca.', 'Muñeca en posición neutra tras cada giro.'],
+    'lanzamiento-balon': ['cuerpo-entero', 'potencia', ['abdominales', 'dorsal'], ['gluteos', 'cuadriceps', 'triceps'], MAXV, 'Balón sobre la cabeza o al pecho, piernas preparadas.', 'Balón lanzado y cuerpo estable, listo para recogerlo.'],
+    'saltos-pliometricos': ['cuerpo-entero', 'potencia', ['cuadriceps', 'gluteos'], ['gemelos', 'isquiotibiales'], MAXV, 'De pie, pies a la anchura de las caderas.', 'Aterrizado con las rodillas flexionadas y estable.']
+  };
+
+  // Recolocaciones de la biblioteca: los generadores de planes siguen usando la clasificación anterior (compat).
+  const MOVES = {
+    flexiones: ['antagonistas'], 'press-banca': ['antagonistas'],
+    sentadilla: ['piernas'], 'peso-muerto': ['piernas'], 'sentadilla-bulgara': ['piernas'], 'acondicionamiento-cardio': ['resistencia'],
+    'rotacion-externa-goma': ['prevencion'], 'face-pull': ['prevencion'], 'trabajo-escapular': ['prevencion'],
+    'extensores-muneca': ['prevencion'], 'control-hombro': ['prevencion'],
+    'dominada-explosiva': ['potencia', 'traccion'], zancadas: ['piernas'], 'bloqueo-isometrico': ['traccion']
+  };
+  // Alias nuevos para encontrar las fichas con los nombres de la clasificación propuesta (no cambian los nombres guardados)
+  const EXTRA_ALIASES = {
+    'suspension-regleta': ['suspensiones en multipresa', 'suspensión en multipresa', 'suspensiones en regleta'],
+    'control-hombro': ['y-t-w', 'ytw', 'y t w'],
+    'trabajo-escapular': ['retracciones escapulares', 'retracción de escápulas'],
+    'rotacion-externa-goma': ['rotaciones externas de hombro', 'trabajo de manguito rotador'],
+    'bloqueo-isometrico': ['bloqueos en diferentes aperturas', 'bloqueos', 'lock-off'],
+    'elevaciones-gemelos': ['gemelos'],
+    'movimientos-contacto': ['ejercicios de coordinación', 'coordinación'],
+    'press-banca': ['press banca', 'press de banca']
+  };
+
+  EXERCISES.forEach(e => {
+    const m = LIB[e.id];
+    if (m) {
+      e.subcategoryId = m[0];
+      e.exerciseType = m[1];
+      e.muscles = { primary: m[2], secondary: m[3] };
+      e.intensityNote = m[4];
+      e.instructions.startPosition = m[5];
+      e.instructions.endPosition = m[6];
+    }
+    if (MOVES[e.id]) {
+      e.compat = { categoryIds: e.categoryIds.slice() };
+      e.primaryCategoryId = MOVES[e.id][0];
+      e.categoryIds = MOVES[e.id].slice();
+    }
+    if (EXTRA_ALIASES[e.id]) e.aliases = e.aliases.concat(EXTRA_ALIASES[e.id].filter(a => !e.aliases.includes(a)));
+    e.source = 'catalog';
+    if (NEW_IDS.includes(e.id)) e.autoSelect = false;
   });
 
   const DATA = { schemaVersion: 1, categories: CATEGORIES, equipment: EQUIPMENT, exercises: EXERCISES };
