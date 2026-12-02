@@ -12,11 +12,13 @@ describe('catálogo', () => {
     expect(K.validateCatalog(DATA)).toEqual([]);
   });
 
-  it('cubre las 10 categorías y todas tienen ejercicios', () => {
-    expect(catalog.categories).toHaveLength(10);
-    catalog.categories.forEach(c => {
+  it('cubre las 10 categorías visibles, todas con ejercicios, y conserva «general» oculta por compatibilidad', () => {
+    const visible = catalog.categories.filter(c => !c.hidden);
+    expect(visible).toHaveLength(10);
+    visible.forEach(c => {
       expect(catalog.exercises.some(e => e.primaryCategoryId === c.id), c.id).toBe(true);
     });
+    expect(catalog.catById.get('general').hidden).toBe(true);
   });
 
   it('las fichas no están validadas hasta que alguien las revise', () => {

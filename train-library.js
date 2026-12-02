@@ -103,6 +103,7 @@
     core: '<circle cx="12" cy="12" r="9"/><path d="M12 7v10"/><path d="M8 9h8"/><path d="M8 15h8"/>',
     route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/>',
     shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+    push: '<path d="M4 12h11"/><path d="M11 7l5 5-5 5"/><path d="M19 5v14"/>',
     flow: '<path d="M4 8c3 0 3-3 6-3s3 3 6 3 3-3 4-3"/><path d="M4 16c3 0 3-3 6-3s3 3 6 3 3-3 4-3"/>',
     dumbbell: '<rect x="2.5" y="9" width="2.5" height="6" rx="1.25"/><rect x="5.5" y="6" width="3" height="12" rx="1.5"/><line x1="8.5" y1="12" x2="15.5" y2="12"/><rect x="15.5" y="6" width="3" height="12" rx="1.5"/><rect x="19" y="9" width="2.5" height="6" rx="1.25"/>'
   };
@@ -122,7 +123,7 @@
   };
   const categoryIcon = (catId, size) => {
     const c = catalog.catById.get(catId);
-    return svg(ICON_PATHS[(c && c.icon) || 'dumbbell'], size || 24, 1.7);
+    return svg(ICON_PATHS[(c && c.icon)] || ICON_PATHS.dumbbell, size || 24, 1.7);
   };
 
   const levelName = n => K.LEVEL_LABELS[n] || '';
@@ -138,16 +139,18 @@
   // BIBLIOTECA
   // ═══════════════════════════════════════════════════════════════════
   const FILTER_GROUPS = [
+    { key: 'muscleGroups', label: 'Grupo muscular', options: () => Object.entries(K.MUSCLE_GROUPS).map(([id, g]) => [id, g.label]) },
+    { key: 'equipment', label: 'Material', options: () => [['ninguno', 'Sin material']].concat(catalog.equipment.filter(e => e.id !== 'peso-corporal').map(e => [e.id, e.name])) },
+    { key: 'exerciseTypes', label: 'Tipo de ejercicio', options: () => Object.entries(K.EXERCISE_TYPES) },
     { key: 'abilities', label: 'Capacidad', options: () => Object.entries(K.TAGS.abilities).map(([id, name]) => [id, name]) },
     { key: 'bodyAreas', label: 'Zona corporal', options: () => Object.entries(K.TAGS.bodyAreas) },
-    { key: 'equipment', label: 'Material', options: () => [['ninguno', 'Sin material']].concat(catalog.equipment.filter(e => e.id !== 'peso-corporal').map(e => [e.id, e.name])) },
     { key: 'technicalLevel', label: 'Nivel técnico', options: () => [[1, 'Principiante'], [2, 'Intermedio'], [3, 'Avanzado']] },
     { key: 'physicalDemand', label: 'Exigencia física', options: () => [[1, 'Baja'], [2, 'Media'], [3, 'Alta']] },
     { key: 'durations', label: 'Duración', options: () => Object.entries(K.DURATION_BUCKETS).map(([id, b]) => [id, b.label]) },
     { key: 'disciplines', label: 'Modalidad', options: () => Object.entries(K.TAGS.climbingDisciplines) },
     { key: 'contexts', label: 'Contexto', options: () => Object.entries(K.TAGS.trainingContexts) }
   ];
-  const emptyFilters = () => ({ abilities: [], bodyAreas: [], equipment: [], technicalLevel: [], physicalDemand: [], durations: [], disciplines: [], contexts: [] });
+  const emptyFilters = () => ({ muscleGroups: [], exerciseTypes: [], abilities: [], bodyAreas: [], equipment: [], technicalLevel: [], physicalDemand: [], durations: [], disciplines: [], contexts: [] });
   const PAGE = 40;
 
   let lib = null;   // estado de la biblioteca abierta
@@ -165,6 +168,8 @@
       categoryId: lib.categoryId,
       favoritesOnly: lib.favoritesOnly,
       favoriteIds: Array.from(favorites),
+      muscleGroups: lib.filters.muscleGroups,
+      exerciseTypes: lib.filters.exerciseTypes,
       abilities: lib.filters.abilities,
       bodyAreas: lib.filters.bodyAreas,
       equipment: lib.filters.equipment,
@@ -282,7 +287,7 @@
     box.innerHTML =
       chip('all', 'Todos', !lib.categoryId && !lib.favoritesOnly) +
       (uid() ? chip('fav', `Favoritos${favorites.size ? ` · ${favorites.size}` : ''}`, lib.favoritesOnly) : '') +
-      catalog.categories.map(c => chip(c.id, catShort(c), lib.categoryId === c.id)).join('');
+      catalog.categories.filter(c => !c.hidden).map(c => chip(c.id, catShort(c), lib.categoryId === c.id)).join('');
     const on = box.querySelector('.is-on');
     if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
@@ -296,16 +301,41 @@
     $('xl-filter-btn').setAttribute('aria-label', n ? `Filtrar, ${n} filtros activos` : 'Filtrar');
   }
 
+  // ── Imágenes ─────────────────────────────────────────────────────────
+  // Solo se muestran imágenes registradas en la ficha y verificadas (K.verifiedMedia). Si no hay o fallan,
+  // queda el icono de la categoría: nunca se deduce una ruta a partir del id.
+  const mediaSrcAttr = m => (m.assetPath ? `src="${esc(m.assetPath)}"` : m.storagePath ? `data-storage="${esc(m.storagePath)}"` : `src="${esc(m.externalUrl)}"`);
+  const primaryImage = ex => K.verifiedMedia(ex).find(m => m.type === 'image') || null;
+  function thumbHTML(ex) {
+    const img = primaryImage(ex);
+    const icon = `<span class="xl-thumb-icon">${categoryIcon(ex.primaryCategoryId, 26)}</span>`;
+    return `<span class="xl-thumb${img ? ' has-img' : ''}" data-cat="${esc(ex.primaryCategoryId)}">${icon}${img ? `<img class="xl-thumb-img" ${mediaSrcAttr(img)} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
+  }
+  // Resuelve rutas de Storage de las miniaturas y retira las que no carguen (queda el icono)
+  function hydrateThumbs(root) {
+    root.querySelectorAll('.xl-thumb-img').forEach(el => {
+      const drop = () => { const t = el.closest('.xl-thumb'); if (t) t.classList.remove('has-img'); el.remove(); };
+      el.addEventListener('error', drop, { once: true });
+      if (el.dataset.storage) {
+        try { firebase.storage().ref(el.dataset.storage).getDownloadURL().then(url => { el.src = url; }, drop); } catch (_) { drop(); }
+      }
+    });
+  }
+  const muscleName = id => K.MUSCLES[id] || '';
+  const mainMuscle = ex => (ex.muscles && ex.muscles.primary && ex.muscles.primary.length ? muscleName(ex.muscles.primary[0]) : '');
+
   function cardHTML(ex) {
     const added = lib.mode === 'pick' && lib.added.has(ex.id);
+    const cat = catalog.catById.get(ex.primaryCategoryId);
+    const muscle = mainMuscle(ex);
     return `
       <article class="xl-card" data-id="${esc(ex.id)}">
         <button type="button" class="xl-card-main" data-open="${esc(ex.id)}">
-          <span class="xl-thumb">${categoryIcon(ex.primaryCategoryId, 26)}</span>
+          ${thumbHTML(ex)}
           <span class="xl-card-body">
             <span class="xl-card-name">${esc(ex.name)}</span>
-            <span class="xl-card-meta">${esc(mainAbility(ex))} · ${esc(levelName(ex.technicalLevel))}</span>
-            <span class="xl-card-tags"><span class="xl-pill">${esc(equipNames(ex))}</span><span class="xl-pill">${ex.durationMin} min</span></span>
+            <span class="xl-card-meta">${esc(cat ? catShort(cat) : '')}${ex.exerciseType ? ` · ${esc(K.EXERCISE_TYPES[ex.exerciseType])}` : ''}</span>
+            <span class="xl-card-tags">${muscle ? `<span class="xl-pill xl-pill--soft">${esc(muscle)}</span>` : ''}<span class="xl-pill">${esc(levelName(ex.technicalLevel))}</span><span class="xl-pill">${esc(equipNames(ex))}</span></span>
           </span>
           ${lib.mode === 'pick' ? '' : `<span class="xl-card-chev">${I.chev}</span>`}
         </button>
@@ -339,6 +369,7 @@
     }
     list.innerHTML = shown.map(cardHTML).join('') +
       (found.length > shown.length ? `<button type="button" class="pe-add-ex-btn xl-more" id="xl-more">Mostrar más (${found.length - shown.length})</button>` : '');
+    hydrateThumbs(list);
     const more = $('xl-more');
     if (more) more.onclick = () => { lib.limit += PAGE; renderList(); };
   }
@@ -464,6 +495,8 @@
   const stopList = ex => Array.from(new Set((ex.instructions.stopCriteria || []).concat(ex.safety.stopCriteria || [])));
 
   const secSetup = ex => section('Preparación', ex.instructions.setup ? `<p class="xl-text">${esc(ex.instructions.setup)}</p>` : '');
+  const secStart = ex => section('Posición inicial', ex.instructions.startPosition ? `<p class="xl-text">${esc(ex.instructions.startPosition)}</p>` : '');
+  const secEnd = ex => section('Posición final', ex.instructions.endPosition ? `<p class="xl-text">${esc(ex.instructions.endPosition)}</p>` : '');
   const secSteps = ex => {
     const ins = ex.instructions;
     return section('Cómo se hace', ins.executionSteps && ins.executionSteps.length ? `<ol class="xl-steps">${ins.executionSteps.map(s => `<li><b>${esc(s.title)}</b><span>${esc(s.description)}</span></li>`).join('')}</ol>${ins.breathing ? `<p class="xl-text xl-text--muted">Respiración: ${esc(ins.breathing)}</p>` : ''}` : '');
@@ -492,13 +525,31 @@
     const items = K.verifiedMedia(ex);
     if (!items.length) return compact ? '' : fallbackHero(ex);
     const fig = m => {
-      const attrs = m.storagePath ? `data-storage="${esc(m.storagePath)}"` : `src="${esc(m.externalUrl)}"`;
+      const attrs = mediaSrcAttr(m);
       const tag = m.type === 'video'
         ? `<video class="xg-media-el" ${attrs} controls muted loop playsinline preload="none"${m.posterPath ? '' : ''} aria-label="${esc(m.caption || ex.name)}"></video>`
         : `<img class="xg-media-el" ${attrs} alt="${esc(m.caption || ex.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
-      return `<figure class="xg-media-item">${tag}<figcaption>${esc(m.caption || '')}${m.caption ? ' · ' : ''}${esc(m.attribution)}</figcaption></figure>`;
+      const phase = PHASE_LABELS[m.phase] ? `${PHASE_LABELS[m.phase]} · ` : '';
+      return `<figure class="xg-media-item">${tag}<figcaption>${esc(phase)}${esc(m.caption || '')}${m.caption ? ' · ' : ''}${esc(m.attribution)}</figcaption></figure>`;
     };
     return `<div class="xg-media" data-fallback="${compact ? 'none' : 'hero'}">${items.map(fig).join('')}</div>`;
+  }
+  const PHASE_LABELS = { inicio: 'Inicio', medio: 'Fase media', final: 'Final', detalle: 'Detalle' };
+  // Imagen principal de la ficha (o el icono de la categoría si todavía no hay ninguna verificada)
+  function heroBlock(ex) {
+    const img = primaryImage(ex);
+    if (!img) return fallbackHero(ex);
+    return `<div class="xg-media xl-hero-media" data-fallback="hero"><figure class="xg-media-item"><img class="xg-media-el" ${mediaSrcAttr(img)} alt="${esc(img.caption || ex.name)}" decoding="async" referrerpolicy="no-referrer"><figcaption>${esc(img.attribution)}</figcaption></figure></div>`;
+  }
+  // Secuencia de fases (inicio, medio, final…) para la pestaña Técnica; sin imágenes no ocupa espacio
+  function phasesBlock(ex) {
+    const items = K.verifiedMedia(ex).filter(m => m.phase && m.phase !== 'principal');
+    if (!items.length) return '';
+    return section('Fases del movimiento', `<div class="xg-media xl-phases" data-fallback="none">${items.map(m => `
+      <figure class="xg-media-item">${m.type === 'video'
+        ? `<video class="xg-media-el" ${mediaSrcAttr(m)} controls muted loop playsinline preload="none" aria-label="${esc(m.caption || ex.name)}"></video>`
+        : `<img class="xg-media-el" ${mediaSrcAttr(m)} alt="${esc(m.caption || ex.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`}
+        <figcaption>${esc(PHASE_LABELS[m.phase] || '')}${m.caption ? ` · ${esc(m.caption)}` : ''} · ${esc(m.attribution)}</figcaption></figure>`).join('')}</div>`);
   }
 
   // Resuelve rutas de Storage y retira lo que no cargue: nunca rompe la guía
@@ -528,23 +579,32 @@
     return `<div class="xg-content" data-guide-for="${esc(ex.id)}">
       ${mediaBlock(ex, true)}
       <p class="xl-lead">${esc(ex.shortDescription)}</p>
-      ${secSetup(ex)}${secSteps(ex)}${secCues(ex)}${secMistakes(ex)}${secSafety(ex)}
+      ${secStart(ex)}${secSetup(ex)}${secSteps(ex)}${secEnd(ex)}${secCues(ex)}${secMistakes(ex)}${secSafety(ex)}
       ${reviewNote(ex)}
     </div>`;
   }
 
+  // Ficha completa en tres pestañas: lo esencial primero, sin mostrar todos los datos a la vez
+  const DETAIL_TABS = [['resumen', 'Resumen'], ['tecnica', 'Técnica'], ['entreno', 'Entrenamiento']];
+  const relSection = (ex, types) => K.getRelations(catalog, ex).filter(g => types.includes(g.type)).map(g => section(REL_TITLES[g.type], `<div class="xl-rels">${g.items.map(i => `
+          <button type="button" class="xl-rel" data-rel="${esc(i.ex.id)}">
+            <span class="xl-rel-icon">${categoryIcon(i.ex.primaryCategoryId, 20)}</span>
+            <span class="xl-rel-body"><b>${esc(i.ex.name)}</b><small>${esc(i.rel.reason)}</small></span>
+            ${I.chev}
+          </button>`).join('')}</div>`)).join('');
+  const muscleChips = ids => ids.map(id => `<span class="xl-pill xl-pill--soft">${esc(muscleName(id))}</span>`).join('');
+
   function detailHTML(ex) {
     const ins = ex.instructions;
     const cat = catalog.catById.get(ex.primaryCategoryId);
+    const sub = cat && ex.subcategoryId ? (cat.subcategories || []).find(x => x.id === ex.subcategoryId) : null;
     const eqReq = ex.equipment.required.map(id => (catalog.eqById.get(id) || {}).name).filter(Boolean);
-    const eqOpt = ex.equipment.optional.map(id => (catalog.eqById.get(id) || {}).name).filter(Boolean);
     const eqAlt = ex.equipment.alternatives.filter(id => !ex.equipment.required.includes(id)).map(id => (catalog.eqById.get(id) || {}).name).filter(Boolean);
+    const eqOpt = ex.equipment.optional.map(id => (catalog.eqById.get(id) || {}).name).filter(Boolean);
     const tags = [].concat(
       ex.abilities.map(id => K.TAGS.abilities[id]),
-      ex.bodyAreas.map(id => K.TAGS.bodyAreas[id]),
       ex.movementPatterns.map(id => K.TAGS.movementPatterns[id])
-    );
-    const rels = K.getRelations(catalog, ex);
+    ).filter(Boolean);
     const rxRows = (ex.prescriptionSchema || []).map(p => {
       const def = K.PARAMS[p.param];
       const value = p.default;
@@ -552,6 +612,37 @@
       const unit = def.unit ? ` ${def.unit}` : '';
       return `<div class="xl-fact"><dt>${esc(p.label || def.label)}</dt><dd>${esc(value)}${unit}</dd></div>`;
     }).join('');
+    const mus = ex.muscles || { primary: [], secondary: [] };
+    const musclesInner = mus.primary.length ? `
+          <p class="xl-mlabel">Principales</p><div class="xl-tagrow">${muscleChips(mus.primary)}</div>
+          ${mus.secondary && mus.secondary.length ? `<p class="xl-mlabel">Secundarios</p><div class="xl-tagrow xl-tagrow--muted">${mus.secondary.map(id => `<span class="xl-pill">${esc(muscleName(id))}</span>`).join('')}</div>` : ''}` : '';
+
+    const resumen = `
+        <dl class="xl-facts">
+          <div class="xl-fact"><dt>Categoría</dt><dd>${esc(cat ? catShort(cat) : '')}${sub ? ` · ${esc(sub.name)}` : ''}</dd></div>
+          <div class="xl-fact"><dt>Tipo</dt><dd>${esc(K.EXERCISE_TYPES[ex.exerciseType] || mainAbility(ex))}</dd></div>
+          <div class="xl-fact"><dt>Nivel técnico</dt><dd>${esc(levelName(ex.technicalLevel))}</dd></div>
+          <div class="xl-fact"><dt>Exigencia física</dt><dd>${esc(K.DEMAND_LABELS[ex.physicalDemand])}</dd></div>
+          <div class="xl-fact"><dt>Material</dt><dd>${esc(equipNames(ex))}</dd></div>
+          <div class="xl-fact"><dt>Duración típica</dt><dd>≈ ${ex.durationMin} min</dd></div>
+        </dl>
+        ${section('Objetivo', `<p class="xl-text">${esc(ex.purpose)}</p>`)}
+        ${section('Músculos', musclesInner)}
+        ${tags.length ? section('Qué trabaja', `<div class="xl-tagrow">${tags.map(t => `<span class="xl-pill">${esc(t)}</span>`).join('')}</div>`) : ''}
+        ${section('Material', `<p class="xl-text">${esc(eqReq.length ? eqReq.join(', ') + '.' : 'No necesitas material.')}${eqAlt.length ? ` Alternativa: ${esc(eqAlt.join(', '))}.` : ''}${eqOpt.length ? ` Opcional: ${esc(eqOpt.join(', '))}.` : ''}</p>${ex.equipment.setupNotes ? `<p class="xl-text xl-text--muted">${esc(ex.equipment.setupNotes)}</p>` : ''}`)}
+        ${relSection(ex, ['variants', 'alternatives', 'relatedExercises'])}`;
+
+    const tecnica = `
+        ${phasesBlock(ex)}
+        ${secStart(ex)}${secSetup(ex)}${secSteps(ex)}${secEnd(ex)}
+        ${ins.breathing ? section('Respiración', `<p class="xl-text">${esc(ins.breathing)}</p>`) : ''}
+        ${secCues(ex)}${secMistakes(ex)}${secValid(ex)}${secSafety(ex)}`;
+
+    const entreno = `
+        ${section('Parámetros orientativos', rxRows ? `<dl class="xl-facts xl-facts--rx">${rxRows}</dl><p class="xl-text xl-text--muted">Valores de partida. Ajústalos según tu nivel y cómo te encuentres.</p>` : '')}
+        ${ex.intensityNote ? section('Intensidad', `<p class="xl-text">${esc(ex.intensityNote)}</p>`) : ''}
+        ${relSection(ex, ['regressions', 'progressions', 'prerequisites'])}
+        ${ins.coachingNotes ? section('Notas', `<p class="xl-text">${esc(ins.coachingNotes)}</p>`) : ''}`;
 
     return `
       <header class="pe-topbar xl-topbar">
@@ -563,33 +654,30 @@
         <button type="button" class="xl-fav-btn${favorites.has(ex.id) ? ' is-on' : ''}" id="xl-fav" aria-pressed="${favorites.has(ex.id) ? 'true' : 'false'}" aria-label="${favorites.has(ex.id) ? 'Quitar de favoritos' : 'Guardar en favoritos'}">${favorites.has(ex.id) ? I.heartFill : I.heart}</button>
       </header>
       <div class="xl-detail-scroll" data-guide-for="${esc(ex.id)}">
-        ${mediaBlock(ex, false)}
+        ${heroBlock(ex)}
         <p class="xl-lead">${esc(ex.shortDescription)}</p>
-        <div class="xl-tagrow">${tags.map(t => `<span class="xl-pill xl-pill--soft">${esc(t)}</span>`).join('')}</div>
-
-        <dl class="xl-facts">
-          <div class="xl-fact"><dt>Nivel técnico</dt><dd>${esc(levelName(ex.technicalLevel))}</dd></div>
-          <div class="xl-fact"><dt>Exigencia física</dt><dd>${esc(K.DEMAND_LABELS[ex.physicalDemand])}</dd></div>
-          <div class="xl-fact"><dt>Material</dt><dd>${esc(equipNames(ex))}</dd></div>
-          <div class="xl-fact"><dt>Duración típica</dt><dd>≈ ${ex.durationMin} min</dd></div>
-        </dl>
-
-        ${section('Objetivo', `<p class="xl-text">${esc(ex.purpose)}</p>`)}
-        ${section('Material', `<p class="xl-text">${esc(eqReq.length ? eqReq.join(', ') + '.' : 'No necesitas material.')}${eqAlt.length ? ` Alternativa: ${esc(eqAlt.join(', '))}.` : ''}${eqOpt.length ? ` Opcional: ${esc(eqOpt.join(', '))}.` : ''}</p>${ex.equipment.setupNotes ? `<p class="xl-text xl-text--muted">${esc(ex.equipment.setupNotes)}</p>` : ''}`)}
-        ${secSetup(ex)}${secSteps(ex)}${secCues(ex)}${secMistakes(ex)}${secValid(ex)}${secSafety(ex)}
-        ${rels.map(g => section(REL_TITLES[g.type], `<div class="xl-rels">${g.items.map(i => `
-          <button type="button" class="xl-rel" data-rel="${esc(i.ex.id)}">
-            <span class="xl-rel-icon">${categoryIcon(i.ex.primaryCategoryId, 20)}</span>
-            <span class="xl-rel-body"><b>${esc(i.ex.name)}</b><small>${esc(i.rel.reason)}</small></span>
-            ${I.chev}
-          </button>`).join('')}</div>`)).join('')}
-        ${section('Parámetros orientativos', rxRows ? `<dl class="xl-facts xl-facts--rx">${rxRows}</dl><p class="xl-text xl-text--muted">Valores de partida. Ajústalos según tu nivel, tu objetivo y cómo te sientas ese día.</p>` : '')}
-        ${ins.coachingNotes ? section('Notas', `<p class="xl-text">${esc(ins.coachingNotes)}</p>`) : ''}
+        <div class="xl-tabs" role="tablist" aria-label="Secciones de la ficha">
+          ${DETAIL_TABS.map(([id, label], i) => `<button type="button" class="xl-tab${i === 0 ? ' is-on' : ''}" role="tab" id="xl-tab-${id}" data-tab="${id}" aria-selected="${i === 0 ? 'true' : 'false'}" aria-controls="xl-panel-${id}" tabindex="${i === 0 ? '0' : '-1'}">${label}</button>`).join('')}
+        </div>
+        <div class="xl-panel" role="tabpanel" id="xl-panel-resumen" aria-labelledby="xl-tab-resumen">${resumen}</div>
+        <div class="xl-panel" role="tabpanel" id="xl-panel-tecnica" aria-labelledby="xl-tab-tecnica" hidden>${tecnica}</div>
+        <div class="xl-panel" role="tabpanel" id="xl-panel-entreno" aria-labelledby="xl-tab-entreno" hidden>${entreno}</div>
         ${reviewNote(ex)}
       </div>
       <div class="xl-detail-foot">
         <button type="button" class="pe-save-btn pe-save-btn--wide" id="xl-add-plan">${I.plus}<span id="xl-add-label"></span></button>
       </div>`;
+  }
+
+  function selectTab(box, id, focus) {
+    box.querySelectorAll('.xl-tab').forEach(t => {
+      const on = t.dataset.tab === id;
+      t.classList.toggle('is-on', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+      if (on && focus) t.focus();
+    });
+    box.querySelectorAll('.xl-panel').forEach(p => { p.hidden = p.id !== `xl-panel-${id}`; });
   }
 
   function openDetail(id, fromBack) {
@@ -627,7 +715,19 @@
       if (pick) { if (addToPick(ex)) { $('xl-add-label').textContent = 'Añadido · añadir otra vez'; } }
       else addToActivePlan(ex);
     };
+    const tabs = box.querySelector('.xl-tabs');
+    tabs.onkeydown = e => {
+      const ids = DETAIL_TABS.map(t => t[0]);
+      const cur = ids.indexOf((tabs.querySelector('.is-on') || {}).dataset.tab);
+      const next = e.key === 'ArrowRight' ? (cur + 1) % ids.length : e.key === 'ArrowLeft' ? (cur - 1 + ids.length) % ids.length
+        : e.key === 'Home' ? 0 : e.key === 'End' ? ids.length - 1 : -1;
+      if (next < 0) return;
+      e.preventDefault();
+      selectTab(box, ids[next], true);
+    };
     box.querySelector('.xl-detail-scroll').onclick = e => {
+      const tab = e.target.closest('[data-tab]');
+      if (tab) { selectTab(box, tab.dataset.tab); return; }
       const rel = e.target.closest('[data-rel]');
       if (rel) { openDetail(rel.dataset.rel); box.querySelector('.xl-detail-scroll').scrollTop = 0; }
     };

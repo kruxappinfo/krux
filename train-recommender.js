@@ -112,7 +112,7 @@
     const last14 = real.filter(e => e.ago <= 13);
     const week = real.filter(e => e.ago <= 6);
     const catCount = {};
-    last14.forEach(e => new Set(e.exs.map(x => x.primaryCategoryId)).forEach(c => { catCount[c] = (catCount[c] || 0) + 1; }));
+    last14.forEach(e => new Set(e.exs.map(x => X.logicPrimaryCategory(x))).forEach(c => { catCount[c] = (catCount[c] || 0) + 1; }));
     const recentIds = new Set(real.filter(e => e.ago <= 3).flatMap(e => e.exs.map(x => x.id)));
     const rated = real.slice(0, 3).filter(e => e.rpe != null);
     return {
@@ -131,6 +131,7 @@
     const picked = new Set();
     const excluded = new Set();
     const eligible = catalog.exercises.filter(ex => {
+      if (!X.autoSelectable(ex)) return false;                                  // fichas nuevas: solo se añaden a mano
       if (ex.safety.minLevel > level || ex.technicalLevel > Math.min(3, level + 1) || ex.physicalDemand > cap) return false;
       if (!X.equipmentOk(ex, equipment)) return false;
       if (zones.length && blockedZones(ex, zones).length) { excluded.add(ex.id); return false; }
@@ -145,7 +146,7 @@
       return s;
     };
     focus.slots.forEach(slot => {
-      const pool = eligible.filter(ex => ex.categoryIds.includes(slot.cat) && !picked.has(ex.id) && (!slot.ctx || ex.trainingContexts.includes(slot.ctx)));
+      const pool = eligible.filter(ex => X.inLogicCategory(ex, slot.cat) && !picked.has(ex.id) && (!slot.ctx || ex.trainingContexts.includes(slot.ctx)));
       pool.map(ex => ({ ex, s: score(ex) })).sort((a, b) => b.s - a.s || a.ex.id.localeCompare(b.ex.id)).slice(0, slot.n)
         .forEach(({ ex }) => { picked.add(ex.id); const it = X.planItemFromExercise(ex); it._ex = ex; items.push(it); });
     });
@@ -199,7 +200,7 @@
       if (pr) sctx.cap = soft ? 1 : (sctx.level === 1 ? 2 : 3);
       const b = buildSession(c.focus, sctx);
       excludedTotal = Math.max(excludedTotal, b.excluded);
-      const onFocus = c.key === 'recuperacion' || b.items.some(it => it._ex.categoryIds.includes(c.key));   // al menos un ejercicio del enfoque (no solo calentamiento)
+      const onFocus = c.key === 'recuperacion' || b.items.some(it => X.inLogicCategory(it._ex, c.key));   // al menos un ejercicio del enfoque (no solo calentamiento)
       if (b.items.length < 2 || !onFocus) continue;
       items.push(sessionCard(c, b.items, { ...sctx, practice: pr, profile, limits, zones, other, soft, softWhy, hist, planned, primary: items.length === 0, isSecondary: items.length > 0, climbDays }));
     }
@@ -257,14 +258,14 @@
       const sctx = pr ? { ...ctx, modality: pr.scale === 'boulder' ? 'bloque' : 'deportiva' } : ctx;
       const b = buildSession(focus, sctx);
       excluded = Math.max(excluded, b.excluded);
-      if (b.items.length < 2 || !b.items.some(it => it._ex.categoryIds.includes(key))) continue;
+      if (b.items.length < 2 || !b.items.some(it => X.inLogicCategory(it._ex, key))) continue;
       const exercises = b.items.map(({ _ex, ...it }) => {
         used.add(_ex.id);
         const eq = arr(_ex.equipment.required).filter(id => id !== 'peso-corporal').map(id => (catalog.eqById.get(id) || { name: id }).name.toLowerCase());
-        const cat = catalog.catById.get(_ex.primaryCategoryId);
-        const role = _ex.categoryIds.includes(key) ? OBJECTIVE[key]
-          : _ex.categoryIds.includes('movilidad') ? (_ex.trainingContexts.includes('calentamiento') ? 'Calentamiento' : 'Movilidad y vuelta a la calma')
-          : `Complemento (${(cat ? cat.name : 'general').toLowerCase()})`;
+        const cat = catalog.catById.get(X.logicPrimaryCategory(_ex));
+        const role = X.inLogicCategory(_ex, key) ? OBJECTIVE[key]
+          : X.inLogicCategory(_ex, 'movilidad') ? (_ex.trainingContexts.includes('calentamiento') ? 'Calentamiento' : 'Movilidad y vuelta a la calma')
+          : `Complemento (${(cat ? cat.planName || cat.name : 'general').toLowerCase()})`;
         return { ...it, why: `${role}${pr ? ` · pensado para ${pr.label.toLowerCase()}` : ''} · ${eq.length ? 'usa ' + eq.join(' y ') : 'sin material'}` };
       });
       sessions.push({ day: '?', name: focus.name, exercises, focus: key });

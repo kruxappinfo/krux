@@ -24,6 +24,20 @@
 //                 sourceReferences[], minLevel (1-3: nivel mínimo recomendado) }
 //   review        { status ('pending'|'reviewed'), reviewedBy, reviewedAt, notes }
 //
+// CAMPOS OPCIONALES DE LA BIBLIOTECA (aditivos: una ficha sin ellos sigue siendo válida, también las de Firestore)
+//   subcategoryId     id de una subcategoría de su categoría principal (categories[].subcategories)
+//   exerciseType      tipo principal ∈ EXERCISE_TYPES (fuerza, potencia, resistencia, movilidad, estabilidad, tecnica)
+//   muscles           { primary[], secondary[] } con ids de MUSCLES; primary no vacío y sin repetir en secondary
+//   intensityNote     cómo dosificar sin cargas universales («deja 2 repeticiones en reserva»)
+//   instructions.startPosition / endPosition   posición inicial y final
+//   media.items[].assetPath   imagen empaquetada con la app (assets/train/ex/…); alternativa a storagePath/externalUrl
+//   media.items[].phase       'principal' | 'inicio' | 'medio' | 'final' | 'detalle'
+//   compat            { categoryIds[] }  clasificación anterior. La usan SOLO los generadores de planes
+//                     (logicCategoryIds) para que recolocar un ejercicio en la biblioteca no cambie los planes.
+//   autoSelect        false = el ejercicio está en la biblioteca y se puede añadir a mano, pero los generadores
+//                     de planes no lo eligen solos (fichas nuevas hasta validarlas).
+//   source            'catalog' (por defecto) | 'user' (reservado para ejercicios personalizados)
+//
 // Un ejercicio de un plan guarda SOLO su prescripción (campos planos del modelo de
 // Entrena) + exerciseId + exerciseContentVersion + notes. Nunca copia la ficha.
 (function (root, factory) {
@@ -85,6 +99,44 @@
     corto: { label: 'Hasta 10 min', test: m => m <= 10 },
     medio: { label: '10–20 min', test: m => m > 10 && m <= 20 },
     largo: { label: 'Más de 20 min', test: m => m > 20 }
+  };
+
+  // ── Taxonomías de la biblioteca (opcionales en la ficha; no entran en la validación obligatoria de TAGS) ──
+  const MUSCLES = {
+    dorsal: 'Dorsal ancho', trapecio: 'Trapecio y romboides', 'deltoides-anterior': 'Deltoides anterior',
+    'deltoides-posterior': 'Deltoides posterior', 'manguito-rotador': 'Manguito rotador', serrato: 'Serrato anterior',
+    pectoral: 'Pectoral', biceps: 'Bíceps y braquial', triceps: 'Tríceps', 'flexores-antebrazo': 'Flexores del antebrazo',
+    'extensores-antebrazo': 'Extensores del antebrazo', abdominales: 'Abdominales', oblicuos: 'Oblicuos',
+    lumbares: 'Lumbares', gluteos: 'Glúteos', cuadriceps: 'Cuádriceps', isquiotibiales: 'Isquiotibiales',
+    gemelos: 'Gemelos', 'flexores-cadera': 'Flexores de cadera', aductores: 'Aductores'
+  };
+  // Grupos para el filtro de la biblioteca (pocos y reconocibles): grupo → músculos
+  const MUSCLE_GROUPS = {
+    espalda: { label: 'Espalda', muscles: ['dorsal', 'trapecio', 'lumbares'] },
+    hombro: { label: 'Hombro y escápula', muscles: ['deltoides-anterior', 'deltoides-posterior', 'manguito-rotador', 'serrato'] },
+    pecho: { label: 'Pecho', muscles: ['pectoral'] },
+    brazos: { label: 'Brazos', muscles: ['biceps', 'triceps'] },
+    antebrazo: { label: 'Antebrazo y dedos', muscles: ['flexores-antebrazo', 'extensores-antebrazo'] },
+    core: { label: 'Core', muscles: ['abdominales', 'oblicuos', 'flexores-cadera'] },
+    piernas: { label: 'Piernas', muscles: ['gluteos', 'cuadriceps', 'isquiotibiales', 'gemelos', 'aductores'] }
+  };
+  const EXERCISE_TYPES = {
+    fuerza: 'Fuerza', potencia: 'Potencia', resistencia: 'Resistencia', movilidad: 'Movilidad',
+    estabilidad: 'Estabilidad', tecnica: 'Técnica'
+  };
+  const MEDIA_PHASES = ['principal', 'inicio', 'medio', 'final', 'detalle'];
+  const SOURCES = ['catalog', 'user'];
+  // Imágenes empaquetadas con la app: solo esta carpeta y formatos de imagen
+  const ASSET_RE = /^assets\/train\/ex\/[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9-]+)?\.(jpg|jpeg|webp|png)$/;
+
+  // Clasificación que usan los generadores de planes: la anterior si el ejercicio se recolocó (compat)
+  const logicCategoryIds = ex => (ex && ex.compat && Array.isArray(ex.compat.categoryIds) && ex.compat.categoryIds.length ? ex.compat.categoryIds : arr(ex && ex.categoryIds));
+  const inLogicCategory = (ex, cat) => logicCategoryIds(ex).includes(cat);
+  const logicPrimaryCategory = ex => (ex && ex.compat && Array.isArray(ex.compat.categoryIds) && ex.compat.categoryIds.length ? ex.compat.categoryIds[0] : ex && ex.primaryCategoryId);
+  const autoSelectable = ex => !!ex && ex.autoSelect !== false;
+  const muscleGroupsOf = ex => {
+    const m = ex && ex.muscles ? arr(ex.muscles.primary).concat(arr(ex.muscles.secondary)) : [];
+    return Object.keys(MUSCLE_GROUPS).filter(g => MUSCLE_GROUPS[g].muscles.some(x => m.includes(x)));
   };
 
   // Sinónimos para la búsqueda (todos normalizados: minúsculas y sin tildes)
@@ -171,7 +223,9 @@
       return e ? e.name + ' ' + (e.short || '') : id;
     });
     if (!arr(ex.equipment && ex.equipment.required).filter(id => id !== 'peso-corporal').length) eqNames.push('sin material');
-    const restN = normalize([ex.shortDescription, cat && cat.name, tagNames.join(' '), eqNames.join(' '), LEVEL_LABELS[ex.technicalLevel]].join(' '));
+    const muscleNames = ex.muscles ? arr(ex.muscles.primary).concat(arr(ex.muscles.secondary)).map(id => MUSCLES[id] || '') : [];
+    const sub = cat && ex.subcategoryId ? arr(cat.subcategories).find(x => x.id === ex.subcategoryId) : null;
+    const restN = normalize([ex.shortDescription, cat && cat.name, sub && sub.name, tagNames.join(' '), muscleNames.join(' '), EXERCISE_TYPES[ex.exerciseType] || '', eqNames.join(' '), LEVEL_LABELS[ex.technicalLevel]].join(' '));
     return {
       nameN,
       aliasN,
@@ -237,7 +291,9 @@
         if (!['image', 'video', 'animation'].includes(m.type)) err(`media[${i}].type inválido`);
         if (!['pending', 'verified', 'rejected'].includes(m.reviewStatus)) err(`media[${i}].reviewStatus inválido`);
         if (m.reviewStatus === 'verified' && !isStr(m.attribution, 200)) err(`media[${i}] verificado sin atribución`);
-        if (!m.storagePath && !m.externalUrl) err(`media[${i}] sin storagePath ni externalUrl`);
+        if (!m.storagePath && !m.externalUrl && !m.assetPath) err(`media[${i}] sin storagePath, externalUrl ni assetPath`);
+        if (m.assetPath != null && !ASSET_RE.test(m.assetPath)) err(`media[${i}].assetPath fuera de assets/train/ex/`);
+        if (m.phase != null && !MEDIA_PHASES.includes(m.phase)) err(`media[${i}].phase inválida`);
       });
       if (media.primaryMediaId != null && !ids.has(media.primaryMediaId)) err('primaryMediaId no existe en items');
     }
@@ -275,6 +331,30 @@
     if (!isObj(safety) || !inRange(safety.minLevel, 1, 3)) err('safety.minLevel fuera de 1-3');
     if (!isObj(ex.review) || !REVIEW_STATUSES.includes(ex.review.status)) err('review.status inválido');
     else if (ex.review.status === 'reviewed' && (!isStr(ex.review.reviewedBy) || !ex.review.reviewedAt)) err('una ficha revisada necesita reviewedBy y reviewedAt');
+
+    // — Campos opcionales de la biblioteca —
+    if (ex.subcategoryId != null) {
+      const cat = catalog && catalog.catById.get(ex.primaryCategoryId);
+      if (!isStr(ex.subcategoryId, 40)) err('subcategoryId inválido');
+      else if (catalog && !(cat && arr(cat.subcategories).some(x => x.id === ex.subcategoryId))) err(`subcategoría inexistente en ${ex.primaryCategoryId}: ${ex.subcategoryId}`);
+    }
+    if (ex.exerciseType != null && !EXERCISE_TYPES[ex.exerciseType]) err(`exerciseType desconocido: ${ex.exerciseType}`);
+    if (ex.muscles != null) {
+      if (!isObj(ex.muscles) || !arr(ex.muscles.primary).length) err('muscles.primary vacío');
+      else {
+        const all = arr(ex.muscles.primary).concat(arr(ex.muscles.secondary));
+        all.forEach(id => { if (!MUSCLES[id]) err(`músculo desconocido: ${id}`); });
+        if (new Set(all).size !== all.length) err('músculo repetido entre primary y secondary');
+      }
+    }
+    if (ex.intensityNote != null && !isStr(ex.intensityNote, 300)) err('intensityNote inválido (≤300)');
+    if (isObj(ins)) ['startPosition', 'endPosition'].forEach(k => { if (ins[k] != null && !isStr(ins[k], 400)) err(`instructions.${k} inválido (≤400)`); });
+    if (ex.compat != null) {
+      if (!isObj(ex.compat) || !arr(ex.compat.categoryIds).length) err('compat.categoryIds vacío');
+      else if (catalog) arr(ex.compat.categoryIds).forEach(c => { if (!catalog.catById.has(c)) err(`compat: categoría inexistente: ${c}`); });
+    }
+    if (ex.autoSelect != null && typeof ex.autoSelect !== 'boolean') err('autoSelect debe ser booleano');
+    if (ex.source != null && !SOURCES.includes(ex.source)) err('source inválido');
 
     return errors;
   }
@@ -364,6 +444,8 @@
     const list = [];
     catalog.exercises.forEach(ex => {
       if (filters.categoryId && !ex.categoryIds.includes(filters.categoryId)) return;
+      if (filters.muscleGroups && filters.muscleGroups.length && !filters.muscleGroups.some(g => muscleGroupsOf(ex).includes(g))) return;
+      if (filters.exerciseTypes && filters.exerciseTypes.length && !filters.exerciseTypes.includes(ex.exerciseType)) return;
       if (filters.favoritesOnly && !(filters.favoriteIds || []).includes(ex.id)) return;
       if (!matchesAny(filters.abilities, ex.abilities)) return;
       if (!matchesAny(filters.bodyAreas, ex.bodyAreas)) return;
@@ -393,7 +475,8 @@
     const items = ex && ex.media && Array.isArray(ex.media.items) ? ex.media.items : [];
     const ok = items.filter(m => m && MEDIA_TYPES.includes(m.type) && m.reviewStatus === 'verified'
       && isStr(m.attribution, 200)
-      && ((typeof m.storagePath === 'string' && m.storagePath.trim()) || (typeof m.externalUrl === 'string' && /^https:\/\//i.test(m.externalUrl))));
+      && ((typeof m.storagePath === 'string' && m.storagePath.trim()) || (typeof m.externalUrl === 'string' && /^https:\/\//i.test(m.externalUrl))
+        || (typeof m.assetPath === 'string' && ASSET_RE.test(m.assetPath))));
     const primary = ex && ex.media ? ex.media.primaryMediaId : null;
     return ok.slice().sort((a, b) => (a.id === primary ? -1 : b.id === primary ? 1 : 0) || (a.order || 0) - (b.order || 0));
   }
@@ -572,7 +655,7 @@
     const available = arr(answers.equipment);
 
     const eligible = catalog.exercises.filter(ex =>
-      ex.safety.minLevel <= level && ex.technicalLevel <= Math.min(3, level + 1) && equipmentOk(ex, available));
+      autoSelectable(ex) && ex.safety.minLevel <= level && ex.technicalLevel <= Math.min(3, level + 1) && equipmentOk(ex, available));
 
     const used = new Map();   // ejercicio → veces usado en el plan (evita repetir el mismo estímulo)
     const notes = [];
@@ -598,13 +681,14 @@
       const items = [];
       const picked = new Set();
       focus.slots.forEach(slot => {
-        const pool = eligible.filter(ex => ex.categoryIds.includes(slot.cat) && !picked.has(ex.id)
+        const pool = eligible.filter(ex => inLogicCategory(ex, slot.cat) && !picked.has(ex.id)
           && (!slot.ctx || ex.trainingContexts.includes(slot.ctx)));
         const ranked = pool.map(ex => ({ ex, s: score(ex, slot) }))
           .sort((a, b) => b.s - a.s || a.ex.id.localeCompare(b.ex.id));
         const take = ranked.slice(0, slot.n);
         if (!take.length) {
-          const catName = catalog.catById.get(slot.cat).name;
+          const slotCat = catalog.catById.get(slot.cat);
+          const catName = slotCat.planName || slotCat.name;   // nombre con el que el generador conoce la categoría
           if (!gaps.includes(catName) && slot.cat !== 'movilidad') gaps.push(catName);
           return;
         }
@@ -647,6 +731,8 @@
     SCHEMA_VERSION, PARAMS, EXTRA_KEYS, TAGS, GOALS, LEVEL_LABELS, DEMAND_LABELS, DURATION_BUCKETS, RELATION_TYPES, TEMPO_RE, MAX_PLAN_NOTES,
     normalize, createCatalog, validateExercise, validateCatalog, findProgressionCycles,
     searchScore, filterExercises, getRelations, verifiedMedia, resolveByName, planItemFromExercise, linkPlanItem,
-    paramsForPlanItem, recommendPlan, estimateMinutes, equipmentOk, FOCUS
+    paramsForPlanItem, recommendPlan, estimateMinutes, equipmentOk, FOCUS,
+    MUSCLES, MUSCLE_GROUPS, EXERCISE_TYPES, MEDIA_PHASES, ASSET_RE, logicCategoryIds, inLogicCategory, logicPrimaryCategory,
+    autoSelectable, muscleGroupsOf
   };
 }));

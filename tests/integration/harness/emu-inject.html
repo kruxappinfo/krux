@@ -1018,7 +1018,7 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
         // Ejercicios
         await click('[data-cxh-tab="ejercicios"]', 400);
         const exItems = () => [...document.querySelectorAll('#cxh-ex-list .cxh-ex')];
-        note('h_bibliotecaVisual', document.querySelectorAll('#cxh-p-ejercicios .cxh-chip').length === cat.categories.length + 1 && exItems().length === pubs.length && exItems().every(x => x.dataset.guide && x.querySelector('.cx-ex-art')), exItems().length + '/' + pubs.length);
+        note('h_bibliotecaVisual', document.querySelectorAll('#cxh-p-ejercicios .cxh-chip').length === cat.categories.filter(c => !c.hidden).length + 1 && exItems().length === pubs.length && exItems().every(x => x.dataset.guide && x.querySelector('.cx-ex-art')), exItems().length + '/' + pubs.length);
         await click('[data-cxh-cat="dedos"]', 300);
         note('h_filtroPorCategoria', exItems().length === pubs.filter(e => e.categoryIds.includes('dedos')).length && exItems().length > 0);
         await click('[data-cxh-cat=""]', 300);
@@ -1722,7 +1722,7 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       const L = window.KruxLibrary;
       switchView('train-view'); await w(300);
       L.open({ mode: 'browse' }); await w(900);
-      document.querySelector('[data-open=plancha]').click(); await w(500);
+      (document.querySelector('[data-open=plancha]') || ($('xl-more') && $('xl-more').click(), document.querySelector('[data-open=plancha]'))).click(); await w(500);
       const heart = $('xl-fav');
       if (state === 'favs') {
         heart.click(); await w(1200);
@@ -1738,7 +1738,7 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
         document.querySelector('[data-cat=fav]').click(); await w(300);
         R.favList = [...document.querySelectorAll('.xl-card-name')].map(n => n.textContent).join(',');
         // quitar
-        document.querySelector('[data-open=plancha]').click(); await w(400);
+        (document.querySelector('[data-open=plancha]') || ($('xl-more') && $('xl-more').click(), document.querySelector('[data-open=plancha]'))).click(); await w(400);
         $('xl-fav').click(); await w(1200);
         R.fav3 = await favDocs();
         // sin sesión: avisa
@@ -1773,7 +1773,7 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
         // «añadir a mi plan» desde la ficha con el plan en memoria
         window.kruxActivePlan = { name: 'P', weeks: 4, activeDays: [true, false, true, false, false, false, false], sessions: [{ day: 'L', name: 'S1', exercises: [] }] };
         L.open({ mode: 'browse' }); await w(900);
-        document.querySelector('[data-open=plancha]').click(); await w(500); $('xl-add-plan').click(); await w(400);
+        (document.querySelector('[data-open=plancha]') || ($('xl-more') && $('xl-more').click(), document.querySelector('[data-open=plancha]'))).click(); await w(500); $('xl-add-plan').click(); await w(400);
         document.querySelector('[data-sess="0"]').click(); await w(1500);
         R.addDenied = window.kruxActivePlan.sessions[0].exercises.length + '|' + [...document.querySelectorAll('#toast-container *')].map(n => n.textContent).join(' ').slice(0, 100);
       }
