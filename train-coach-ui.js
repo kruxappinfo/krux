@@ -59,6 +59,7 @@
       '2-4': svg('<path d="m2 20 7-11 3 4 3-6 7 13z"/><path d="M15 7V3l4 1.5L15 6"/>'),
       gt4: svg('<path d="m2 20 6-10 3 5 4-9 7 14z"/><path d="M15 6V2l4 1.5L15 5"/>')
     },
+    logbook: svg('<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5A2.5 2.5 0 0 1 6.5 19H20v3H6.5"/><polyline points="8 11 10.5 13.5 15.5 8.5"/>', 26),
     stopwatch: svg('<circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2 1.5M9.5 3h5M12 3v3.5"/>', 22),
     env: {
       rocodromo: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="12" cy="15" r="1"/>'),
@@ -536,11 +537,32 @@
       </div>`).join('');
   }
 
+  // Atajo de los pasos 2 y 3: rellena modalidad, entorno, experiencia y grados con el registro de ascensos (syncFromAscents)
+  // Un solo botón: rellena todo de una vez y deja «Deshacer».
+  function syncCard() {
+    if (!uid) return '';
+    const s = view.sync || {};
+    const btn = (act, label, ghost) => `<button type="button" class="cx-sync-btn${ghost ? ' cx-sync-btn--ghost' : ''}" data-cx="${act}">${label}</button>`;
+    let title = '¿Usamos tu registro de ascensos?', note = s.note, actions;
+    if (s.busy) {
+      title = 'Leyendo tu registro de ascensos…';
+      actions = '<button type="button" class="cx-sync-btn" disabled>Leyendo…</button>';
+    } else if (s.undo) {
+      title = 'Rellenado con tu registro de ascensos';
+      actions = btn('sync-undo', 'Deshacer', true);
+    } else {
+      actions = btn('sync', 'Usar mis ascensos');
+    }
+    return `<div class="pe-card cx-sync">${I.logbook}
+      <div class="cx-sync-text"><b>${title}</b><small id="cx-sync-note" aria-live="polite"${note ? '' : ' hidden'}>${esc(note || '')}</small></div>
+      <div class="cx-sync-actions">${actions}</div></div>`;
+  }
+
   function stepBody(step) {
     const p = profile;
     if (step === 1) return goalsBody(p);
     if (step === 2) {
-      let out = `<div class="pe-card cx-group"><h3 class="pe-label cx-cap" id="cx-mod-label">¿Qué escalas?</h3>${modTiles(p.modality)}</div>
+      let out = `${syncCard()}<div class="pe-card cx-group"><h3 class="pe-label cx-cap" id="cx-mod-label">¿Qué escalas?</h3>${modTiles(p.modality)}</div>
         <div class="pe-card cx-group"><h3 class="pe-label cx-cap" id="cx-env-label">¿Dónde sueles escalar?</h3>${envTiles(p.environment)}</div>`;
       if (PR.asksRock(p)) {
         out += `<div class="pe-card cx-group" id="cx-rock-card"><h3 class="pe-label" id="cx-rock-label">¿Cuántos días a la semana escalas en roca?</h3>${gridSeg([1, 2, 3, 4, 5, 6, 7], p.rockFrequency, 'rock')}
@@ -552,7 +574,7 @@
     }
     if (step === 3) {
       const cards = gradeCards(p, false);
-      return `<div class="pe-card"><h3 class="pe-label" id="cx-exp-label">¿Cuánto tiempo llevas escalando?</h3>
+      return `${syncCard()}<div class="pe-card"><h3 class="pe-label" id="cx-exp-label">¿Cuánto tiempo llevas escalando?</h3>
           ${optList(PR.EXPERIENCE, p.experience, 'exp', id => I.exp[id])}</div>
         ${cards}${cards ? '<p class="pe-hint">El grado habitual es con el que escalas con regularidad; el máximo es el más difícil que has encadenado. Los grados de roca y de rocódromo no son comparables, así que se piden por separado y Krux nunca los convierte.</p>' : ''}`;
     }
@@ -601,6 +623,64 @@
   function setGrade(path, value) {
     const [env, scale, key] = path.split('.');
     PR.setGradeFor(profile, env, scale, key, value);
+  }
+
+  // Lee los ascensos del usuario y rellena lo que se puede deducir (PR.fromAscents). Modalidad, entorno y experiencia solo si están
+  // sin responder (el registro puede ser más corto que su trayectoria); los grados de cada modalidad que practica se sustituyen.
+  // Campos que puede tocar el relleno (y que «Deshacer» devuelve a como estaban)
+  const SYNC_FIELDS = ['modality', 'environment', 'experience', 'grades', 'gradesGym', 'rockFrequency', 'rockPriority'];
+  function syncUndo() {
+    const s = view && view.sync;
+    if (!s || !s.undo || !profile) return;
+    const hadRock = PR.asksRock(profile);
+    SYNC_FIELDS.forEach(k => { if (k in s.undo) profile[k] = JSON.parse(JSON.stringify(s.undo[k])); else delete profile[k]; });
+    gymWrite();
+    view.sync = { note: 'Hemos dejado tus respuestas como estaban.' };
+    render('[data-cx="sync"]');
+    refreshNext();
+    if (hadRock !== PR.asksRock(profile) && PR.asksRock(profile)) revealRock();
+    toast('Cambios deshechos', 'info');
+  }
+  async function syncFromAscents() {
+    const v = view;
+    if (!uid || !profile || !v || v.type !== 'wizard' || (v.sync && v.sync.busy)) return;
+    v.sync = { busy: true }; render('#cx-sync-note');
+    let list;
+    try {
+      const snap = await withTimeout(firebase.firestore().collection('ascents').where('userId', '==', uid).get(), 12000);
+      list = snap.docs.map(d => d.data());
+    } catch (e) {
+      console.error('Ascensos para el perfil:', e);
+      v.sync = { note: 'No se han podido leer tus ascensos. Comprueba la conexión e inténtalo de nuevo.' };
+      if (view === v) render('[data-cx="sync"]');
+      return;
+    }
+    if (view !== v) return;
+    const r = PR.fromAscents(list);
+    if (!r.sends) { v.sync = { note: 'Todavía no tienes ascensos encadenados con grado. Rellena estos datos a mano.' }; render('[data-cx="sync"]'); return; }
+    const hadRock = PR.asksRock(profile);
+    const undo = {};
+    SYNC_FIELDS.forEach(k => { if (profile[k] !== undefined) undo[k] = JSON.parse(JSON.stringify(profile[k])); });
+    // Rellena todo con el registro: qué escala (vía, bloque), dónde (roca, rocódromo) y los grados de cada una. Solo la experiencia
+    // respeta lo ya respondido (el registro puede ser más corto que su trayectoria). «Deshacer» lo devuelve todo.
+    if (r.modality) profile.modality = r.modality;
+    if (r.environment && r.environment !== profile.environment) {
+      PR.withEnvironment(profile, r.environment);
+      if (r.environment !== 'ambos') { delete profile.rockFrequency; delete profile.rockPriority; }
+    }
+    if (!profile.experience && r.experience) profile.experience = r.experience;
+    const none = [];
+    PR.practices(profile).forEach(pr => {
+      const g = r.grades[pr.key];
+      if (!g) { none.push(pr.label.toLowerCase()); return; }
+      ['usualFrom', 'usualTo', 'max'].forEach(k => PR.setGradeFor(profile, pr.env, pr.scale, k, g[k] || ''));
+    });
+    const n = r.sends === 1 ? '1 ascenso' : `${r.sends} ascensos`;
+    const hint = v.step === 3 ? '' : ' Los grados los verás en el paso «Nivel».';
+    v.sync = { undo, note: `Calculado con ${n}.${hint}${none.length ? ` Sin datos de ${none.join(' ni ')}: elígelo a mano.` : ' Revisa que todo esté bien.'}` };
+    render('[data-cx="sync-undo"]');
+    if (!hadRock && PR.asksRock(profile)) revealRock();
+    toast('Datos rellenados con tus ascensos', 'success');
   }
 
   // Al elegir «Ambos» aparecen las preguntas de roca debajo: la tarjeta entra con fundido y la pantalla baja suavemente hasta ella
@@ -1124,6 +1204,8 @@
           else wizardNext();
           break;
         case 'prepare': goPreparing(); break;
+        case 'sync': syncFromAscents(); break;
+        case 'sync-undo': syncUndo(); break;
         case 'back':
           if (view.type === 'wizard') wizardBack();
           else if (view.type === 'mental-ask') { view = { type: 'wizard', step: flow(profile)[flow(profile).length - 1] }; render(); }
