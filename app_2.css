@@ -28097,6 +28097,215 @@ body.session-open #confirm-modal.modal { z-index: 100010; }
   to { transform: none; opacity: 1; }
 }
 .session-modal:not(.hidden) { animation: trSessionIn 0.38s var(--tr-ease); }
+
+/* ====================================================================
+   ENTRENA · FASE 2 — entrenamiento de hoy primero y sesión guiada a pantalla
+   ==================================================================== */
+
+/* Marcador de imagen de ejercicio (imagen verificada o color + icono de su categoría) */
+.kx-art {
+  position: relative; overflow: hidden; display: grid; place-items: center;
+  background: var(--art, var(--tr-fill)); color: var(--art-ink, var(--tr-ink-2));
+}
+.kx-art-ph { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.kx-art-label { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.01em; opacity: 0.8; }
+.kx-art-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.kx-art.has-img .kx-art-ph { visibility: hidden; }
+
+/* ── Pantalla principal ── */
+.train-content { gap: 14px; }
+#train-sync { order: -2; }
+#train-view.is-noplan .train-weekcard { order: -1; }
+
+/* Entrenamiento de hoy (o del día elegido) */
+.train-today { padding: 6px 0 8px; border-radius: 26px; }
+.train-today .train-session-top { padding: 16px 20px 10px; }
+.train-today .train-session-head { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.train-today .train-session-badge { padding: 4px 10px; font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.train-today .train-session-name { font-size: 1.625rem; line-height: 1.12; letter-spacing: -0.025em; text-wrap: balance; }
+.train-today .train-session-meta { margin: 0; font-size: 0.875rem; color: var(--tr-ink-2); }
+.train-today .train-ex-row { grid-template-columns: 52px minmax(0, 1fr) 18px; padding: 9px 10px 9px 10px; }
+.train-today .train-ex-glyph { width: 52px; height: 52px; border-radius: 16px; }
+.train-ex-art.cx-art--general, .train-ex-art:not([class*="cx-art--"]) { --art: var(--tr-fill); }
+.train-ex-row.is-next .train-ex-art { box-shadow: 0 0 0 2px var(--tr-surface), 0 0 0 4px var(--tr-green); }
+.train-ex-item.is-next { border-radius: 18px; background: var(--tr-green-wash); }
+.train-ex-item.is-next > .train-ex-row.is-next { background: transparent; }
+.train-ex-row.is-next .train-ex-glyph.kx-art { background: var(--art, var(--tr-fill)); color: var(--art-ink, var(--tr-ink-2)); }
+.train-ex-item.has-guide > .train-ex-row > svg:last-child { display: none; }
+.train-ex-item.has-guide > .train-ex-row { grid-template-columns: 52px minmax(0, 1fr); }
+.train-ex-item + .train-ex-item > .train-ex-row::before { left: 74px; }
+
+/* Tu semana: progreso, calendario y próximas sesiones en una sola tarjeta discreta */
+.train-weekcard {
+  flex-shrink: 0; display: flex; flex-direction: column;
+  padding: 16px 14px 10px; border-radius: 24px; background: var(--tr-surface); box-shadow: var(--tr-shadow);
+}
+.train-weekcard .train-hero { display: block; min-height: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+.train-weekcard .train-hero-text { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 0 6px; }
+.train-weekcard .train-hero-title { grid-column: 1; font-size: 1.0625rem; line-height: 1.25; letter-spacing: -0.01em; }
+.train-weekcard .train-hero-sub { grid-column: 1; margin: 2px 0 0; font-size: 0.8125rem; color: var(--tr-ink-3); }
+.train-weekcard .train-hero-meter { grid-column: 2; grid-row: 1 / span 2; width: 96px; max-width: none; margin: 0; }
+.train-weekcard .train-hero-note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; padding: 0; }
+.train-weekcard .train-hero-cta { grid-column: 1 / -1; justify-self: start; margin-top: 14px; }
+.train-weekcard .train-week { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--tr-line); }
+.train-weekcard .train-week-header { margin: 0 0 2px 6px; }
+.train-weekcard .train-week-title { font-size: 0.8125rem; color: var(--tr-ink-3); }
+.train-weekcard .train-day { min-height: 64px; }
+.train-weekcard .train-day.is-selected { background: var(--tr-bg); box-shadow: 0 0 0 1px var(--tr-line); }
+#train-view.is-noplan .train-weekcard .train-hero-title { font-size: 1.375rem; }
+
+.train-upcoming { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--tr-line); }
+.train-upcoming.hidden { display: none; }
+.train-upcoming-title { margin: 0 6px 4px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tr-ink-3); }
+.train-upcoming-list { display: flex; flex-direction: column; }
+.train-up-row {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 18px; align-items: center; gap: 12px;
+  width: 100%; min-height: 52px; padding: 6px; border: 0; border-radius: 14px;
+  background: transparent; color: inherit; text-align: left; cursor: pointer;
+}
+.train-up-row:active, .train-up-row:hover { background: var(--tr-fill); }
+.train-up-row > svg { color: var(--tr-ink-3); }
+.train-up-day {
+  width: 44px; height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: 12px; background: var(--tr-fill); line-height: 1.1; font-variant-numeric: tabular-nums;
+}
+.train-up-day b { font-size: 0.6875rem; font-weight: 700; color: var(--tr-ink-3); }
+.train-up-day span { font-size: 0.9375rem; font-weight: 800; color: var(--tr-ink); }
+.train-up-info { display: flex; flex-direction: column; min-width: 0; }
+.train-up-name { overflow: hidden; font-size: 0.9375rem; font-weight: 700; color: var(--tr-ink); text-overflow: ellipsis; white-space: nowrap; }
+.train-up-meta { font-size: 0.8125rem; color: var(--tr-ink-3); font-variant-numeric: tabular-nums; }
+
+/* Accesos secundarios: biblioteca y planes, con poco protagonismo */
+#train-view .train-lib-link { min-height: 56px; padding: 6px 10px; background: transparent; box-shadow: none; }
+#train-view .train-lib-link + .train-lib-link { margin-top: -10px; }
+#train-view .train-lib-link-icon { width: 40px; height: 40px; border-radius: 12px; }
+
+/* ── Sesión guiada ── */
+.session-screen { position: relative; }
+.session-hero { padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px 8px; color: var(--tr-ink); background: var(--tr-bg); }
+.session-round-btn, .session-finish-btn {
+  border: 0; background: var(--tr-surface); color: var(--tr-ink);
+  box-shadow: 0 0 0 1px var(--tr-line), 0 1px 2px rgba(32, 43, 39, 0.05);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.session-round-btn:active, .session-finish-btn:active { background: var(--tr-fill); }
+.session-hero-name { color: var(--tr-ink-3); }
+.session-steps-wrap { margin-top: 12px; gap: 12px; }
+.session-steps { max-width: none; gap: 4px; }
+.session-steps li, .session-steps li:last-child { flex: 1 1 0; height: 4px; border-radius: 2px; background: rgba(21, 62, 53, 0.14); transition: background 0.3s var(--tr-ease); }
+.session-steps li::before, .session-steps li::after { content: none; }
+.session-steps li.is-done { background: var(--tr-green); }
+.session-steps li.is-current { background: var(--tr-green); opacity: 0.45; }
+.session-ex-counter { color: var(--tr-ink-3); }
+
+.session-main { margin-top: 0; padding: 6px 16px 20px; border-radius: 0; }
+.session-media-wrap { position: relative; }
+.session-media .kx-art { width: 100%; height: clamp(110px, 20vh, 190px); border-radius: 24px; }
+.session-media .kx-art { transition: height 0.32s var(--tr-ease), border-radius 0.32s var(--tr-ease); }
+/* Cronómetro en marcha (cuenta atrás, trabajo, descanso): la imagen queda como franja y el temporizador manda */
+.session-screen.is-timing .session-media .kx-art { height: 56px; border-radius: 18px; }
+.session-screen.is-timing .session-media .kx-art-ph { flex-direction: row; gap: 8px; }
+.session-screen.is-timing .session-media .kx-art-ph svg { width: 26px; height: 26px; }
+.session-screen.is-timing .xg-btn--photo { top: 6px; right: 6px; }
+.session-screen.is-timing .session-media .kx-art { justify-items: start; padding-left: 18px; }
+.session-media .kx-art-ph svg { width: 48px; height: 48px; opacity: 0.85; }
+/* La imagen deja sitio al temporizador: el botón principal queda a la vista sin desplazarse */
+.session-ring-wrap { width: min(176px, 46vw); margin: 2px auto 8px; }
+.session-hero-body { margin: 14px 2px 12px; }
+
+.session-ex-name { font-size: 1.75rem; color: var(--tr-ink); }
+.session-ex-specs { margin-top: 6px; }
+.session-ex-detail { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.session-ex-rpe { border: 0; background: var(--tr-amber-bg); color: var(--tr-amber-ink); }
+.session-stats { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; }
+.session-stat {
+  display: flex; flex-direction: column; min-width: 0; padding: 10px 12px; border-radius: 16px;
+  background: var(--tr-surface); box-shadow: 0 0 0 1px var(--tr-line);
+}
+.session-stat dd { order: 1; margin: 0; overflow: hidden; font-size: 1.25rem; font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; color: var(--tr-ink); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.session-stat dt { order: 2; margin-top: 2px; font-size: 0.75rem; font-weight: 600; color: var(--tr-ink-3); }
+
+/* Controles de la serie siempre a la vista: si el temporizador no cabe entero, la fila de botones
+   queda fijada al borde inferior de la zona de trabajo (con el fondo de su tarjeta) */
+.session-timer-block { --tb-bg: var(--tr-surface); }
+.session-timer-block.is-rest { --tb-bg: var(--tr-green-wash); }
+.session-timer-controls {
+  position: sticky; bottom: 0; z-index: 2;
+  margin: 0 -8px -8px; padding: 8px 8px 8px; border-radius: 0 0 22px 22px;
+  background: var(--tb-bg); transition: background 0.3s var(--tr-ease);
+}
+.session-metrics { grid-template-columns: 1.5fr 1fr; }
+.session-metric[hidden] { display: none; }
+
+.session-history { margin-top: 14px; border-radius: 20px; background: var(--tr-surface); box-shadow: 0 0 0 1px var(--tr-line); }
+.session-history-title {
+  display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin: 0; padding: 0 16px;
+  list-style: none; cursor: pointer; font-size: 0.875rem;
+}
+.session-history-title::-webkit-details-marker { display: none; }
+.session-history-title::after { content: ''; width: 8px; height: 8px; border-right: 2px solid var(--tr-ink-3); border-bottom: 2px solid var(--tr-ink-3); transform: rotate(45deg) translateY(-2px); transition: transform 0.2s var(--tr-ease); }
+.session-history[open] .session-history-title::after { transform: rotate(-135deg) translateY(-2px); }
+.session-history .session-history-list { border-radius: 0 0 20px 20px; box-shadow: none; border-top: 1px solid var(--tr-line); }
+
+.session-footer { grid-template-columns: minmax(0, 1fr) auto; }
+.session-footer .session-total { order: 2; padding-left: 10px; border-left: 1px solid var(--tr-line); }
+.session-footer .session-total > svg { display: none; }
+.session-footer .session-elapsed { font-size: 1rem; }
+.session-next { order: 1; gap: 12px; padding: 0 8px 0 0; border-left: 0; border-radius: 14px; }
+.session-next-art { flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: var(--tr-green-soft); color: var(--tr-green-ink); overflow: hidden; }
+.session-next-art .kx-art { width: 44px; height: 44px; border-radius: 13px; }
+.session-next-text { flex: 1; }
+.session-next-spec { font-size: 0.75rem; color: var(--tr-ink-3); font-variant-numeric: tabular-nums; }
+.session-next-spec:empty { display: none; }
+
+/* Pausa de la sesión */
+.session-pause {
+  position: absolute; inset: 0; z-index: 6; display: grid; place-items: center;
+  padding: 24px max(16px, env(safe-area-inset-left, 0px)) calc(24px + env(safe-area-inset-bottom, 0px));
+  background: rgba(247, 246, 240, 0.9); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  animation: trPauseIn 0.22s var(--tr-ease);
+}
+.session-pause.hidden { display: none; }
+.session-pause-card {
+  width: 100%; max-width: 360px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 28px 20px 18px; border-radius: 28px; background: var(--tr-surface); box-shadow: var(--tr-shadow), 0 0 0 1px var(--tr-line); text-align: center;
+}
+.session-pause-icon { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: var(--tr-green-wash); color: var(--tr-green-ink); }
+.session-pause-title { margin: 6px 0 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; color: var(--tr-ink); }
+.session-pause-title:focus { outline: none; }
+.session-pause-sub { margin: 0 0 8px; font-size: 0.9375rem; color: var(--tr-ink-3); font-variant-numeric: tabular-nums; }
+.session-pause-sub span { font-weight: 800; color: var(--tr-ink); }
+.session-pause-resume { width: 100%; }
+.session-pause-alt {
+  width: 100%; min-height: 48px; border: 0; border-radius: 999px; background: var(--tr-fill);
+  color: var(--tr-ink); font-size: 0.9375rem; font-weight: 700; cursor: pointer;
+}
+.session-pause-alt:active { background: var(--tr-green-wash); }
+.session-pause-alt.is-quiet { min-height: 44px; background: transparent; color: var(--tr-ink-3); font-weight: 600; }
+@keyframes trPauseIn { from { opacity: 0; } to { opacity: 1; } }
+
+@media (max-height: 720px) {
+  .session-media .kx-art { height: clamp(96px, 16vh, 140px); }
+  .session-ring-wrap { width: min(140px, 40vw); margin-bottom: 6px; }
+  .session-ring-time { font-size: 2.5rem; }
+  .session-timer-block { padding: 10px 14px 12px; }
+  .session-sets-row { margin-bottom: 10px; }
+  .session-stat { padding: 8px 10px; }
+  .session-stat dd { font-size: 1.125rem; }
+  .session-ex-name { font-size: 1.5rem; }
+  .session-hero-body { margin: 12px 2px 10px; }
+  .train-today .train-session-name { font-size: 1.4375rem; }
+}
+/* Pantallas muy bajas (p. ej. 320 × 568): con el cronómetro en marcha solo quedan nombre y temporizador */
+@media (max-height: 620px) {
+  .session-screen.is-timing .session-media-wrap,
+  .session-screen.is-timing .session-stats { display: none; }
+  .session-screen.is-timing .session-hero-body { margin: 6px 2px 8px; }
+  .session-ring-wrap { width: min(124px, 38vw); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-pause, .session-steps li, .session-media .kx-art { animation: none; transition: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .session-modal:not(.hidden) { animation: none; }}
 
@@ -28519,28 +28728,29 @@ body.session-open #confirm-modal.modal { z-index: 100010; }
 .xg-btn:active { background: var(--tr-green-soft); }
 .xg-btn:hover { background: var(--tr-green-wash); }
 
-/* En Entrena: debajo del texto de cada ejercicio, alineado con él */
-.train-ex-item { position: relative; }
-.train-ex-item.has-guide > .train-ex-row { padding-bottom: 62px; }
-.train-ex-item > .xg-btn { position: absolute; left: 72px; bottom: 8px; }
+/* En Entrena: botón redondo solo con icono al final de la fila (el texto queda para lectores de pantalla) */
+.train-ex-item { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.train-ex-item > .xg-btn { margin-right: 6px; }
 .train-ex-item.is-next > .xg-btn { background: var(--tr-surface); }
 .train-ex-item.is-next > .xg-btn:hover { background: var(--tr-surface); }
+.xg-btn--icon { width: 44px; min-height: 44px; padding: 0; justify-content: center; border-radius: 50%; }
+.xg-btn--icon span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* En el editor de planes: línea propia bajo la fila */
 .pe-ex-row { flex-wrap: wrap; }
 .pe-ex-guide { flex: 0 0 100%; padding: 0 0 6px 52px; }
 
-/* Sobre la foto de la sesión activa */
+/* Sobre la imagen del ejercicio en la sesión activa */
 .xg-btn--photo {
-  --xb: rgba(255, 255, 255, 0.16);
-  margin-top: 10px;
+  --xb: rgba(255, 255, 255, 0.92);
+  position: absolute; top: 12px; right: 12px;
   background: var(--xb);
-  color: #fff;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32);
+  color: var(--tr-green-ink);
+  box-shadow: 0 1px 2px rgba(32, 43, 39, 0.08), 0 6px 16px rgba(32, 43, 39, 0.12);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
-.xg-btn--photo:hover, .xg-btn--photo:active { background: rgba(255, 255, 255, 0.24); }
+.xg-btn--photo:hover, .xg-btn--photo:active { background: #fff; }
 .xg-btn--photo[hidden] { display: none; }
 
 .xg-sheet { position: fixed; inset: 0; z-index: 100050; }

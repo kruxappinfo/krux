@@ -73,7 +73,7 @@
     content.addEventListener('input', e => { if (e.target.id === 'cxh-q') { exQ = e.target.value; renderExList(); } });
     // «Comenzar sesión»: misma acción que el botón de siempre, con el texto del nuevo diseño
     const lab = $('train-start-label');
-    if (lab) { const fix = () => { if (lab.textContent === 'Comenzar entrenamiento') lab.textContent = 'Comenzar sesión'; }; fix(); new MutationObserver(fix).observe(lab, { childList: true, characterData: true, subtree: true }); }
+    if (lab) { const fix = () => { if (lab.textContent === 'Empezar entrenamiento') lab.textContent = 'Comenzar sesión'; }; fix(); new MutationObserver(fix).observe(lab, { childList: true, characterData: true, subtree: true }); }
     return true;
   }
 

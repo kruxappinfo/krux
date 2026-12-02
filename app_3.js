@@ -19448,6 +19448,8 @@ function initTrainView() {
     const note = document.getElementById('train-hero-note');
     const cta = document.getElementById('train-hero-cta');
     if (!title) return;
+    // Sin plan, la tarjeta de la semana (con «Crear plan» o «Mis planes») pasa a ser lo primero
+    document.getElementById('train-view')?.classList.toggle('is-noplan', !plan);
 
     if (!plan && multiPlans() && window.kruxPlanNotice && window.kruxPlanNotice.type === 'load-error') {
       title.textContent = 'No se han podido cargar tus planes';
@@ -19670,23 +19672,28 @@ function initTrainView() {
     const doneSets = i => (entry && entry.exercises[i] && entry.exercises[i].name === data.exercises[i].name) ? entry.exercises[i].sets.length : 0;
     const nextIdx = data.exercises.findIndex((ex, i) => doneSets(i) < ex.sets);
 
+    // Filas compactas: imagen (o marcador de su categoría), nombre y lo esencial de la prescripción.
+    // El descanso y el RPE objetivo quedan en la etiqueta accesible y en la sesión guiada.
+    const lib = window.KruxLibrary;
     list.innerHTML = data.exercises.map((ex, i) => {
       const done = doneSets(i);
       const state = done >= ex.sets ? 'is-done' : i === nextIdx ? 'is-next' : '';
       const spec = [trFmtWork(ex), ex.weight > 0 ? `+${ex.weight} kg` : ''].filter(Boolean).join(' · ');
       const status = done >= ex.sets ? 'Hecho' : done > 0 ? `${done}/${ex.sets} series` : '';
       const gid = window.KruxGuide ? window.KruxGuide.idFor(ex) : null;
+      const art = done >= ex.sets || !(lib && lib.exArt)
+        ? `<span class="train-ex-glyph">${done >= ex.sets ? ICONS.check : (ex.workSec > 0 ? ICONS.timer : ICONS.reps)}</span>`
+        : lib.exArt(ex, { cls: 'train-ex-glyph train-ex-art', size: 22 });
       return `<div class="train-ex-item ${state}${gid ? ' has-guide' : ''}" role="listitem"><button type="button" class="train-ex-row ${state}" data-idx="${i}" aria-label="${trEsc(`Editar ${ex.name}. ${spec}${ex.restSec ? `, descanso ${trFmtDuration(ex.restSec)}` : ''}${ex.rpeTarget ? `, RPE ${ex.rpeTarget}` : ''}${status ? `, ${status}` : ''}`)}">
-        <span class="train-ex-glyph">${done >= ex.sets ? ICONS.check : (ex.workSec > 0 ? ICONS.timer : ICONS.reps)}</span>
+        ${art}
         <span class="train-ex-info">
           <span class="train-ex-name">${trEsc(ex.name)}</span>
-          <span class="train-ex-spec">${trEsc(spec)}</span>
-          ${ex.restSec || status ? `<span class="train-ex-rest">${[ex.restSec ? `Descanso ${trFmtDuration(ex.restSec)}` : '', status].filter(Boolean).join(' · ')}</span>` : ''}
+          <span class="train-ex-spec">${trEsc([spec, status].filter(Boolean).join(' · '))}</span>
         </span>
-        ${ex.rpeTarget ? `<span class="train-ex-rpe">RPE ${ex.rpeTarget}</span>` : ''}
         ${ICONS.chevron}
-      </button>${gid ? window.KruxGuide.button(gid) : ''}</div>`;
+      </button>${gid ? window.KruxGuide.button(gid, 'xg-btn--icon') : ''}</div>`;
     }).join('');
+    if (lib && lib.hydrateArt) lib.hydrateArt(list);
   }
 
   // Último registro real de algún ejercicio de esta sesión (sin progresiones automáticas)
@@ -19732,7 +19739,7 @@ function initTrainView() {
     if (!btn || !label) return;
     const st = selectedState();
     const data = window.kruxTrainData;
-    let text = 'Comenzar entrenamiento';
+    let text = 'Empezar entrenamiento';
     let disabled = false;
     if (st.kind === 'rest') { text = 'Día de descanso'; disabled = true; }
     else if (st.kind === 'history') { text = 'Entrenamiento realizado'; disabled = true; }
@@ -19769,11 +19776,44 @@ function initTrainView() {
     box.classList.remove('hidden');
   }
 
+  // Próximas sesiones del plan a partir de mañana (hasta 3 en los próximos 7 días), en una lista discreta.
+  // Al tocar una, se selecciona ese día en el calendario y se muestra arriba como la sesión elegida.
+  function renderUpcoming() {
+    const box = document.getElementById('train-upcoming');
+    const list = document.getElementById('train-upcoming-list');
+    if (!box || !list) return;
+    const rows = [];
+    if (window.kruxActivePlan) {
+      const t = todayIdx();
+      for (let i = 1; i <= 7 && rows.length < 3; i++) {
+        const idx = (t + i) % 7, offset = Math.floor((t + i) / 7);
+        const date = dateAt(offset, idx);
+        const sess = planSessionFor(DAY_LABELS[idx], date);
+        if (!sess) continue;
+        const n = (sess.exercises || []).length;
+        rows.push(`<button type="button" class="train-up-row" role="listitem" data-up-offset="${offset}" data-up-idx="${idx}" aria-label="${trEsc(`${DAY_NAMES[idx]} ${date.getDate()}: ${sess.name}`)}">
+          <span class="train-up-day"><b>${DAY_LABELS[idx]}</b><span>${date.getDate()}</span></span>
+          <span class="train-up-info"><span class="train-up-name">${trEsc(sess.name)}</span><span class="train-up-meta">${n ? `${n} ${n === 1 ? 'ejercicio' : 'ejercicios'} · ≈ ${trEstimateMinutes(sess.exercises)} min` : 'Sin ejercicios'}</span></span>
+          ${ICONS.chevron}
+        </button>`);
+      }
+    }
+    list.innerHTML = rows.join('');
+    box.classList.toggle('hidden', !rows.length);
+  }
+
   function renderAll() {
     renderHero();
     renderWeek();
     loadSelectedSession();
+    renderUpcoming();
     renderSync();
+  }
+
+  // Al elegir otro día, la sesión elegida (arriba) vuelve a quedar a la vista
+  function showSelectedOnTop() {
+    const c = document.querySelector('#train-view .train-content');
+    if (c && c.scrollTop > 0) c.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
   // ── Eventos ─────────────────────────────────────────────────────────
@@ -19905,7 +19945,24 @@ function initTrainView() {
     selectedIdx = parseInt(day.dataset.idx, 10);
     renderWeek();
     loadSelectedSession();
+    showSelectedOnTop();
   });
+
+  document.getElementById('train-upcoming-list')?.addEventListener('click', e => {
+    const row = e.target.closest('[data-up-idx]');
+    if (!row) return;
+    weekOffset = parseInt(row.dataset.upOffset, 10) || 0;
+    selectedIdx = parseInt(row.dataset.upIdx, 10);
+    renderWeek();
+    loadSelectedSession();
+    showSelectedOnTop();
+  });
+
+  const plansLink = document.getElementById('train-plans-link');
+  if (plansLink && window.KRUX_MULTIPLAN) {
+    plansLink.hidden = false;
+    plansLink.addEventListener('click', () => { if (window.KruxPlansUI) window.KruxPlansUI.open(); });
+  }
 
   document.getElementById('train-exercise-list')?.addEventListener('click', e => {
     const go = e.target.closest('[data-goto]');
@@ -20304,6 +20361,8 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
 
   // mode: idle | work | paused | rest | between (ejercicio terminado, esperando al siguiente)
   let exIdx, setsDone, mode, timerSec, targetSec, intervalId, elapsedSec, elapsedId, record, rpeOpen;
+  // Pausa de toda la sesión: { mode } con el modo que había al pausar (null = en marcha)
+  let paused = null;
   let TEMPLATE = '';
 
   function $ (id) { return document.getElementById(id); }
@@ -20370,12 +20429,10 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     keepAwake();
     syncAutoBtn();
 
+    paused = null;
+    $('session-pause')?.classList.add('hidden');
     $('session-elapsed').textContent = hms(0);
-    elapsedId = setInterval(() => {
-      elapsedSec++;
-      const el = $('session-elapsed');
-      if (el) el.textContent = hms(elapsedSec);
-    }, 1000);
+    elapsedId = setInterval(tickElapsed, 1000);
 
     $('session-session-name').textContent = data.demo ? `${data.sessionName} · ejemplo` : data.sessionName;
     renderExercise();
@@ -20383,7 +20440,46 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     setTimeout(() => $('session-ex-name')?.focus({ preventScroll: true }), 350);
   }
 
+  function tickElapsed() {
+    elapsedSec++;
+    const el = $('session-elapsed');
+    if (el) el.textContent = hms(elapsedSec);
+  }
+
+  // ── Pausa de la sesión ──────────────────────────────────────────────
+  // Congela el cronómetro de la serie (trabajo, descanso o cuenta atrás) y el tiempo total, y retoma
+  // exactamente donde estaba. Lo registrado no cambia; el tiempo en pausa no cuenta como entrenamiento.
+  function pauseSession() {
+    if (paused || !run || !$('session-pause')) return;
+    paused = { mode };
+    clearInterval(intervalId);
+    clearInterval(elapsedId);
+    clearAuto();
+    try { speechSynthesis.cancel(); } catch (_) { /* sin voz */ }
+    $('session-pause-time').textContent = hms(elapsedSec);
+    $('session-pause').classList.remove('hidden');
+    announce('Entrenamiento en pausa');
+    setTimeout(() => $('session-resume-btn')?.focus({ preventScroll: true }), 60);
+  }
+
+  function resumeSession() {
+    if (!paused) return;
+    const m = paused.mode;
+    paused = null;
+    $('session-pause')?.classList.add('hidden');
+    clearInterval(elapsedId);
+    elapsedId = setInterval(tickElapsed, 1000);
+    clearInterval(intervalId);
+    if (m === 'work') intervalId = setInterval(tickWork, 1000);
+    else if (m === 'rest') intervalId = setInterval(tickRest, 1000);
+    else if (m === 'ready') intervalId = setInterval(tickReady, 1000);
+    else if (m === 'between' && autoMode) autoTimer = setTimeout(() => { if (mode === 'between') nextExercise(); }, 5000);
+    announce('Entrenamiento reanudado');
+    $('session-pause-btn')?.focus({ preventScroll: true });
+  }
+
   function close() {
+    paused = null;
     clearInterval(intervalId);
     clearInterval(elapsedId);
     clearAuto();
@@ -20419,6 +20515,14 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     const total = EXERCISES().length;
     $('session-ex-counter').textContent = `Ejercicio ${exIdx + 1} de ${total}`;
     $('session-ex-name').textContent = ex.name;
+    // Espacio para la fotografía del ejercicio: la imagen verificada de su ficha o, mientras no exista,
+    // un marcador con el color y el icono de su categoría
+    const media = $('session-media');
+    const lib = window.KruxLibrary;
+    if (media) {
+      media.innerHTML = lib && lib.exArt ? lib.exArt(ex, { cls: 'session-media-art', size: 64, label: true }) : '';
+      if (lib && lib.hydrateArt) lib.hydrateArt(media);
+    }
     renderSpecs();
     const guideBtn = $('session-guide-btn');
     if (guideBtn) {
@@ -20448,6 +20552,18 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     if (ex.weight > 0) parts.push(`+${ex.weight} kg`);
     if (ex.restSec > 0) parts.push(`Descanso ${dur(ex.restSec)}`);
     $('session-ex-detail').textContent = parts.join(' · ');
+    // Las mismas cifras, grandes y separadas, para leerlas de un vistazo durante el ejercicio
+    const stats = $('session-stats');
+    if (stats) {
+      const cells = [[String(ex.sets), ex.sets === 1 ? 'serie' : 'series']];
+      if (ex.workSec > 0) cells.push([dur(ex.workSec), 'por serie']);
+      else if (ex.reps > 0) cells.push([String(ex.reps), 'repeticiones']);
+      if (ex.weight > 0) cells.push([`+${ex.weight} kg`, 'carga']);
+      else if (ex.assistanceKg > 0) cells.push([`−${ex.assistanceKg} kg`, 'asistencia']);
+      if (ex.restSec > 0) cells.push([dur(ex.restSec), 'descanso']);
+      stats.innerHTML = cells.map(([v, l]) => `<div class="session-stat"><dt>${esc(l)}</dt><dd>${esc(v)}</dd></div>`).join('');
+      stats.style.setProperty('--cols', String(cells.length));
+    }
   }
 
   function renderNext() {
@@ -20455,6 +20571,14 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     $('session-next-label').textContent = next ? 'Siguiente' : 'Último ejercicio';
     $('session-next-name').textContent = next ? next.name : 'Terminar sesión';
     $('session-skip-btn').setAttribute('aria-label', next ? `Pasar a ${next.name}` : 'Terminar sesión');
+    const spec = $('session-next-spec');
+    if (spec) spec.textContent = next && typeof trFmtWork === 'function' ? trFmtWork(next) : '';
+    const art = $('session-next-art');
+    const lib = window.KruxLibrary;
+    if (art) {
+      art.innerHTML = next && lib && lib.exArt ? lib.exArt(next, { size: 20 }) : (next ? '' : SVG.flag);
+      if (lib && lib.hydrateArt) lib.hydrateArt(art);
+    }
   }
 
   function renderDots() {
@@ -20540,6 +20664,9 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     const time = $('session-ring-time');
     block.classList.toggle('is-rest', m === 'rest');
     block.classList.toggle('is-between', m === 'between');
+    // Con la serie o el descanso en marcha la imagen se reduce y el temporizador pasa a primer plano
+    // (en «Prepárate» se mantiene grande para ver la técnica antes de empezar)
+    $('session-screen')?.classList.toggle('is-timing', m === 'work' || m === 'rest');
     time.classList.remove('is-urgent');
     clearAuto();
     $('session-btn-reset').disabled = m === 'between';
@@ -20761,6 +20888,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
 
   // ── Resumen final ───────────────────────────────────────────────────
   function showCompletion() {
+    paused = null;   // el resumen sustituye a la pantalla (y a la capa de pausa)
     clearInterval(intervalId);
     clearInterval(elapsedId);
     clearAuto();
@@ -20921,6 +21049,10 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
       switch (btn.id) {
         case 'session-close-btn': requestClose(); break;
         case 'session-finish-btn': requestFinish(); break;
+        case 'session-pause-btn': pauseSession(); break;
+        case 'session-resume-btn': resumeSession(); break;
+        case 'session-pause-finish': requestFinish(); break;
+        case 'session-pause-exit': requestClose(); break;
         case 'session-btn-main': toggleTimer(); break;
         case 'session-auto-btn': toggleAuto(); break;
         case 'session-btn-reset': setMode('idle'); announce('Cronómetro reiniciado'); break;
@@ -20938,6 +21070,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
       if (e.key !== 'Escape' || modal.classList.contains('hidden')) return;
       if (!$('confirm-modal')?.classList.contains('hidden')) return;
       if (document.body.classList.contains('xg-open')) return;   // Escape cierra la guía, no el entrenamiento
+      if (paused) { resumeSession(); return; }                   // Escape en la pausa: reanudar
       requestClose();
     });
   });

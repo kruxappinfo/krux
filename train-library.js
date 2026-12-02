@@ -896,6 +896,34 @@
       openDetail(exerciseId);
     },
     catalog: () => catalog,
-    categoryIcon
+    categoryIcon,
+    // Arte de un ejercicio de plan para Entrena y la sesión guiada: imagen verificada de su ficha o, mientras no la haya,
+    // un marcador con el color y el icono de su categoría. Nunca deduce rutas de imagen.
+    exArt(item, o) {
+      o = o || {};
+      const id = guideIdFor(item);
+      const ex = id ? catalog.byId.get(id) : null;
+      const cat = ex ? ex.primaryCategoryId : (o.fallbackCat || 'general');
+      const c = catalog.catById.get(cat);
+      const img = ex ? primaryImage(ex) : null;
+      const label = o.label && c ? `<span class="kx-art-label">${esc(catShort(c))}</span>` : '';
+      return `<span class="kx-art cx-art--${esc(cat)}${img ? ' has-img' : ''}${o.cls ? ' ' + o.cls : ''}" data-cat="${esc(cat)}" aria-hidden="true">`
+        + `<span class="kx-art-ph">${categoryIcon(cat, o.size || 24)}${label}</span>`
+        + (img ? `<img class="kx-art-img xl-thumb-img" ${mediaSrcAttr(img)} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : '')
+        + '</span>';
+    },
+    // Resuelve rutas de Storage y retira las imágenes que no carguen (queda el marcador)
+    hydrateArt(root) {
+      if (!root) return;
+      root.querySelectorAll('.kx-art-img').forEach(el => {
+        if (el.dataset.kxArt) return;
+        el.dataset.kxArt = '1';
+        const drop = () => { const t = el.closest('.kx-art'); if (t) t.classList.remove('has-img'); el.remove(); };
+        el.addEventListener('error', drop, { once: true });
+        if (el.dataset.storage) {
+          try { firebase.storage().ref(el.dataset.storage).getDownloadURL().then(url => { el.src = url; }, drop); } catch (_) { drop(); }
+        }
+      });
+    }
   };
 })();
