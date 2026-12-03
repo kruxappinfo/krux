@@ -173,7 +173,7 @@ function kxsMoodCardHTML(m) {
   if (!m) {
     return `<button type="button" class="kxs-mood-add" data-kxs="mood-edit">
       <span class="kxs-mood-add-ic">${kxsMoodFace(4, 26)}</span>
-      <span class="kxs-type-text"><strong>¿Cómo te has sentido?</strong><small>Anota tu energía, confianza, miedo y emociones de esta sesión.</small></span>
+      <span class="kxs-type-text"><strong>¿Cómo te has sentido?</strong></span>
       ${kxIcon('chevronRight', { size: 20 })}</button>`;
   }
   const scales = KXS_MOOD_SCALES.filter(s => m[s.key] > 0);
