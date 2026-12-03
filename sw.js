@@ -4,7 +4,7 @@
  * PWA completa con soporte offline
  */
 
-const CACHE_VERSION = 'v374';
+const CACHE_VERSION = 'v375';
 const CACHE_NAME = `krux-cache-${CACHE_VERSION}`;
 const DATA_CACHE_NAME = `krux-data-${CACHE_VERSION}`;
 const OFFLINE_URL = './offline.html';
@@ -43,7 +43,6 @@ const STATIC_ASSETS = [
   './sun-map.js',
   './map-style.js',
   './offline-packs.js',
-  './activity-ui.js',
   './sector-images.js',
   './vendor/maplibre-gl-4.1.0/maplibre-gl.js',
   './vendor/maplibre-gl-4.1.0/maplibre-gl.css',
@@ -89,6 +88,30 @@ const STATIC_ASSETS = [
   './assets/train/cat-antagonistas.jpg',
   './assets/train/cat-movilidad.jpg',
   './assets/train/cat-general.jpg',
+  // Miniaturas de las fotos de ejercicios (lote P1): disponibles sin conexión desde el primer arranque
+  './assets/train/ex/acondicionamiento-cardio.thumb.webp',
+  './assets/train/ex/bloqueo-isometrico.thumb.webp',
+  './assets/train/ex/calentamiento-progresivo.thumb.webp',
+  './assets/train/ex/cambios-apoyo.thumb.webp',
+  './assets/train/ex/cambios-centro-gravedad.thumb.webp',
+  './assets/train/ex/circuito-4x4.thumb.webp',
+  './assets/train/ex/control-hombro.thumb.webp',
+  './assets/train/ex/dominada-estricta.thumb.webp',
+  './assets/train/ex/equilibrio-pared.thumb.webp',
+  './assets/train/ex/estiramiento-muneca.thumb.webp',
+  './assets/train/ex/flexiones.thumb.webp',
+  './assets/train/ex/hollow-body.thumb.webp',
+  './assets/train/ex/l-sit.thumb.webp',
+  './assets/train/ex/movilidad-caderas.thumb.webp',
+  './assets/train/ex/movilidad-tobillos.thumb.webp',
+  './assets/train/ex/movilidad-toracica.thumb.webp',
+  './assets/train/ex/movimientos-contacto.thumb.webp',
+  './assets/train/ex/plancha.thumb.webp',
+  './assets/train/ex/practica-reposos.thumb.webp',
+  './assets/train/ex/precision-pies.thumb.webp',
+  './assets/train/ex/sentadilla-bulgara.thumb.webp',
+  './assets/train/ex/suspension-lastrada.thumb.webp',
+  './assets/train/ex/tension-corporal-pared.thumb.webp',
   './icons/climbing-marker.png',
   './icons/parking_icon.png',
   './icons/pwa/icon-192x192.png',

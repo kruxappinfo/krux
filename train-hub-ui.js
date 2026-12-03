@@ -203,6 +203,11 @@
       <button type="button" class="cxh-btn cxh-btn--ghost" data-cxh-act="library">Abrir biblioteca completa</button>`;
     renderExList();
   }
+  // Foto del catálogo (solo si la ficha tiene una registrada y verificada); sin foto queda la imagen de la categoría
+  function exImgStyle(id) {
+    const L = window.KruxLibrary, u = L && L.thumbFor ? L.thumbFor(id) : '';
+    return u ? ` style="--ex-img:url('${esc(u)}')"` : '';
+  }
   function renderExList() {
     const box = $('cxh-ex-list'), cat = catalog(), X = window.KruxExercises; if (!box || !cat) return;
     const q = X && X.normalize ? X.normalize(exQ) : exQ.toLowerCase();
@@ -210,7 +215,7 @@
     box.innerHTML = list.length ? list.map(ex => {
       const it = X && X.planItemFromExercise ? X.planItemFromExercise(ex) : null, c = cat.catById.get(ex.primaryCategoryId);
       return `<button type="button" class="cx-ex cxh-ex" data-guide="${esc(ex.id)}" aria-label="${esc(`${ex.name}. Ver instrucciones`)}">
-        <span class="cx-ex-art cx-art--${esc(ex.primaryCategoryId)}" style="--ex-img:url('assets/train/ex/${esc(ex.id)}.jpg')" aria-hidden="true">${catIcon(ex.primaryCategoryId, 24)}</span>
+        <span class="cx-ex-art cx-art--${esc(ex.primaryCategoryId)}" ${exImgStyle(ex.id)} aria-hidden="true">${catIcon(ex.primaryCategoryId, 24)}</span>
         <span class="cx-ex-body"><b>${esc(ex.name)}</b><span class="cx-ex-spec">${esc([c ? catShort(c) : '', X && X.LEVEL_LABELS[ex.technicalLevel] || ''].filter(Boolean).join(' · '))}</span>${it ? `<small>${esc(work(it))}</small>` : ''}</span>
         <span class="cxh-chev">${IC.chev}</span></button>`;
     }).join('') : '<p class="cxh-note">No hay ejercicios con ese filtro.</p>';
