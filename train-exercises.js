@@ -33,6 +33,7 @@
 //   media.items[].assetPath   imagen empaquetada con la app (assets/train/ex/…); alternativa a storagePath/externalUrl
 //   media.items[].thumbPath   miniatura cuadrada opcional (assets/train/ex/<id>.thumb.webp) para listas y tarjetas
 //   media.items[].focusY      0-100: altura (%) de lo importante de la imagen; se usa en recortes anchos (banner de la sesión)
+//   media.items[].portraitCrop true si la persona cabe en un recorte vertical (la sesión guiada la muestra a pantalla casi completa)
 //   media.items[].phase       'principal' | 'inicio' | 'medio' | 'final' | 'detalle'
 //   compat            { categoryIds[] }  clasificación anterior. La usan SOLO los generadores de planes
 //                     (logicCategoryIds) para que recolocar un ejercicio en la biblioteca no cambie los planes.
@@ -297,6 +298,7 @@
         if (m.assetPath != null && !ASSET_RE.test(m.assetPath)) err(`media[${i}].assetPath fuera de assets/train/ex/`);
         if (m.thumbPath != null && !ASSET_RE.test(m.thumbPath)) err(`media[${i}].thumbPath fuera de assets/train/ex/`);
         if (m.focusY != null && !(typeof m.focusY === 'number' && m.focusY >= 0 && m.focusY <= 100)) err(`media[${i}].focusY debe estar entre 0 y 100`);
+        if (m.portraitCrop != null && typeof m.portraitCrop !== 'boolean') err(`media[${i}].portraitCrop debe ser true o false`);
         if (m.phase != null && !MEDIA_PHASES.includes(m.phase)) err(`media[${i}].phase inválida`);
       });
       if (media.primaryMediaId != null && !ids.has(media.primaryMediaId)) err('primaryMediaId no existe en items');

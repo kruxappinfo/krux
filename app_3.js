@@ -20256,7 +20256,6 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     info: () => (run ? { planId: run.planId, planName: run.planName, sessionName: run.sessionName } : null)
   };
 
-  const RING = 314;
   const SVG = {
     play:  `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>`,
     pause: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.2"></rect><rect x="14" y="4.5" width="4" height="15" rx="1.2"></rect></svg>`,
@@ -20637,10 +20636,12 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     $('session-history').innerHTML = rows.join('');
   }
 
+  // Barra lineal de progreso (sustituye al anillo): 1 = llena, 0 = vacía
   function setRing(fraction) {
     const arc = $('session-ring-arc');
-    arc.style.strokeDashoffset = String(Math.max(0, Math.min(RING, RING - RING * fraction)));
-    arc.classList.toggle('is-empty', fraction <= 0);
+    const f = Math.max(0, Math.min(1, Number(fraction) || 0));
+    arc.style.transform = `scaleX(${f})`;
+    arc.classList.toggle('is-empty', f <= 0);
   }
 
   function showBig(sec, longLabel = 'restantes') {
@@ -20664,13 +20665,14 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     const time = $('session-ring-time');
     block.classList.toggle('is-rest', m === 'rest');
     block.classList.toggle('is-between', m === 'between');
-    // Con la serie o el descanso en marcha la imagen se reduce y el temporizador pasa a primer plano
-    // (en «Prepárate» se mantiene grande para ver la técnica antes de empezar)
+    // Marca de cronómetro en marcha (cuenta atrás, trabajo o descanso), por si algún estilo la necesita
     $('session-screen')?.classList.toggle('is-timing', m === 'work' || m === 'rest');
     time.classList.remove('is-urgent');
     clearAuto();
     $('session-btn-reset').disabled = m === 'between';
     $('session-btn-set').disabled = m === 'between';
+    // En series por repeticiones el botón principal ya es «Serie hecha»: la pastilla no lo repite
+    $('session-btn-set').hidden = m === 'idle' && !(ex.workSec > 0);
 
     if (m === 'idle') {
       $('session-timer-label').textContent = 'Preparado';

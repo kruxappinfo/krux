@@ -925,7 +925,8 @@
       const c = catalog.catById.get(cat);
       const img = ex ? primaryImage(ex) : null;
       const label = o.label && c ? `<span class="kx-art-label">${esc(catShort(c))}</span>` : '';
-      return `<span class="kx-art cx-art--${esc(cat)}${img ? ' has-img' : ''}${o.cls ? ' ' + o.cls : ''}" data-cat="${esc(cat)}" aria-hidden="true">`
+      const portrait = !!(img && img.portraitCrop && o.cls && /session-media-art/.test(o.cls));
+      return `<span class="kx-art cx-art--${esc(cat)}${img ? ' has-img' : ''}${portrait ? ' is-portrait' : ''}${o.cls ? ' ' + o.cls : ''}" data-cat="${esc(cat)}" aria-hidden="true">`
         + `<span class="kx-art-ph">${categoryIcon(cat, o.size || 24)}${label}</span>`
         + (img ? `<img class="kx-art-img xl-thumb-img" ${thumbAttr(img, !(o.cls && /session-media-art/.test(o.cls)))}${o.cls && /session-media-art/.test(o.cls) && typeof img.focusY === 'number' ? ` style="object-position:50% ${img.focusY}%"` : ''} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : '')
         + '</span>';
