@@ -36976,3 +36976,10 @@ button.kxs-entry-main:focus-visible { outline: 2px solid var(--kx-forest); outli
 #activity-view .ax-mood-day:hover { background: var(--kx-stone-hover); }
 #activity-view .ax-mood-day small { font-size: 0.6875rem; white-space: nowrap; }
 @media (max-width: 359px) { .kxs-mood-faces .kxs-mood-opt span { font-size: 0.6875rem; } }
+/* Invitación del resumen: fila con el texto que se parte en líneas (algunos móviles centraban el botón en columna) */
+#kx-sess-sheet .kxs-mood-add { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; max-width: 100%; box-sizing: border-box; white-space: normal; text-align: left; border: 1.5px dashed var(--kx-line); background: var(--kx-bg); box-shadow: none; }
+#kx-sess-sheet .kxs-mood-add .kxs-type-text { flex: 1 1 auto; min-width: 0; align-items: flex-start; text-align: left; }
+#kx-sess-sheet .kxs-mood-add .kxs-type-text strong, #kx-sess-sheet .kxs-mood-add .kxs-type-text small { white-space: normal; overflow-wrap: break-word; }
+#kx-sess-sheet .kxs-mood-add > svg { flex: none; color: var(--kx-ink-3); }
+/* Pie de la hoja de sesión: menos aire bajo los botones (la zona segura ya deja margen) */
+#kx-sess-sheet .kx-msheet-foot { padding-bottom: calc(8px + max(0px, env(safe-area-inset-bottom, 0px) - 14px)); }
