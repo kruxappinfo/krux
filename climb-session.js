@@ -341,6 +341,73 @@ function kxsCleanEdit(patch, entry) {
   return out;
 }
 
+// ============================================
+// CÓMO TE HAS SENTIDO — registro psicológico de la sesión (privado, en el propio documento de la sesión)
+// ============================================
+// mood = { v:1, overall 1-5, energy|confidence|fear|focus 0-5 (0 = sin responder), tags[], note, at }
+// Es un diario personal para ver tendencias, no una evaluación ni un diagnóstico.
+const KXS_MOOD_OVERALL = ['', 'Muy mal', 'Mal', 'Normal', 'Bien', 'Genial'];
+const KXS_MOOD_SCALES = [
+  { key: 'energy', label: 'Energía', low: 'Sin fuerzas', high: 'A tope' },
+  { key: 'confidence', label: 'Confianza', low: 'Poca', high: 'Mucha' },
+  { key: 'fear', label: 'Miedo', low: 'Nada', high: 'Mucho' },
+  { key: 'focus', label: 'Concentración', low: 'Baja', high: 'Plena' }
+];
+const KXS_MOOD_TAGS = [
+  ['disfrute', 'Disfrute'], ['calma', 'Calma'], ['fluidez', 'Fluidez'], ['orgullo', 'Orgullo'], ['motivacion', 'Motivación'],
+  ['nervios', 'Nervios'], ['miedo', 'Miedo'], ['frustracion', 'Frustración'], ['bloqueo', 'Bloqueo'], ['presion', 'Presión'],
+  ['distraccion', 'Distracción'], ['cansancio', 'Cansancio']
+];
+const KXS_MOOD_TAG_LABEL = Object.fromEntries(KXS_MOOD_TAGS);
+
+// Normaliza lo que llega del formulario. null si no se ha respondido nada (equivale a «Ahora no»).
+function kxsCleanMood(m, now = Date.now()) {
+  if (!m || typeof m !== 'object') return null;
+  const lv = v => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 5 ? n : 0; };
+  const out = { v: 1, overall: lv(m.overall) };
+  KXS_MOOD_SCALES.forEach(s => { out[s.key] = lv(m[s.key]); });
+  out.tags = [...new Set((Array.isArray(m.tags) ? m.tags : []).filter(t => KXS_MOOD_TAG_LABEL[t]))];
+  out.note = String(m.note || '').trim().slice(0, 500);
+  const any = out.overall || KXS_MOOD_SCALES.some(s => out[s.key]) || out.tags.length || out.note;
+  if (!any) return null;
+  out.at = Number(m.at) > 0 ? Number(m.at) : now;
+  return out;
+}
+
+// Tendencia de las últimas sesiones con registro (Actividad). sessions: más recientes primero.
+function kxsMoodTrend(sessions, limit = 10) {
+  const withMood = (sessions || []).filter(s => s && s.mood).slice(0, limit);
+  const avg = key => {
+    const vals = withMood.map(s => s.mood[key]).filter(v => v > 0);
+    return vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 : null;
+  };
+  const counts = {};
+  withMood.forEach(s => (s.mood.tags || []).forEach(t => { counts[t] = (counts[t] || 0) + 1; }));
+  const tags = Object.entries(counts).sort((a, b) => b[1] - a[1] || KXS_MOOD_TAGS.findIndex(t => t[0] === a[0]) - KXS_MOOD_TAGS.findIndex(t => t[0] === b[0])).slice(0, 4);
+  const avgs = { overall: avg('overall') };
+  KXS_MOOD_SCALES.forEach(s => { avgs[s.key] = avg(s.key); });
+  return {
+    count: withMood.length,
+    avg: avgs,
+    tags,
+    // De la más antigua a la más reciente, para dibujar la línea
+    series: withMood.slice().reverse().map(s => ({ id: s.id, at: s.startedAt, overall: s.mood.overall || 0 }))
+  };
+}
+
+// Contenido de Entrena › Mental que puede venir bien según lo anotado (id del catálogo o null)
+function kxsMoodSuggestion(m) {
+  if (!m) return null;
+  const has = t => (m.tags || []).includes(t);
+  if (has('bloqueo')) return 'm08-protocolo-ante-un-bloqueo';
+  if (has('miedo') || m.fear >= 4) return 'm05-respiracion-ante-el-miedo';
+  if (has('frustracion')) return 'f02-ficha-de-analisis-de-un-intento';
+  if (has('nervios') || has('presion')) return 'd04-calmar-el-cuerpo-antes-del-intento';
+  if (has('distraccion') || (m.focus && m.focus <= 2)) return 'c05-volver-al-presente-tras-un-error';
+  if (m.confidence && m.confidence <= 2) return 'p01-inventario-de-fortalezas';
+  return null;
+}
+
 // Estadísticas de una sesión ya cerrada tras corregir un ascenso: conserva las calorías y, si los metros no se
 // conocen (ascensos leídos de Firestore), los que se calcularon al cerrarla
 function kxsRestat(prev, entries) {
@@ -392,7 +459,7 @@ async function kxsMetersFor(schoolId, routeId, routeName) {
 // finished: sesiones cerradas que aún no se han subido (sin conexión). Todo vive en localStorage por usuario.
 const KruxSession = (() => {
   let uid = null;
-  let state = { active: null, finished: [] };
+  let state = { active: null, finished: [], moods: {} };
   let watchId = null, watchKind = null;
   let flushing = false, finishing = false, flushTimer = null, persistAt = 0, unsub = null;
   const listeners = new Set();
@@ -416,8 +483,8 @@ const KruxSession = (() => {
     try {
       const raw = localStorage.getItem(lsKey());
       const s = raw ? JSON.parse(raw) : null;
-      state = { active: s && s.active || null, finished: (s && s.finished) || [] };
-    } catch (e) { state = { active: null, finished: [] }; }
+      state = { active: s && s.active || null, finished: (s && s.finished) || [], moods: (s && s.moods) || {} };
+    } catch (e) { state = { active: null, finished: [], moods: {} }; }
   }
 
   // ---- Firestore ----
@@ -431,6 +498,7 @@ const KruxSession = (() => {
       ascentIds: item.entries.map(e => e.ascentId), stats: s.stats || kxsStats(item.entries),
       rev: s.rev, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     };
+    if ('mood' in s) doc.mood = s.mood || null;
     if (s.status === 'finished' && s.gps && s.gps.enabled && item.track && item.track.length > 1) doc.track = kxsPackTrack(item.track);
     return doc;
   }
@@ -441,7 +509,7 @@ const KruxSession = (() => {
       id, type: d.type || 'rock', status: d.status, companions: d.companions || [], startedAt: ms(d.startedAt), endedAt: ms(d.endedAt),
       pauses: d.pauses || [], activeMs: d.activeMs || 0, gps: d.gps || { enabled: false, status: 'off', distanceM: 0 },
       schoolId: d.schoolId || '', schoolName: d.schoolName || '', ascentIds: d.ascentIds || [],
-      stats: d.stats || null, rev: d.rev || 1, updatedAt: ms(d.updatedAt) || 0, postId: d.postId || null
+      stats: d.stats || null, rev: d.rev || 1, updatedAt: ms(d.updatedAt) || 0, postId: d.postId || null, mood: d.mood || null
     };
   }
 
@@ -477,6 +545,12 @@ const KruxSession = (() => {
     if (flushing || !uid || !user() || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
     flushing = true;
     try {
+      // Registros de cómo te has sentido de sesiones ya subidas (anotados después o sin conexión)
+      for (const id of Object.keys(state.moods || {})) {
+        await col().doc(id).set({ mood: state.moods[id] || null, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        delete state.moods[id];
+        persist();
+      }
       for (const item of [...state.finished]) {
         if (await flushItem(item)) state.finished = state.finished.filter(f => f !== item);
         else break;
@@ -687,7 +761,7 @@ const KruxSession = (() => {
     async init(u) {
       stopGps(); stopRemoteWatch(); clearTimeout(flushTimer);
       uid = u ? u.uid : null;
-      state = { active: null, finished: [] };
+      state = { active: null, finished: [], moods: {} };
       if (!uid) { emit('change'); return; }
       KruxWeight.load(uid);   // para las calorías al finalizar (no bloquea)
       restore();
@@ -821,7 +895,8 @@ const KruxSession = (() => {
       } catch (e) { console.warn('[sesión] historial no disponible:', e && e.code || e); }   // sin red: solo lo local
       const have = new Set(remote.map(s => s.id));
       const local = state.finished.filter(f => !have.has(f.session.id)).map(f => ({ ...f.session, track: f.track }));
-      return [...local, ...remote].sort((a, b) => b.startedAt - a.startedAt);
+      const moods = state.moods || {};
+      return [...local, ...remote].map(x => (x.id in moods ? { ...x, mood: moods[x.id] } : x)).sort((a, b) => b.startedAt - a.startedAt);
     },
     async ascentsOf(sessionId) {
       if (!uid) return [];
@@ -845,6 +920,7 @@ const KruxSession = (() => {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) throw Object.assign(new Error('offline'), { code: 'offline' });
       await col().doc(sessionId).delete();
       state.finished = state.finished.filter(f => f.session.id !== sessionId);
+      if (state.moods) delete state.moods[sessionId];
       persist(); emit('deleted');
       return true;
     },
@@ -892,6 +968,26 @@ const KruxSession = (() => {
     async adopt() { if (!state.active) await recover(); return state.active; },
     checkConflict,
     flush,
+
+    // Cómo te has sentido en una sesión finalizada (al cerrarla o después, desde el resumen). item: { session, entries }.
+    // Se guarda al instante en el móvil y se sube con la cola de sincronización; un registro vacío lo borra.
+    setMood(item, mood) {
+      if (!uid || !item || !item.session || item.session.status !== 'finished') return null;
+      const clean = kxsCleanMood(mood, nowMs());
+      item.session.mood = clean;
+      const local = state.finished.find(f => f.session.id === item.session.id);
+      if (local) {
+        local.session.mood = clean; local.session.rev++;
+        touch(local);
+      } else {
+        if (!state.moods) state.moods = {};
+        state.moods[item.session.id] = clean;
+        persist(); emit('change'); scheduleFlush(0);
+      }
+      emit('mood');   // Actividad vuelve a dibujar la evolución
+      return clean;
+    },
+
     _debug: () => ({ state, uid })
   };
 
@@ -904,7 +1000,7 @@ const KruxSession = (() => {
     });
     window.addEventListener('pagehide', () => persist());
     window.addEventListener('pageshow', () => { emit('change'); scheduleFlush(300); });
-    setInterval(() => { if (state.finished.length || (state.active && state.active.dirty) || (state.active && state.active.entries.some(e => !e.synced))) flush(); }, 45000);
+    setInterval(() => { if (state.finished.length || Object.keys(state.moods || {}).length || (state.active && state.active.dirty) || (state.active && state.active.entries.some(e => !e.synced))) flush(); }, 45000);
   }
   if (typeof firebase !== 'undefined' && firebase.auth) firebase.auth().onAuthStateChanged(u => api.init(u));
 

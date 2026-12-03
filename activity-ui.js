@@ -964,6 +964,27 @@
     </button>`;
   }
 
+  // Cómo te sientes escalando: evolución de lo anotado al cerrar las sesiones de ese tipo (climb-session.js)
+  function moodTrendHTML(list) {
+    if (typeof kxsMoodTrend !== 'function' || typeof kxsMoodFace !== 'function') return '';
+    const t = kxsMoodTrend(list.map(([c]) => c), 10);
+    if (!t.count) return '';
+    const pos = new Map(list.map(([c, i]) => [c.id, i]));
+    const fmt = v => String(v).replace('.', ',');
+    const faces = t.series.map(p => {
+      const d = new Date(p.at);
+      const label = `${fmtDayYear(d)}: ${p.overall ? KXS_MOOD_OVERALL[p.overall] : 'sin valoración general'}`;
+      return `<button type="button" class="ax-mood-day" data-ax="climb-open" data-i="${pos.get(p.id)}" aria-label="${esc(label)}">${kxsMoodFace(p.overall, 26)}<small>${d.getDate()} ${MONTHS[d.getMonth()]}</small></button>`;
+    }).join('');
+    const bars = KXS_MOOD_SCALES.filter(s => t.avg[s.key] != null).map(s => `<div><dt>${esc(s.label)}</dt><dd>${kxsMoodMeterHTML(Math.round(t.avg[s.key]), s.label)}<b>${fmt(t.avg[s.key])}</b></dd></div>`).join('');
+    return `<div class="ax-mood">
+      <div class="ax-mood-head"><h3>Cómo te sientes escalando</h3><small>${t.count === 1 ? 'Tu última sesión con registro' : `Tus últimas ${t.count} sesiones con registro`}</small></div>
+      <div class="ax-mood-days">${faces}</div>
+      ${bars ? `<dl class="kxs-mood-bars ax-mood-bars">${bars}</dl>` : ''}
+      ${t.tags.length ? `<p class="kxs-mood-chips">${t.tags.map(([k, n]) => `<span>${esc(KXS_MOOD_TAG_LABEL[k] || k)}${n > 1 ? ` <b>×${n}</b>` : ''}</span>`).join('')}</p>` : ''}
+    </div>`;
+  }
+
   // Roca (#ax-climb) y rocódromo (#ax-gym-climb) por separado; data-i es la posición en S.climb (lista completa)
   function renderClimbSessions() {
     const draw = (id, gym, title, more, key) => {
@@ -973,6 +994,7 @@
       if (!list.length) { el.innerHTML = ''; return; }   // sin sesiones no se muestra nada (no hay estado vacío engañoso)
       const shown = list.slice(0, S[key]);
       el.innerHTML = `<div class="ax-bare-head"><h2 class="ax-h2 ax-h2--lg">${title}</h2></div>
+        ${moodTrendHTML(list)}
         <div class="activity-list ax-sess-list">${shown.map(([c, i]) => climbCard(c, i)).join('')}</div>
         ${list.length > shown.length ? `<button type="button" class="ax-btn ax-btn--soft" data-ax="${gym ? 'gclimb-more' : 'climb-more'}">${more}</button>` : ''}`;
     };
@@ -1192,7 +1214,7 @@
     // Al finalizar una sesión de escalada, su tarjeta aparece sin recargar la pestaña
     if (window.KruxSession) {
       let was = KruxSession.isActive();
-      KruxSession.on((type) => { const now = KruxSession.isActive(); if ((was && !now) || type === 'deleted') loadClimbSessions(); was = now; });
+      KruxSession.on((type) => { const now = KruxSession.isActive(); if ((was && !now) || type === 'deleted' || type === 'mood') loadClimbSessions(); was = now; });
     }
   }
 

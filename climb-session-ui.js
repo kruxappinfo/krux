@@ -146,6 +146,52 @@ function kxsGymSummaryBodyHTML(session, entries, opts = {}) {
 }
 
 // ============================================
+// CÓMO TE HAS SENTIDO (registro psicológico; datos y reglas en climb-session.js)
+// ============================================
+// Cara de 1 (muy mal) a 5 (genial), con el mismo trazo que kxIcon
+function kxsMoodFace(level, size = 28) {
+  const mouth = ['M8.5 15.5h7', 'M8 16.8c1.2-1.7 2.5-2.4 4-2.4s2.8.7 4 2.4', 'M8.5 16.2c1-.8 2.2-1.2 3.5-1.2s2.5.4 3.5 1.2',
+    'M8.5 15.5h7', 'M8.5 14.6c1 .9 2.2 1.3 3.5 1.3s2.5-.4 3.5-1.3', 'M7.8 14c1.2 2 2.6 2.9 4.2 2.9s3-.9 4.2-2.9'][level] || 'M8.5 15.5h7';
+  return `<svg class="kxs-face kxs-face--${level || 0}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9.6h.01M15 9.6h.01" stroke-width="2.6"/><path d="${mouth}"/></svg>`;
+}
+
+// Medidor de 5 segmentos (solo lectura)
+function kxsMoodMeterHTML(v, label) {
+  return `<span class="kxs-mood-meter" role="img" aria-label="${kxEsc(`${label}: ${v} de 5`)}">${[1, 2, 3, 4, 5].map(i => `<i${i <= v ? ' class="is-on"' : ''}></i>`).join('')}</span>`;
+}
+
+// Título del contenido de Entrena › Mental sugerido (si ese catálogo está cargado)
+function kxsMentalTitle(id) {
+  const D = window.KRUX_MENTAL_DATA;
+  if (!id || !D || !window.KruxMentalUI) return '';
+  const it = [...(D.lessons || []), ...(D.exercises || [])].find(x => x.id === id);
+  return it ? it.title : '';
+}
+
+// Tarjeta del resumen: lo anotado o, si no hay nada, la invitación a anotarlo
+function kxsMoodCardHTML(m) {
+  if (!m) {
+    return `<button type="button" class="kxs-mood-add" data-kxs="mood-edit">
+      <span class="kxs-mood-add-ic">${kxsMoodFace(4, 26)}</span>
+      <span class="kxs-type-text"><strong>¿Cómo te has sentido?</strong><small>Anota tu energía, confianza, miedo y emociones de esta sesión.</small></span>
+      ${kxIcon('chevronRight', { size: 20 })}</button>`;
+  }
+  const scales = KXS_MOOD_SCALES.filter(s => m[s.key] > 0);
+  const tip = kxsMoodSuggestion(m);
+  const tipTitle = kxsMentalTitle(tip);
+  return `<section class="kxs-mood-card" aria-labelledby="kxs-mood-title">
+    <div class="kxs-chart-head"><h3 class="kxs-chart-title" id="kxs-mood-title">Cómo te sentiste</h3>
+      <button type="button" class="kxs-chart-more" data-kxs="mood-edit">Editar</button></div>
+    ${m.overall ? `<p class="kxs-mood-overall">${kxsMoodFace(m.overall, 32)}<strong>${kxEsc(KXS_MOOD_OVERALL[m.overall])}</strong></p>` : ''}
+    ${scales.length ? `<dl class="kxs-mood-bars">${scales.map(s => `<div><dt>${kxEsc(s.label)}</dt><dd>${kxsMoodMeterHTML(m[s.key], s.label)}</dd></div>`).join('')}</dl>` : ''}
+    ${m.tags && m.tags.length ? `<p class="kxs-mood-chips">${m.tags.map(t => `<span>${kxEsc(KXS_MOOD_TAG_LABEL[t] || t)}</span>`).join('')}</p>` : ''}
+    ${m.note ? `<p class="kxs-mood-note">${kxEsc(m.note)}</p>` : ''}
+    ${tipTitle ? `<button type="button" class="kxs-mood-tip" data-kxs="mood-tip" data-id="${kxEsc(tip)}">
+      <span class="kxs-type-text"><small>Para la próxima, en Entrena › Mental</small><strong>${kxEsc(tipTitle)}</strong></span>${kxIcon('chevronRight', { size: 18 })}</button>` : ''}
+  </section>`;
+}
+
+// ============================================
 // INTERFAZ
 // ============================================
 const KruxSessionUI = (() => {
@@ -450,6 +496,35 @@ const KruxSessionUI = (() => {
       };
     },
 
+    // Tras finalizar (fresh) o desde «Editar» en el resumen. ctx.draft guarda lo elegido mientras se rellena.
+    mood({ item, fresh = false, draft = {} }) {
+      const s = item.session;
+      const pick = (k, v, label, inner) => `<button type="button" role="radio" class="kxs-mood-opt" data-kxs="mood-pick" data-k="${k}" data-v="${v}" aria-checked="${draft[k] === v}" aria-label="${kxEsc(label)}">${inner}</button>`;
+      const had = !!s.mood;
+      return {
+        title: '¿Cómo te has sentido?',
+        meta: kxEsc([s.schoolName || (s.type === 'gym' ? 'Rocódromo' : 'Escalada en roca'), kxsDate(s.startedAt)].filter(Boolean).join(' · ')),
+        body: `${fresh ? '<p class="kxs-lead">Un minuto para anotarlo. Con el tiempo verás qué te hace escalar mejor y qué te frena.</p>' : ''}
+          <div class="kxs-field"><h3 class="kxs-label" id="kxs-mood-o">En general</h3>
+            <div class="kxs-mood-faces" role="radiogroup" aria-labelledby="kxs-mood-o">
+              ${[1, 2, 3, 4, 5].map(v => pick('overall', v, KXS_MOOD_OVERALL[v], `${kxsMoodFace(v, 30)}<span>${KXS_MOOD_OVERALL[v]}</span>`)).join('')}
+            </div></div>
+          ${KXS_MOOD_SCALES.map(sc => `<div class="kxs-field kxs-mood-scale">
+            <h3 class="kxs-label" id="kxs-mood-${sc.key}">${sc.label}</h3>
+            <div class="kxs-mood-dots" role="radiogroup" aria-labelledby="kxs-mood-${sc.key}">
+              ${[1, 2, 3, 4, 5].map(v => pick(sc.key, v, `${sc.label}: ${v} de 5${v === 1 ? ` (${sc.low})` : v === 5 ? ` (${sc.high})` : ''}`, String(v))).join('')}
+            </div>
+            <div class="kxs-mood-ends" aria-hidden="true"><span>${sc.low}</span><span>${sc.high}</span></div></div>`).join('')}
+          <div class="kxs-field"><h3 class="kxs-label">Emociones <span class="kx-label-optional">(las que hayas notado)</span></h3>
+            <div class="kxs-mood-tags">${KXS_MOOD_TAGS.map(([k, label]) => `<button type="button" class="kxs-mood-tag" data-kxs="mood-tag" data-tag="${k}" aria-pressed="${(draft.tags || []).includes(k)}">${label}</button>`).join('')}</div></div>
+          <div class="kxs-field">${kxFieldHTML({ id: 'kxs-mood-note', label: 'Notas', type: 'textarea', optional: true, value: draft.note || '', placeholder: '¿Qué te ha ayudado o frenado hoy?', attrs: { maxlength: '500', rows: '3' } })}</div>
+          <p class="kxs-note">Solo lo ves tú: no aparece en el feed, en las historias ni en lo que compartes con tus compañeros. Es un diario personal, no una evaluación.</p>
+          ${had && !fresh ? '<button type="button" class="kxs-delete-link" data-kxs="mood-clear">Borrar este registro</button>' : ''}`,
+        foot: kxButtonHTML({ icon: 'check', label: 'Guardar', size: 'lg', attrs: { 'data-kxs': 'mood-save' } })
+          + kxButtonHTML({ label: fresh ? 'Ahora no' : 'Cancelar', variant: 'secondary', size: 'lg', attrs: { 'data-kxs': 'to-summary' } })
+      };
+    },
+
     summary({ item, history = false }) {
       const s = item.session;
       const pts = (s.gps && s.gps.enabled) ? itemTrack(item) : [];
@@ -466,6 +541,7 @@ const KruxSessionUI = (() => {
             ${kxButtonHTML({ icon: 'instagram', label: 'Historia', variant: 'secondary', attrs: { 'data-kxs': 'story' } })}
             ${kxButtonHTML({ icon: s.postId ? 'check' : 'send', label: s.postId ? 'En el feed' : 'Publicar', variant: 'secondary', attrs: { 'data-kxs': 'publish' } })}
           </div>` : ''}
+          ${kxsMoodCardHTML(s.mood)}
           ${kxsSummaryBodyHTML(s, item.entries, { edit: true })}
           ${history ? '' : '<button type="button" class="kxs-delete-link" data-kxs="delete">Borrar sesión</button>'}`,
         // En el historial, borrar va en el pie a la vista; al acabar una sesión queda como enlace discreto
@@ -785,7 +861,7 @@ const KruxSessionUI = (() => {
       btn.setAttribute('aria-busy', 'true');
       const item = await S().finish();
       if (!item) { close(); return; }
-      setView('summary', { item });
+      setView('mood', { item, fresh: true, draft: {} });   // cómo te has sentido (se puede saltar)
     },
 
     async peers(btn) {
@@ -834,6 +910,39 @@ const KruxSessionUI = (() => {
     publish() { setView('publish', { item: ctx.item, history: ctx.history }); },
     delete() { setView('delete', { item: ctx.item, history: ctx.history }); },
     'to-summary'() { setView('summary', { item: ctx.item, history: ctx.history }); },
+
+    'mood-edit'() {
+      const m = ctx.item.session.mood || {};
+      setView('mood', { item: ctx.item, history: ctx.history, draft: { ...m, tags: [...(m.tags || [])] } });
+    },
+    'mood-pick'(btn) {
+      const k = btn.dataset.k, v = Number(btn.dataset.v);
+      ctx.draft[k] = ctx.draft[k] === v ? 0 : v;   // pulsar la misma opción la quita
+      btn.parentElement.querySelectorAll('[data-kxs="mood-pick"]').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.v) === ctx.draft[k])));
+    },
+    'mood-tag'(btn) {
+      const set = new Set(ctx.draft.tags || []);
+      const t = btn.dataset.tag;
+      if (set.has(t)) set.delete(t); else set.add(t);
+      ctx.draft.tags = [...set];
+      btn.setAttribute('aria-pressed', String(set.has(t)));
+    },
+    'mood-save'() {
+      const note = el.querySelector('#kxs-mood-note');
+      const saved = S().setMood(ctx.item, { ...ctx.draft, note: note ? note.value : '' });
+      if (saved) toast('Guardado en tu registro', 'success');
+      setView('summary', { item: ctx.item, history: ctx.history });
+    },
+    'mood-clear'() {
+      S().setMood(ctx.item, null);
+      toast('Registro borrado', 'success');
+      setView('summary', { item: ctx.item, history: ctx.history });
+    },
+    'mood-tip'(btn) {
+      const id = btn.dataset.id;
+      close();
+      if (window.KruxMentalUI) setTimeout(() => KruxMentalUI.openItem(id), 250);
+    },
 
     async 'story-share'(btn) {
       if (!ctx.canvas || btn.getAttribute('aria-busy') === 'true') return;
