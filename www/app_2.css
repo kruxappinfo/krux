@@ -36904,25 +36904,47 @@ button.kxs-entry-main:focus-visible { outline: 2px solid var(--kx-forest); outli
 .kxs-face--1, .kxs-face--2 { color: var(--kx-coral-ink); }
 .kxs-face--4, .kxs-face--5 { color: var(--kx-forest); }
 
-.kxs-mood-faces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.kxs-mood-opt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 48px; padding: 8px 2px; border: 1.5px solid var(--kx-line); border-radius: 14px; background: var(--kx-bg); color: var(--kx-ink); font: inherit; font-size: var(--kx-fs-caption); font-weight: 600; line-height: 1.15; text-align: center; cursor: pointer; box-shadow: none; transform: none; transition: background var(--kx-dur-fast) var(--kx-ease), border-color var(--kx-dur-fast) var(--kx-ease); }
-.kxs-mood-opt span { overflow-wrap: anywhere; }
-.kxs-mood-opt:hover { background: var(--kx-stone-hover); transform: none; box-shadow: none; }
-.kxs-mood-opt:focus-visible, .kxs-mood-tag:focus-visible, .kxs-mood-add:focus-visible, .kxs-mood-tip:focus-visible, .ax-mood-day:focus-visible { outline: 2px solid var(--kx-forest); outline-offset: 2px; }
-.kxs-mood-opt[aria-checked="true"] { border-color: var(--kx-forest); background: var(--kx-sage-soft); font-weight: 800; }
+/* Formulario: botones de cristal sobre el fondo normal de la hoja */
+#kx-sess-sheet .kxs-mood-opt, #kx-sess-sheet .kxs-mood-tag {
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.42));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 18px -8px rgba(21, 62, 53, 0.28), 0 1px 2px rgba(21, 62, 53, 0.06);
+  -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%);
+  color: var(--kx-ink); font-family: inherit; transform: none;
+  transition: background var(--kx-dur-fast) var(--kx-ease), box-shadow var(--kx-dur-fast) var(--kx-ease), transform var(--kx-dur-fast) var(--kx-ease), color var(--kx-dur-fast) var(--kx-ease);
+}
+#kx-sess-sheet .kxs-mood-opt:hover, #kx-sess-sheet .kxs-mood-tag:hover { background: linear-gradient(160deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.6)); transform: none; }
+#kx-sess-sheet .kxs-mood-opt:active, #kx-sess-sheet .kxs-mood-tag:active { transform: scale(0.96); }
 
-.kxs-mood-scale .kxs-label { margin-bottom: 6px; }
-.kxs-mood-dots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.kxs-mood-dots .kxs-mood-opt { min-height: 44px; padding: 0; font-size: var(--kx-fs-body); font-variant-numeric: tabular-nums; }
-.kxs-mood-dots .kxs-mood-opt[aria-checked="true"] { background: var(--kx-forest); border-color: var(--kx-forest); color: #fff; }
-.kxs-mood-ends { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; color: var(--kx-ink-3); font-size: var(--kx-fs-caption); }
+.kxs-mood-faces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+#kx-sess-sheet .kxs-mood-faces .kxs-mood-opt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 84px; padding: 10px 2px 8px; border-radius: 20px; font-size: var(--kx-fs-caption); font-weight: 600; line-height: 1.15; text-align: center; }
+.kxs-mood-opt span { overflow-wrap: anywhere; }
+#kx-sess-sheet .kxs-mood-faces .kxs-mood-opt[aria-checked="true"] {
+  border-color: rgba(21, 62, 53, 0.55);
+  background: linear-gradient(160deg, rgba(235, 242, 236, 0.95), rgba(206, 226, 212, 0.7));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 2px rgba(21, 62, 53, 0.85), 0 10px 22px -10px rgba(21, 62, 53, 0.45);
+  font-weight: 800;
+}
+.kxs-mood-faces .kxs-mood-opt[aria-checked="true"] .kxs-face { transform: scale(1.12); }
+.kxs-mood-faces .kxs-face { transition: transform var(--kx-dur-fast) var(--kx-ease); }
+
+.kxs-mood-scale .kxs-label { margin-bottom: 8px; }
+.kxs-mood-dots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+#kx-sess-sheet .kxs-mood-dots .kxs-mood-opt { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0; border-radius: 16px; font-size: var(--kx-fs-body); font-weight: 700; font-variant-numeric: tabular-nums; }
+#kx-sess-sheet .kxs-mood-dots .kxs-mood-opt[aria-checked="true"], #kx-sess-sheet .kxs-mood-tag[aria-pressed="true"] {
+  border-color: rgba(255, 255, 255, 0.25);
+  background: linear-gradient(160deg, rgba(31, 84, 72, 0.96), rgba(21, 62, 53, 0.9));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 10px 22px -10px rgba(21, 62, 53, 0.6);
+  color: #fff;
+}
+.kxs-mood-ends { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; padding: 0 4px; color: var(--kx-ink-3); font-size: var(--kx-fs-caption); }
 
 .kxs-mood-tags { display: flex; flex-wrap: wrap; gap: 8px; }
-.kxs-mood-tag { min-height: 40px; padding: 0 14px; border: 1.5px solid var(--kx-line); border-radius: 999px; background: var(--kx-bg); color: var(--kx-ink); font: inherit; font-size: var(--kx-fs-meta); font-weight: 600; cursor: pointer; box-shadow: none; transform: none; }
-.kxs-mood-tag:hover { background: var(--kx-stone-hover); transform: none; box-shadow: none; }
-.kxs-mood-tag[aria-pressed="true"] { border-color: var(--kx-forest); background: var(--kx-forest); color: #fff; }
+#kx-sess-sheet .kxs-mood-tag { min-height: 40px; padding: 0 16px; border-radius: 999px; font-size: var(--kx-fs-meta); font-weight: 600; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { #kx-sess-sheet .kxs-mood-opt, #kx-sess-sheet .kxs-mood-tag, .kxs-mood-faces .kxs-face { transition: none; } #kx-sess-sheet .kxs-mood-opt:active, #kx-sess-sheet .kxs-mood-tag:active { transform: none; } }
 
 /* Tarjeta del resumen */
+.kxs-mood-opt:focus-visible, .kxs-mood-tag:focus-visible, .kxs-mood-add:focus-visible, .kxs-mood-tip:focus-visible, .ax-mood-day:focus-visible { outline: 2px solid var(--kx-forest); outline-offset: 2px; }
 .kxs-mood-add { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 12px; padding: 14px 14px 14px 16px; border: 1.5px dashed var(--kx-line); border-radius: 18px; background: var(--kx-bg); color: var(--kx-ink); font: inherit; text-align: left; cursor: pointer; box-shadow: none; transform: none; }
 .kxs-mood-add:hover { background: var(--kx-stone-hover); transform: none; box-shadow: none; }
 .kxs-mood-add-ic { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--kx-sage-soft); }
