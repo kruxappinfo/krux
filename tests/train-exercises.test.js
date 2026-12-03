@@ -1,6 +1,9 @@
 // Pruebas del catálogo y del recomendador de Entrena (lógica pura, sin DOM ni Firebase).
 import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const DATA = require('../train-catalog-data.js');
@@ -25,8 +28,68 @@ describe('catálogo', () => {
     expect(catalog.exercises.every(e => e.review.status === 'pending')).toBe(true);
   });
 
-  it('no inventa multimedia', () => {
-    expect(catalog.exercises.every(e => e.media.items.length === 0 && e.media.primaryMediaId === null)).toBe(true);
+  it('solo registra multimedia propia, aprobada y con el archivo en assets/train/ex', () => {
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const con = catalog.exercises.filter(e => e.media.items.length);
+    expect(con).toHaveLength(26);                                   // lote P1: 23 fichas con foto propia + 3 que la comparten
+    con.forEach(e => {
+      const ids = e.media.items.map(m => m.id);
+      expect(new Set(ids).size, e.id).toBe(ids.length);
+      expect(ids, e.id).toContain(e.media.primaryMediaId);
+      expect(e.media.items.filter(m => m.phase === 'principal'), e.id).toHaveLength(1);
+      e.media.items.forEach(m => {
+        expect(m.type).toBe('image');
+        expect(m.reviewStatus, m.id).toBe('verified');
+        expect(m.attribution, m.id).toBeTruthy();
+        expect(m.externalUrl || m.storagePath, m.id).toBeUndefined();  // nada de rutas externas ni de Storage
+        expect(m.assetPath, m.id).toMatch(K.ASSET_RE);
+        expect(fs.existsSync(path.join(root, m.assetPath)), m.assetPath).toBe(true);
+        if (m.phase === 'principal') {
+          expect(m.thumbPath, m.id).toMatch(K.ASSET_RE);
+          expect(fs.existsSync(path.join(root, m.thumbPath)), m.thumbPath).toBe(true);
+        } else expect(m.thumbPath, m.id).toBeUndefined();
+      });
+    });
+    catalog.exercises.filter(e => !e.media.items.length).forEach(e => expect(e.media.primaryMediaId, e.id).toBeNull());
+  });
+
+  it('cada foto principal indica a qué altura está lo importante (recorte del banner de la sesión)', () => {
+    catalog.exercises.filter(e => e.media.items.length).forEach(e => {
+      const p = e.media.items.find(m => m.phase === 'principal');
+      expect(typeof p.focusY, e.id).toBe('number');
+      expect(p.focusY, e.id).toBeGreaterThanOrEqual(0); expect(p.focusY, e.id).toBeLessThanOrEqual(100);
+    });
+  });
+
+  it('el Service Worker precachea todas las miniaturas registradas (disponibles sin conexión)', () => {
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+    const thumbs = new Set(catalog.exercises.flatMap(e => e.media.items.map(m => m.thumbPath).filter(Boolean)));
+    expect(thumbs.size).toBe(23);
+    thumbs.forEach(t => expect(sw, t).toContain(`'./${t}'`));
+  });
+
+  it('el modo entrenador usa las imágenes del catálogo y ya no deduce rutas .jpg a partir del id', () => {
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    ['train-hub-ui.js', 'train-coach-ui.js'].forEach(f => {
+      const src = fs.readFileSync(path.join(root, f), 'utf8');
+      expect(src, f).not.toMatch(/assets\/train\/ex\//);
+      expect(src, f).toContain('KruxLibrary');
+      expect(fs.readFileSync(path.join(root, 'www', f), 'utf8'), 'www/' + f).toBe(src);
+    });
+  });
+
+  it('las fotos compartidas apuntan al archivo de la ficha de origen', () => {
+    const f = id => catalog.byId.get(id).media.items[0];
+    expect(f('max-hang').assetPath).toBe(f('suspension-lastrada').assetPath);
+    expect(f('intervalos-pared').assetPath).toBe(f('circuito-4x4').assetPath);
+    expect(f('escalada-silenciosa').assetPath).toBe(f('precision-pies').assetPath);
+  });
+
+  it('control del hombro enseña la Y, la T y la W en ese orden', () => {
+    const it = catalog.byId.get('control-hombro').media.items;
+    expect(it.map(m => m.phase)).toEqual(['principal', 'medio', 'final']);
+    expect(it.map(m => m.caption.charAt(6))).toEqual(['Y', 'T', 'W']);
   });
 
   it('detecta fichas inválidas', () => {
@@ -397,8 +460,12 @@ describe('multimedia verificada (guía rápida)', () => {
   const base = () => ({ media: { primaryMediaId: null, items: [] } });
   const item = over => Object.assign({ id: 'm', type: 'image', externalUrl: 'https://cdn.ejemplo.com/a.jpg', reviewStatus: 'verified', attribution: 'Autor', order: 1 }, over);
 
-  it('las fichas actuales no tienen multimedia, así que no se muestra ninguna', () => {
-    DATA.exercises.forEach(e => expect(K.verifiedMedia(e), e.id).toEqual([]));
+  it('las fichas sin foto no muestran multimedia y las que la tienen muestran la principal primero', () => {
+    DATA.exercises.forEach(e => {
+      const v = K.verifiedMedia(e);
+      if (!e.media.items.length) expect(v, e.id).toEqual([]);
+      else { expect(v.length, e.id).toBe(e.media.items.length); expect(v[0].phase, e.id).toBe('principal'); }
+    });
   });
 
   it('solo pasa lo verificado, con atribución y ubicación segura', () => {

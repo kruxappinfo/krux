@@ -91,8 +91,11 @@ describe('datos de la biblioteca ampliada', () => {
     NEW.forEach(id => { expect(catalog.byId.get(id), id).toBeTruthy(); expect(catalog.byId.get(id).autoSelect, id).toBe(false); });
     catalog.exercises.filter(e => !NEW.includes(e.id)).forEach(e => expect(X.autoSelectable(e), e.id).toBe(true));
   });
-  it('ninguna ficha tiene todavía imágenes registradas (se incorporan cuando existan)', () => {
-    catalog.exercises.forEach(e => { expect(e.media.items, e.id).toEqual([]); expect(e.media.primaryMediaId, e.id).toBeNull(); });
+  it('solo tienen imágenes registradas las fichas del lote P1; el resto queda vacío (se incorporan cuando existan)', () => {
+    const con = catalog.exercises.filter(e => e.media.items.length);
+    expect(con).toHaveLength(26);
+    catalog.exercises.filter(e => !e.media.items.length).forEach(e => { expect(e.media.items, e.id).toEqual([]); expect(e.media.primaryMediaId, e.id).toBeNull(); });
+    con.forEach(e => e.media.items.forEach(m => expect(m.assetPath, m.id).toMatch(/\.webp$/)));
   });
   it('las recolocadas conservan su clasificación anterior para los planes', () => {
     expect(catalog.byId.get('flexiones').primaryCategoryId).toBe('antagonistas');

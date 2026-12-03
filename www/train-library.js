@@ -306,16 +306,26 @@
   // queda el icono de la categoría: nunca se deduce una ruta a partir del id.
   const mediaSrcAttr = m => (m.assetPath ? `src="${esc(m.assetPath)}"` : m.storagePath ? `data-storage="${esc(m.storagePath)}"` : `src="${esc(m.externalUrl)}"`);
   const primaryImage = ex => K.verifiedMedia(ex).find(m => m.type === 'image') || null;
+  // Listas y tarjetas pequeñas usan la miniatura (thumbPath) si existe; si no carga, se cae a la imagen completa (data-full)
+  const thumbAttr = (m, small) => (small && m.assetPath && m.thumbPath && K.ASSET_RE.test(m.thumbPath)
+    ? `src="${esc(m.thumbPath)}" data-full="${esc(m.assetPath)}"` : mediaSrcAttr(m));
+  // Error de carga: primero reintenta con la imagen completa; si tampoco, retira la imagen y queda el icono
+  function onImgError(el, drop) {
+    el.addEventListener('error', function h() {
+      if (el.dataset.full && el.getAttribute('src') !== el.dataset.full) { const f = el.dataset.full; delete el.dataset.full; el.src = f; return; }
+      el.removeEventListener('error', h); drop();
+    });
+  }
   function thumbHTML(ex) {
     const img = primaryImage(ex);
     const icon = `<span class="xl-thumb-icon">${categoryIcon(ex.primaryCategoryId, 26)}</span>`;
-    return `<span class="xl-thumb${img ? ' has-img' : ''}" data-cat="${esc(ex.primaryCategoryId)}">${icon}${img ? `<img class="xl-thumb-img" ${mediaSrcAttr(img)} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
+    return `<span class="xl-thumb${img ? ' has-img' : ''}" data-cat="${esc(ex.primaryCategoryId)}">${icon}${img ? `<img class="xl-thumb-img" ${thumbAttr(img, true)} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
   }
   // Resuelve rutas de Storage de las miniaturas y retira las que no carguen (queda el icono)
   function hydrateThumbs(root) {
     root.querySelectorAll('.xl-thumb-img').forEach(el => {
       const drop = () => { const t = el.closest('.xl-thumb'); if (t) t.classList.remove('has-img'); el.remove(); };
-      el.addEventListener('error', drop, { once: true });
+      onImgError(el, drop);
       if (el.dataset.storage) {
         try { firebase.storage().ref(el.dataset.storage).getDownloadURL().then(url => { el.src = url; }, drop); } catch (_) { drop(); }
       }
@@ -539,7 +549,7 @@
   function heroBlock(ex) {
     const img = primaryImage(ex);
     if (!img) return fallbackHero(ex);
-    return `<div class="xg-media xl-hero-media" data-fallback="hero"><figure class="xg-media-item"><img class="xg-media-el" ${mediaSrcAttr(img)} alt="${esc(img.caption || ex.name)}" decoding="async" referrerpolicy="no-referrer"><figcaption>${esc(img.attribution)}</figcaption></figure></div>`;
+    return `<div class="xg-media xl-hero-media" data-fallback="hero"><figure class="xg-media-item"><img class="xg-media-el" ${mediaSrcAttr(img)} alt="${esc(img.caption || ex.name)}" decoding="async" referrerpolicy="no-referrer"><figcaption>${img.caption ? `${esc(img.caption)} · ` : ''}${esc(img.attribution)}</figcaption></figure></div>`;
   }
   // Secuencia de fases (inicio, medio, final…) para la pestaña Técnica; sin imágenes no ocupa espacio
   function phasesBlock(ex) {
@@ -896,6 +906,14 @@
       openDetail(exerciseId);
     },
     catalog: () => catalog,
+    // Ruta de la miniatura (o de la imagen) verificada de una ficha, o '' si no tiene: para el modo entrenador, que pinta la imagen como fondo
+    thumbFor(id) {
+      const ex = catalog ? catalog.byId.get(id) : null;
+      const img = ex ? primaryImage(ex) : null;
+      if (!img) return '';
+      const p = img.thumbPath && K.ASSET_RE.test(img.thumbPath) ? img.thumbPath : (img.assetPath || '');
+      return K.ASSET_RE.test(p) ? p : '';
+    },
     categoryIcon,
     // Arte de un ejercicio de plan para Entrena y la sesión guiada: imagen verificada de su ficha o, mientras no la haya,
     // un marcador con el color y el icono de su categoría. Nunca deduce rutas de imagen.
@@ -909,7 +927,7 @@
       const label = o.label && c ? `<span class="kx-art-label">${esc(catShort(c))}</span>` : '';
       return `<span class="kx-art cx-art--${esc(cat)}${img ? ' has-img' : ''}${o.cls ? ' ' + o.cls : ''}" data-cat="${esc(cat)}" aria-hidden="true">`
         + `<span class="kx-art-ph">${categoryIcon(cat, o.size || 24)}${label}</span>`
-        + (img ? `<img class="kx-art-img xl-thumb-img" ${mediaSrcAttr(img)} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : '')
+        + (img ? `<img class="kx-art-img xl-thumb-img" ${thumbAttr(img, !(o.cls && /session-media-art/.test(o.cls)))}${o.cls && /session-media-art/.test(o.cls) && typeof img.focusY === 'number' ? ` style="object-position:50% ${img.focusY}%"` : ''} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : '')
         + '</span>';
     },
     // Resuelve rutas de Storage y retira las imágenes que no carguen (queda el marcador)
@@ -919,7 +937,7 @@
         if (el.dataset.kxArt) return;
         el.dataset.kxArt = '1';
         const drop = () => { const t = el.closest('.kx-art'); if (t) t.classList.remove('has-img'); el.remove(); };
-        el.addEventListener('error', drop, { once: true });
+        onImgError(el, drop);
         if (el.dataset.storage) {
           try { firebase.storage().ref(el.dataset.storage).getDownloadURL().then(url => { el.src = url; }, drop); } catch (_) { drop(); }
         }

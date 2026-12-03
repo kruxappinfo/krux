@@ -153,7 +153,19 @@ describe('Service Worker: versión de caché y descarga de los JS protegidos', (
     }
     // v307→v308 (push en la web): además se admiten el SDK de mensajería en el precacheo y los listeners push/notificationclick
     const withoutPush = (x) => x.replace(" './vendor/firebase-9.23.0/firebase-messaging-compat.js',", '')
+      // v374→v375: las miniaturas de las fotos de ejercicios (assets/train/ex/*.thumb.webp) se precachean
+      .replace(/ '\.\/assets\/train\/ex\/[a-z0-9.-]+\.thumb\.webp',/g, '')
       .replace(/self\.addEventListener\('push'[\s\S]*$/, '');
-    expect(withoutPush(normalized)).toBe(withoutPush(a));
+    // v374→v375: './activity-ui.js' estaba DOS veces en la precarga y Cache.addAll rechaza duplicados (la precarga fallaba entera sin avisar); se quita la repetición
+    const noActivityDup = (x) => x.split(" './activity-ui.js',").join('');
+    expect(noActivityDup(withoutPush(normalized))).toBe(noActivityDup(withoutPush(a)));
+  });
+
+  it('la precarga no repite ninguna URL (Cache.addAll rechaza duplicados y deja la caché vacía) y todo lo precargado existe', () => {
+    const blk = SRC.slice(SRC.indexOf('const STATIC_ASSETS'), SRC.indexOf('];', SRC.indexOf('const STATIC_ASSETS')));
+    const urls = [...blk.matchAll(/'(\.\/[^']*)'/g)].map((m) => m[1]);
+    expect(urls.filter((u, i) => urls.indexOf(u) !== i)).toEqual([]);
+    const missing = urls.filter((u) => !fs.existsSync(path.join(ROOT, u.slice(2))));
+    expect(missing).toEqual([]);
   });
 });

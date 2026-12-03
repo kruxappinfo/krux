@@ -53,6 +53,14 @@ describe('Entrena fase 2: código y marcado', () => {
     expect(opened - closed).toBe(1);   // solo queda abierto el propio .train-content
   });
 
+  it('a 320 px los controles de la sesión se compactan para que «Empezar ya» quepa entero', () => {
+    const css = readFileSync(new URL('app_2.css', root), 'utf8');
+    const m = css.match(/@media \(max-width: 359px\) \{\s*\.session-timer-controls \{[^}]*grid-template-columns: 48px minmax\(0, 1fr\) 48px[^}]*\}[\s\S]*?\.session-main-btn \{[^}]*padding: 0 10px/);
+    expect(m).toBeTruthy();
+    expect(css).toMatch(/\.session-set-chip \{[^}]*white-space: nowrap/);      // la fila del cronómetro no parte «Serie x / y» ni «Manos libres»
+    expect(css).toMatch(/\.session-auto-btn \{[^}]*white-space: nowrap/);
+  });
+
   it('www/ es copia exacta de la raíz para los archivos de esta fase', () => {
     ['index.html', 'app_2.css', 'app_3.js', 'train-library.js'].forEach(f => expect(www(f) === readFileSync(new URL(f, root), 'utf8'), f).toBe(true));
   });

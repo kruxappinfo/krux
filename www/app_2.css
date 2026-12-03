@@ -27510,6 +27510,7 @@ body.session-open #confirm-modal.modal { z-index: 100010; }
   font-weight: 700;
   color: var(--tr-ink-2);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .session-timer-block.is-rest .session-set-chip { background: var(--tr-surface); }
 
@@ -27526,6 +27527,8 @@ body.session-open #confirm-modal.modal { z-index: 100010; }
   font: inherit;
   font-size: 0.75rem;
   font-weight: 700;
+  white-space: nowrap;
+  flex: none;
 }
 .session-auto-btn[aria-pressed="true"] { background: var(--tr-green-ink); border-color: var(--tr-green-ink); color: #fff; }
 
@@ -27533,6 +27536,8 @@ body.session-open #confirm-modal.modal { z-index: 100010; }
   font-size: 0.8125rem;
   font-weight: 700;
   color: var(--tr-green-ink);
+  min-width: 0;
+  text-align: center;
 }
 
 .session-ring-wrap {
@@ -28302,6 +28307,18 @@ body.session-open #confirm-modal.modal { z-index: 100010; }
   .session-screen.is-timing .session-stats { display: none; }
   .session-screen.is-timing .session-hero-body { margin: 6px 2px 8px; }
   .session-ring-wrap { width: min(124px, 38vw); }
+}
+/* Pantallas estrechas (320 px): botones laterales más compactos para que «Empezar ya» quepa entero */
+@media (max-width: 359px) {
+  .session-timer-controls { grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 8px; }
+  .session-round-ctrl { width: 48px; height: 48px; }
+  .session-main-btn { height: 52px; padding: 0 10px; gap: 6px; font-size: 0.9375rem; }
+  /* Fila superior del cronómetro: «Serie 1 / 1», fase y «Manos libres» en una sola línea */
+  .session-timer-top { gap: 6px; }
+  .session-set-chip { padding: 5px 8px; }
+  .session-timer-label { font-size: 0.75rem; line-height: 1.15; }
+  .session-auto-btn { padding: 0 8px; gap: 4px; }
+  .session-auto-btn svg { width: 12px; height: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .session-pause, .session-steps li, .session-media .kx-art { animation: none; transition: none; }

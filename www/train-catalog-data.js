@@ -5,7 +5,7 @@
 // Contenido orientativo de carácter general. Todas las fichas están marcadas como
 // «pendiente de revisión»: hasta que las revise una persona cualificada
 // (review.status = 'reviewed' con reviewedBy y reviewedAt) la app lo indica.
-// No contiene vídeos ni imágenes: media.items queda vacío hasta disponer de recursos propios o con licencia.
+// Multimedia: solo las fotografías propias del lote P1 (tabla MEDIA, al final); el resto queda con media.items vacío.
 // Para añadir una imagen cuando EXISTA el archivo: ver design/IMAGENES-EJERCICIOS.md (assetPath en assets/train/ex/,
 // fase y reviewStatus 'verified' solo tras revisarla). La biblioteca nunca deduce rutas a partir del id.
 (function (root) {
@@ -1287,6 +1287,60 @@
     if (EXTRA_ALIASES[e.id]) e.aliases = e.aliases.concat(EXTRA_ALIASES[e.id].filter(a => !e.aliases.includes(a)));
     e.source = 'catalog';
     if (NEW_IDS.includes(e.id)) e.autoSelect = false;
+  });
+
+  // ═══ MULTIMEDIA PROPIA (lote P1) ═══
+  // Fotografías de KRUX empaquetadas en assets/train/ex/. Solo se registra lo que tiene archivo y fue aprobado;
+  // la biblioteca no deduce rutas. Convención de nombres: <id>.webp (principal), <id>.<fase>.webp, <id>.thumb.webp (miniatura).
+  // id → { from?: ficha cuya foto comparte, fotos: [[fase, texto, focusY?]] }  (la primera es la principal; focusY = % de altura
+  // donde está lo importante, para recortes anchos como el banner de la sesión)
+  const MEDIA_ATTRIBUTION = 'Imagen KRUX generada con IA';
+  const MEDIA = {
+    'movilidad-caderas': { fotos: [['principal', 'Cuadrupedia con una rodilla abierta hacia fuera', 45]] },
+    'movilidad-tobillos': { fotos: [['principal', 'Rodilla hacia la pared con el talón en el suelo', 45]] },
+    'hollow-body': { fotos: [['principal', 'Zona lumbar pegada al suelo, hombros y piernas elevados', 62]] },
+    'sentadilla-bulgara': { fotos: [['principal', 'Fase baja con el pie trasero sobre el banco', 50]] },
+    'acondicionamiento-cardio': { fotos: [['principal', 'Carrera suave y relajada', 45]] },
+    'bloqueo-isometrico': { fotos: [['principal', 'Bloqueo a 90°', 32], ['medio', 'Bloqueo a 120°'], ['final', 'Bloqueo total: barbilla sobre la barra']] },
+    'calentamiento-progresivo': { fotos: [['principal', 'Círculos de brazos', 30]] },
+    'cambios-centro-gravedad': { fotos: [['principal', 'Después: cadera sobre el pie de apoyo', 40], ['inicio', 'Antes: cadera alejada de la pared']] },
+    'cambios-apoyo': { fotos: [['principal', 'Final: el segundo pie ocupa la presa', 40], ['medio', 'Mitad del cambio: los dos pies en la presa']] },
+    'movimientos-contacto': { fotos: [['principal', 'La mano toca la presa con suavidad', 40]] },
+    'circuito-4x4': { fotos: [['principal', 'Escalada fluida y controlada en bloque', 45]] },
+    'intervalos-pared': { from: 'circuito-4x4', fotos: [['principal', 'Escalada fluida y controlada en bloque', 45]] },
+    'movilidad-toracica': { fotos: [['principal', 'Rotación con el codo hacia el techo', 50]] },
+    'estiramiento-muneca': { fotos: [['principal', 'Dedos tirados hacia abajo con la otra mano', 50]] },
+    'plancha': { fotos: [['principal', 'Plancha sobre antebrazos, cuerpo recto', 65]] },
+    'l-sit': { fotos: [['principal', 'L-sit sobre paralelas bajas', 45]] },
+    'flexiones': { fotos: [['principal', 'Posición baja con el cuerpo recto', 70]] },
+    'control-hombro': { fotos: [['principal', 'Letra Y · brazos arriba', 28], ['medio', 'Letra T · brazos en cruz'], ['final', 'Letra W · codos doblados']] },
+    'suspension-lastrada': { fotos: [['principal', 'Colgado de la multipresa con lastre en el cinturón', 30]] },
+    'max-hang': { from: 'suspension-lastrada', fotos: [['principal', 'Colgado de la multipresa (en la foto, con lastre)', 30]] },
+    'precision-pies': { fotos: [['principal', 'Pie de gato colocado con precisión', 40]] },
+    'escalada-silenciosa': { from: 'precision-pies', fotos: [['principal', 'Pie de gato colocado con precisión', 40]] },
+    'practica-reposos': { fotos: [['principal', 'Brazo estirado y mano sacudida', 40]] },
+    'tension-corporal-pared': { fotos: [['principal', 'Cuerpo en línea con los pies pegados a la pared', 50]] },
+    'dominada-estricta': { fotos: [['principal', 'Barbilla sobre la barra', 25], ['inicio', 'Colgado con los hombros activos']] },
+    'equilibrio-pared': { fotos: [['principal', 'Poco peso en las manos', 40]] }
+  };
+  const PHASE_ORDER = { principal: 1, inicio: 2, medio: 3, final: 4, detalle: 5 };
+  EXERCISES.forEach(e => {
+    const m = MEDIA[e.id];
+    if (!m) return;
+    const base = m.from || e.id;
+    e.media = {
+      primaryMediaId: `${e.id}-principal`,
+      items: m.fotos.map(([phase, caption, focusY]) => {
+        const it = {
+          id: `${e.id}-${phase}`, type: 'image', phase, order: PHASE_ORDER[phase], caption,
+          assetPath: `assets/train/ex/${base}${phase === 'principal' ? '' : '.' + phase}.webp`,
+          attribution: MEDIA_ATTRIBUTION, reviewStatus: 'verified'
+        };
+        if (focusY != null) it.focusY = focusY;
+        if (phase === 'principal') it.thumbPath = `assets/train/ex/${base}.thumb.webp`;
+        return it;
+      })
+    };
   });
 
   const DATA = { schemaVersion: 1, categories: CATEGORIES, equipment: EQUIPMENT, exercises: EXERCISES };

@@ -1,8 +1,18 @@
 # Imágenes de los ejercicios de Entrena
 
 Guía para incorporar poco a poco las fotografías generadas con IA a la biblioteca de ejercicios
-(`train-catalog-data.js`, `train-library.js`). Hoy **ninguna ficha tiene imágenes registradas**:
-la biblioteca muestra el icono de la categoría.
+(`train-catalog-data.js`, `train-library.js`). Las fichas sin foto muestran el icono de la categoría.
+
+> **Estado (3-dic-2026): lote P1 integrado en el código, sin publicar.** 26 fichas con foto (30 archivos y 3 fichas que
+> comparten la de otra). Convenciones vigentes, que sustituyen a lo que sigue sobre 480×480 y JPG:
+> - Archivos en `assets/train/ex/`: `<id>.webp` (principal, 4:3, 1200×900), `<id>.<fase>.webp` (fases; 1:1 de 1024 o 4:3 según
+>   la original) y `<id>.thumb.webp` (miniatura cuadrada de 360×360, solo de la principal).
+> - El registro está en la tabla `MEDIA` al final de `train-catalog-data.js`: texto de cada foto, `focusY` (altura en % de lo
+>   importante, para el banner de la sesión) y `from` cuando una ficha usa la foto de otra.
+> - La atribución visible es «Imagen KRUX generada con IA».
+> - Originales y versiones descartadas: `~/krux-media/ejercicios/` (no se tocan). Copia previa a la integración:
+>   `~/krux-backups/p1-imagenes-20261203-1458/` y etiqueta local `pre-imagenes-p1`.
+> - Las 11 fotos antiguas `assets/train/ex/*.jpg` siguen ahí sin registrar: solo las usa el modo entrenador, que deduce la ruta.
 
 ## Cómo se muestra una imagen
 
