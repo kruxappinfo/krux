@@ -114,7 +114,7 @@
     sessFilter: 'all', sessions: [], sessShown: 5, gymSessions: [], gymSessShown: 5,
     thumbs: new Map(),
     climb: [], climbToken: 0,
-    cal: null,   // hoja «Ver más» de sesiones: { gym, y, m, day, q }
+    cal: { rock: null, gym: null },   // calendario de cada sección: { y, m, day }
   };
 
   // ── Helpers de datos ────────────────────────────────────────────────
@@ -987,50 +987,22 @@
   }
 
   // Roca (#ax-climb) y rocódromo (#ax-gym-climb) por separado; data-i es la posición en S.climb (lista completa).
-  // En la pestaña solo se ve la última; «Ver más» abre la hoja con el calendario y el buscador.
+  // Cada sección es un calendario mensual con un punto en los días con sesión: al tocar un día salen debajo sus
+  // sesiones y cada tarjeta abre el resumen completo.
   const climbOf = gym => S.climb.map((c, i) => [c, i]).filter(([c]) => (c.type === 'gym') === gym);
-  function renderClimbSessions() {
-    const draw = (id, gym, title) => {
-      const el = $(id);
-      if (!el) return;
-      const list = climbOf(gym);
-      if (!list.length) { el.innerHTML = ''; return; }   // sin sesiones no se muestra nada (no hay estado vacío engañoso)
-      el.innerHTML = `<div class="ax-bare-head"><h2 class="ax-h2 ax-h2--lg">${title}</h2></div>
-        ${moodTrendHTML(list)}
-        <div class="activity-list ax-sess-list">${climbCard(list[0][0], list[0][1])}</div>
-        ${list.length > 1 ? `<button type="button" class="ax-btn ax-btn--soft" data-ax="climb-all" data-gym="${gym ? 1 : 0}">Ver más <span class="ax-btn-count">${list.length - 1}</span></button>` : ''}`;
-    };
-    draw('ax-climb', false, 'Sesiones de escalada');
-    draw('ax-gym-climb', true, 'Sesiones en tiempo real');
-    if (S.cal && sheetEl && sheetEl.querySelector('.ax-cal')) renderClimbSheet();   // la hoja abierta se actualiza
-  }
-
-  // ── Hoja «Ver más»: calendario mensual con un punto en los días con sesión, sesiones del día y buscador ──
   const dayKey = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-  const normTxt = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-
-  function openClimbSheet(gym) {
-    const list = climbOf(gym);
-    const last = list.length ? new Date(list[0][0].startedAt) : new Date();
-    S.cal = { gym, y: last.getFullYear(), m: last.getMonth(), day: list.length ? dayKey(last) : null, q: '' };
-    const el = openSheet({
-      title: gym ? 'Sesiones en tiempo real' : 'Sesiones de escalada',
-      subtitle: plural(list.length, 'sesión', 'sesiones'),
-      html: `<div class="ax-cal" id="ax-cal"></div>
-        <div id="ax-cal-day"></div>
-        <div class="ax-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input type="search" id="ax-cal-q" placeholder="${gym ? 'Buscar rocódromo' : 'Buscar escuela'}" aria-label="${gym ? 'Buscar por rocódromo' : 'Buscar por escuela'}" autocomplete="off" enterkeyhint="search"></div>
-        <div id="ax-cal-all"></div>`,
-      onClose: () => { S.cal = null; }
-    });
-    el.querySelector('#ax-cal-q').addEventListener('input', e => { S.cal.q = e.target.value; renderClimbSheetList(); });
-    renderClimbSheet();
+  function calState(gym) {
+    const k = gym ? 'gym' : 'rock';
+    if (!S.cal[k]) {
+      const list = climbOf(gym);
+      const last = list.length ? new Date(list[0][0].startedAt) : new Date();
+      S.cal[k] = { y: last.getFullYear(), m: last.getMonth(), day: list.length ? dayKey(last) : null };
+    }
+    return S.cal[k];
   }
 
-  function renderClimbSheet() {
-    const C = S.cal, root = sheetEl;
-    if (!C || !root) return;
-    const list = climbOf(C.gym);
+  function calendarHTML(gym) {
+    const C = calState(gym), list = climbOf(gym), g = gym ? 1 : 0;
     const byDay = new Map();
     list.forEach(([c]) => { const k = dayKey(new Date(c.startedAt)); byDay.set(k, (byDay.get(k) || 0) + 1); });
     const first = new Date(C.y, C.m, 1), days = new Date(C.y, C.m + 1, 0).getDate();
@@ -1043,35 +1015,39 @@
       const k = `${C.y}-${C.m + 1}-${d}`, n = byDay.get(k) || 0;
       const label = `${d} de ${MONTHS_LONG[C.m]}${n ? `: ${plural(n, 'sesión', 'sesiones')}` : ''}`;
       cells.push(n
-        ? `<button type="button" class="ax-cal-day has-sess${C.day === k ? ' is-sel' : ''}${k === today ? ' is-today' : ''}" data-ax="cal-day" data-k="${k}" aria-pressed="${C.day === k}" aria-label="${esc(label)}">${d}<i aria-hidden="true"></i></button>`
-        : `<span class="ax-cal-day${k === today ? ' is-today' : ''}" aria-label="${esc(label)}">${d}</span>`);
+        ? `<button type="button" class="ax-cal-day has-sess${C.day === k ? ' is-sel' : ''}${k === today ? ' is-today' : ''}" data-ax="cal-day" data-gym="${g}" data-k="${k}" aria-pressed="${C.day === k}" aria-label="${esc(label)}">${d}<i aria-hidden="true"></i></button>`
+        : `<span class="ax-cal-day${k === today ? ' is-today' : ''}">${d}</span>`);
     }
     const earliest = list.length ? new Date(list[list.length - 1][0].startedAt) : new Date();
     const canPrev = C.y > earliest.getFullYear() || (C.y === earliest.getFullYear() && C.m > earliest.getMonth());
     const now = new Date(), canNext = C.y < now.getFullYear() || (C.y === now.getFullYear() && C.m < now.getMonth());
-    root.querySelector('#ax-cal').innerHTML = `<div class="ax-cal-head">
-        <button type="button" class="ax-icon-btn ax-cal-nav" data-ax="cal-move" data-v="-1" aria-label="Mes anterior"${canPrev ? '' : ' disabled'}>${ico('<path d="m15 18-6-6 6-6"/>', 20)}</button>
-        <div class="ax-cal-title"><h3>${cap(MONTHS_LONG[C.m])} ${C.y}</h3><small>${inMonth ? plural(inMonth, 'día entrenado', 'días entrenados') : 'Sin sesiones'}</small></div>
-        <button type="button" class="ax-icon-btn ax-cal-nav" data-ax="cal-move" data-v="1" aria-label="Mes siguiente"${canNext ? '' : ' disabled'}>${ico('<path d="m9 18 6-6-6-6"/>', 20)}</button>
-      </div>
-      <div class="ax-cal-week" aria-hidden="true">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(w => `<span>${w}</span>`).join('')}</div>
-      <div class="ax-cal-grid">${cells.join('')}</div>`;
     const sel = C.day ? list.filter(([c]) => dayKey(new Date(c.startedAt)) === C.day) : [];
-    const dayBox = root.querySelector('#ax-cal-day');
-    if (sel.length) {
-      const d = new Date(sel[0][0].startedAt);
-      dayBox.innerHTML = `<h3 class="ax-cal-sub">${d.getDate()} de ${MONTHS_LONG[d.getMonth()]}</h3><div class="activity-list ax-sess-list">${sel.map(([c, i]) => climbCard(c, i)).join('')}</div>`;
-    } else dayBox.innerHTML = `<p class="ax-cal-hint">Toca un día con punto para ver sus sesiones.</p>`;
-    renderClimbSheetList();
+    return `<div class="ax-cal">
+        <div class="ax-cal-head">
+          <button type="button" class="ax-icon-btn ax-cal-nav" data-ax="cal-move" data-gym="${g}" data-v="-1" aria-label="Mes anterior"${canPrev ? '' : ' disabled'}>${ico('<path d="m15 18-6-6 6-6"/>', 20)}</button>
+          <div class="ax-cal-title"><h3>${cap(MONTHS_LONG[C.m])} ${C.y}</h3><small>${inMonth ? plural(inMonth, 'día entrenado', 'días entrenados') : 'Sin sesiones este mes'}</small></div>
+          <button type="button" class="ax-icon-btn ax-cal-nav" data-ax="cal-move" data-gym="${g}" data-v="1" aria-label="Mes siguiente"${canNext ? '' : ' disabled'}>${ico('<path d="m9 18 6-6-6-6"/>', 20)}</button>
+        </div>
+        <div class="ax-cal-week" aria-hidden="true">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(w => `<span>${w}</span>`).join('')}</div>
+        <div class="ax-cal-grid">${cells.join('')}</div>
+      </div>
+      <div class="ax-cal-dayview" aria-live="polite">${sel.length
+        ? `<div class="activity-list ax-sess-list">${sel.map(([c, i]) => climbCard(c, i)).join('')}</div>`
+        : `<p class="ax-cal-hint">Toca un día con punto para ver su sesión.</p>`}</div>`;
   }
 
-  function renderClimbSheetList() {
-    const C = S.cal, box = sheetEl && sheetEl.querySelector('#ax-cal-all');
-    if (!C || !box) return;
-    const q = normTxt(C.q).trim();
-    const list = climbOf(C.gym).filter(([c]) => !q || normTxt(c.schoolName).includes(q));
-    box.innerHTML = `<h3 class="ax-cal-sub">${q ? plural(list.length, 'resultado', 'resultados') : 'Todas las sesiones'}</h3>`
-      + (list.length ? `<div class="activity-list ax-sess-list">${list.map(([c, i]) => climbCard(c, i)).join('')}</div>` : `<p class="ax-cal-hint">No hay sesiones en «${esc(C.q.trim())}».</p>`);
+  function renderClimbSessions() {
+    const draw = (id, gym, title) => {
+      const el = $(id);
+      if (!el) return;
+      const list = climbOf(gym);
+      if (!list.length) { el.innerHTML = ''; return; }   // sin sesiones no se muestra nada (no hay estado vacío engañoso)
+      el.innerHTML = `<div class="ax-bare-head"><h2 class="ax-h2 ax-h2--lg">${title}</h2></div>
+        ${calendarHTML(gym)}
+        ${moodTrendHTML(list)}`;
+    };
+    draw('ax-climb', false, 'Sesiones de escalada');
+    draw('ax-gym-climb', true, 'Sesiones en tiempo real');
   }
 
   async function loadClimbSessions() {
@@ -1080,6 +1056,8 @@
     try {
       const list = await KruxSession.list(50);
       if (token !== S.climbToken) return;
+      // Una sesión nueva lleva el calendario a su día
+      if ((list[0] && list[0].id) !== (S.climb[0] && S.climb[0].id)) S.cal = { rock: null, gym: null };
       S.climb = list;
     } catch (e) { return; }
     renderClimbSessions();
@@ -1213,10 +1191,9 @@
       case 'place-go': closeSheet(true); if (typeof _navigateToGymOnMap === 'function') _navigateToGymOnMap(t.dataset.school); break;
       case 'goto-map': if (typeof switchView === 'function') switchView('map-view'); break;
       case 'sess-open': sessionSheet(t.dataset.kind, parseInt(t.dataset.i, 10)); break;
-      case 'climb-open': if (t.closest('.ax-sheet-overlay')) { closeSheet(true); S.cal = null; } openClimbSession(S.climb[parseInt(t.dataset.i, 10)] && S.climb[parseInt(t.dataset.i, 10)].id); break;
-      case 'climb-all': openClimbSheet(t.dataset.gym === '1'); break;
-      case 'cal-move': if (S.cal) { const d = new Date(S.cal.y, S.cal.m + parseInt(v, 10), 1); S.cal.y = d.getFullYear(); S.cal.m = d.getMonth(); renderClimbSheet(); } break;
-      case 'cal-day': if (S.cal) { S.cal.day = S.cal.day === t.dataset.k ? null : t.dataset.k; renderClimbSheet(); } break;
+      case 'climb-open': openClimbSession(S.climb[parseInt(t.dataset.i, 10)] && S.climb[parseInt(t.dataset.i, 10)].id); break;
+      case 'cal-move': { const C = calState(t.dataset.gym === '1'), d = new Date(C.y, C.m + parseInt(v, 10), 1); C.y = d.getFullYear(); C.m = d.getMonth(); renderClimbSessions(); break; }
+      case 'cal-day': { const C = calState(t.dataset.gym === '1'); C.day = C.day === t.dataset.k ? null : t.dataset.k; renderClimbSessions(); break; }
       case 'sess-more': S.sessShown += 10; renderSessions(); break;
       case 'gsess-more': S.gymSessShown += 10; renderGymSessions(); break;
       case 'retry': if (typeof loadActivityData === 'function') { showLoading(); loadActivityData(); } break;
