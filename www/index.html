@@ -4135,7 +4135,7 @@
   <div id="session-modal" class="session-modal hidden" aria-modal="true" role="dialog" aria-labelledby="session-ex-name">
     <div class="session-screen" id="session-screen">
 
-      <!-- Barra superior: salir, sesión, pausa y finalizar; progreso de ejercicios -->
+      <!-- Barra superior sobre la foto: salir a un lado; pausa y finalizar al otro (el centro queda libre para la persona) -->
       <header class="session-hero">
         <div class="session-hero-bar">
           <button class="session-round-btn" id="session-close-btn" aria-label="Salir del entrenamiento">
@@ -4150,30 +4150,35 @@
             Finalizar
           </button>
         </div>
-        <div class="session-steps-wrap">
-          <ol class="session-steps" id="session-steps"></ol>
-          <span class="session-ex-counter" id="session-ex-counter"></span>
-        </div>
       </header>
 
       <!-- Un ejercicio por pantalla -->
       <div class="session-main">
-        <div class="session-media-wrap">
-          <div class="session-media" id="session-media" aria-hidden="true"></div>
-          <button type="button" class="xg-btn xg-btn--photo" id="session-guide-btn" data-guide="" hidden>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7M9 11h5"/></svg><span>Cómo hacerlo</span>
-          </button>
-        </div>
-
-        <div class="session-hero-body">
-          <h2 class="session-ex-name" id="session-ex-name" tabindex="-1"></h2>
-          <div class="session-ex-specs">
-            <span class="session-ex-detail" id="session-ex-detail"></span>
-            <span class="session-ex-rpe hidden" id="session-ex-rpe"></span>
+        <!-- Foto del ejercicio: casi a pantalla completa si la persona cabe en vertical; si no, franja apaisada -->
+        <div class="session-stage">
+          <div class="session-media-wrap">
+            <div class="session-media" id="session-media" aria-hidden="true"></div>
           </div>
-          <dl class="session-stats" id="session-stats" aria-hidden="true"></dl>
+          <div class="session-hero-body">
+            <div class="session-steps-wrap">
+              <ol class="session-steps" id="session-steps"></ol>
+              <span class="session-ex-counter" id="session-ex-counter"></span>
+            </div>
+            <div class="session-title-row">
+              <h2 class="session-ex-name" id="session-ex-name" tabindex="-1"></h2>
+              <button type="button" class="xg-btn xg-btn--icon session-guide-btn" id="session-guide-btn" data-guide="" aria-label="Cómo hacerlo" hidden>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7M9 11h5"/></svg><span>Cómo hacerlo</span>
+              </button>
+            </div>
+            <div class="session-ex-specs">
+              <span class="session-ex-detail" id="session-ex-detail"></span>
+              <dl class="session-stats" id="session-stats" aria-hidden="true"></dl>
+              <span class="session-ex-rpe hidden" id="session-ex-rpe"></span>
+            </div>
+          </div>
         </div>
 
+        <!-- Cronómetro lineal: tiempo grande, barra de progreso y series -->
         <section class="session-timer-block" id="session-timer-block" aria-label="Cronómetro">
           <div class="session-timer-top">
             <span class="session-set-chip" id="session-set-chip"></span>
@@ -4183,30 +4188,20 @@
               <span>Manos libres</span>
             </button>
           </div>
-          <div class="session-ring-wrap">
-            <svg viewBox="0 0 120 120" aria-hidden="true">
-              <circle class="session-ring-track" cx="60" cy="60" r="50" fill="none" stroke-width="6"/>
-              <circle id="session-ring-arc" cx="60" cy="60" r="50" fill="none" stroke-width="6"
-                stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314"
-                transform="rotate(-90 60 60)"/>
-            </svg>
-            <div class="session-ring-center" role="timer" aria-live="off">
-              <div class="session-ring-time" id="session-ring-time"></div>
-              <div class="session-ring-lbl" id="session-ring-lbl"></div>
-            </div>
+          <div class="session-clock" role="timer" aria-live="off">
+            <div class="session-ring-time" id="session-ring-time"></div>
+            <div class="session-ring-lbl" id="session-ring-lbl"></div>
           </div>
-          <div class="session-sets-row" id="session-sets-row" aria-hidden="true"></div>
-          <div class="session-timer-controls">
+          <div class="session-bar" aria-hidden="true"><span id="session-ring-arc" class="is-empty"></span></div>
+          <div class="session-timer-foot">
             <button class="session-round-ctrl" id="session-btn-reset" aria-label="Reiniciar cronómetro">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 .49-4.5"></path></svg>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 .49-4.5"></path></svg>
             </button>
-            <button class="session-main-btn" id="session-btn-main">
-              <span class="session-btn-icon" id="session-btn-icon"></span>
-              <span id="session-btn-label">Iniciar</span>
-            </button>
-            <button class="session-round-ctrl session-round-ctrl--done" id="session-btn-set" aria-label="Completar serie">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            </button>
+            <div class="session-sets-row" id="session-sets-row" aria-hidden="true"></div>
+            <div class="session-total">
+              <span class="session-foot-lbl">Total</span>
+              <span class="session-elapsed" id="session-elapsed">00:00:00</span>
+            </div>
           </div>
           <p class="session-sr-status" id="session-sr-status" aria-live="polite"></p>
         </section>
@@ -4248,23 +4243,23 @@
         </details>
       </div><!-- /session-main -->
 
-      <!-- Siguiente ejercicio y tiempo total -->
-      <footer class="session-footer">
-        <div class="session-total">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9.5 2.5h5"/></svg>
-          <div>
-            <span class="session-foot-lbl">Tiempo total</span>
-            <span class="session-elapsed" id="session-elapsed">00:00:00</span>
-          </div>
-        </div>
-        <button class="session-next" id="session-skip-btn">
+      <!-- Botonera flotante en pastilla: serie hecha, acción principal y siguiente ejercicio -->
+      <footer class="session-footer session-dock">
+        <button class="session-dock-btn" id="session-btn-set" aria-label="Completar serie">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          <span>Serie hecha</span>
+        </button>
+        <button class="session-main-btn" id="session-btn-main">
+          <span class="session-btn-icon" id="session-btn-icon"></span>
+          <span id="session-btn-label">Iniciar</span>
+        </button>
+        <button class="session-next session-dock-btn" id="session-skip-btn">
           <span class="session-next-art" id="session-next-art" aria-hidden="true"></span>
           <span class="session-next-text">
             <span class="session-foot-lbl" id="session-next-label">Siguiente</span>
             <span class="session-next-name" id="session-next-name"></span>
             <span class="session-next-spec" id="session-next-spec"></span>
           </span>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </button>
       </footer>
 

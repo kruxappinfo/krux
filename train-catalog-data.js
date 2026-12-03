@@ -1292,36 +1292,37 @@
   // ═══ MULTIMEDIA PROPIA (lote P1) ═══
   // Fotografías de KRUX empaquetadas en assets/train/ex/. Solo se registra lo que tiene archivo y fue aprobado;
   // la biblioteca no deduce rutas. Convención de nombres: <id>.webp (principal), <id>.<fase>.webp, <id>.thumb.webp (miniatura).
-  // id → { from?: ficha cuya foto comparte, fotos: [[fase, texto, focusY?]] }  (la primera es la principal; focusY = % de altura
-  // donde está lo importante, para recortes anchos como el banner de la sesión)
+  // id → { from?: ficha cuya foto comparte, vertical?: true, fotos: [[fase, texto, focusY?]] }  (la primera es la principal; focusY = % de altura
+  // donde está lo importante, para recortes anchos; vertical = la persona cabe en el recorte vertical de la sesión guiada,
+  // que entonces muestra la foto a pantalla casi completa)
   const MEDIA_ATTRIBUTION = 'Imagen KRUX generada con IA';
   const MEDIA = {
     'movilidad-caderas': { fotos: [['principal', 'Cuadrupedia con una rodilla abierta hacia fuera', 45]] },
     'movilidad-tobillos': { fotos: [['principal', 'Rodilla hacia la pared con el talón en el suelo', 45]] },
     'hollow-body': { fotos: [['principal', 'Zona lumbar pegada al suelo, hombros y piernas elevados', 62]] },
     'sentadilla-bulgara': { fotos: [['principal', 'Fase baja con el pie trasero sobre el banco', 50]] },
-    'acondicionamiento-cardio': { fotos: [['principal', 'Carrera suave y relajada', 45]] },
-    'bloqueo-isometrico': { fotos: [['principal', 'Bloqueo a 90°', 32], ['medio', 'Bloqueo a 120°'], ['final', 'Bloqueo total: barbilla sobre la barra']] },
+    'acondicionamiento-cardio': { vertical: true, fotos: [['principal', 'Carrera suave y relajada', 45]] },
+    'bloqueo-isometrico': { vertical: true, fotos: [['principal', 'Bloqueo a 90°', 32], ['medio', 'Bloqueo a 120°'], ['final', 'Bloqueo total: barbilla sobre la barra']] },
     'calentamiento-progresivo': { fotos: [['principal', 'Círculos de brazos', 30]] },
-    'cambios-centro-gravedad': { fotos: [['principal', 'Después: cadera sobre el pie de apoyo', 40], ['inicio', 'Antes: cadera alejada de la pared']] },
-    'cambios-apoyo': { fotos: [['principal', 'Final: el segundo pie ocupa la presa', 40], ['medio', 'Mitad del cambio: los dos pies en la presa']] },
-    'movimientos-contacto': { fotos: [['principal', 'La mano toca la presa con suavidad', 40]] },
-    'circuito-4x4': { fotos: [['principal', 'Escalada fluida y controlada en bloque', 45]] },
-    'intervalos-pared': { from: 'circuito-4x4', fotos: [['principal', 'Escalada fluida y controlada en bloque', 45]] },
+    'cambios-centro-gravedad': { vertical: true, fotos: [['principal', 'Después: cadera sobre el pie de apoyo', 40], ['inicio', 'Antes: cadera alejada de la pared']] },
+    'cambios-apoyo': { vertical: true, fotos: [['principal', 'Final: el segundo pie ocupa la presa', 40], ['medio', 'Mitad del cambio: los dos pies en la presa']] },
+    'movimientos-contacto': { vertical: true, fotos: [['principal', 'La mano toca la presa con suavidad', 40]] },
+    'circuito-4x4': { vertical: true, fotos: [['principal', 'Escalada fluida y controlada en bloque', 45]] },
+    'intervalos-pared': { vertical: true, from: 'circuito-4x4', fotos: [['principal', 'Escalada fluida y controlada en bloque', 45]] },
     'movilidad-toracica': { fotos: [['principal', 'Rotación con el codo hacia el techo', 50]] },
     'estiramiento-muneca': { fotos: [['principal', 'Dedos tirados hacia abajo con la otra mano', 50]] },
     'plancha': { fotos: [['principal', 'Plancha sobre antebrazos, cuerpo recto', 65]] },
     'l-sit': { fotos: [['principal', 'L-sit sobre paralelas bajas', 45]] },
     'flexiones': { fotos: [['principal', 'Posición baja con el cuerpo recto', 70]] },
-    'control-hombro': { fotos: [['principal', 'Letra Y · brazos arriba', 28], ['medio', 'Letra T · brazos en cruz'], ['final', 'Letra W · codos doblados']] },
-    'suspension-lastrada': { fotos: [['principal', 'Colgado de la multipresa con lastre en el cinturón', 30]] },
-    'max-hang': { from: 'suspension-lastrada', fotos: [['principal', 'Colgado de la multipresa (en la foto, con lastre)', 30]] },
-    'precision-pies': { fotos: [['principal', 'Pie de gato colocado con precisión', 40]] },
-    'escalada-silenciosa': { from: 'precision-pies', fotos: [['principal', 'Pie de gato colocado con precisión', 40]] },
-    'practica-reposos': { fotos: [['principal', 'Brazo estirado y mano sacudida', 40]] },
+    'control-hombro': { vertical: true, fotos: [['principal', 'Letra Y · brazos arriba', 28], ['medio', 'Letra T · brazos en cruz'], ['final', 'Letra W · codos doblados']] },
+    'suspension-lastrada': { vertical: true, fotos: [['principal', 'Colgado de la multipresa con lastre en el cinturón', 30]] },
+    'max-hang': { vertical: true, from: 'suspension-lastrada', fotos: [['principal', 'Colgado de la multipresa (en la foto, con lastre)', 30]] },
+    'precision-pies': { vertical: true, fotos: [['principal', 'Pie de gato colocado con precisión', 40]] },
+    'escalada-silenciosa': { vertical: true, from: 'precision-pies', fotos: [['principal', 'Pie de gato colocado con precisión', 40]] },
+    'practica-reposos': { vertical: true, fotos: [['principal', 'Brazo estirado y mano sacudida', 40]] },
     'tension-corporal-pared': { fotos: [['principal', 'Cuerpo en línea con los pies pegados a la pared', 50]] },
-    'dominada-estricta': { fotos: [['principal', 'Barbilla sobre la barra', 25], ['inicio', 'Colgado con los hombros activos']] },
-    'equilibrio-pared': { fotos: [['principal', 'Poco peso en las manos', 40]] }
+    'dominada-estricta': { vertical: true, fotos: [['principal', 'Barbilla sobre la barra', 25], ['inicio', 'Colgado con los hombros activos']] },
+    'equilibrio-pared': { vertical: true, fotos: [['principal', 'Poco peso en las manos', 40]] }
   };
   const PHASE_ORDER = { principal: 1, inicio: 2, medio: 3, final: 4, detalle: 5 };
   EXERCISES.forEach(e => {
@@ -1338,6 +1339,7 @@
         };
         if (focusY != null) it.focusY = focusY;
         if (phase === 'principal') it.thumbPath = `assets/train/ex/${base}.thumb.webp`;
+        if (phase === 'principal' && m.vertical) it.portraitCrop = true;
         return it;
       })
     };
