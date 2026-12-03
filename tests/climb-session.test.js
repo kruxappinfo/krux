@@ -809,3 +809,64 @@ describe('editar los ascensos de una sesión', () => {
     expect(w.notified).toHaveLength(0);
   });
 });
+
+describe('cómo te has sentido (registro psicológico de la sesión)', () => {
+  it('solo guarda campos conocidos; vacío equivale a no responder', () => {
+    const w = world(); const clean = w.get('kxsCleanMood');
+    expect(clean({}, 5)).toBeNull();
+    expect(clean({ overall: 0, tags: ['inventada'], note: '   ' }, 5)).toBeNull();
+    expect(clean({ overall: 4, fear: 9, energy: '3', tags: ['miedo', 'miedo', 'x', 'calma'], note: 'y'.repeat(800), secreto: 1 }, 7))
+      .toEqual({ v: 1, overall: 4, energy: 3, confidence: 0, fear: 0, focus: 0, tags: ['miedo', 'calma'], note: 'y'.repeat(500), at: 7 });
+  });
+
+  it('tendencia: medias de las últimas sesiones con registro, emociones más repetidas y serie en orden', () => {
+    const w = world(); const trend = w.get('kxsMoodTrend');
+    const m = (overall, fear, tags) => ({ v: 1, overall, energy: 0, confidence: 0, fear, focus: 0, tags, note: '' });
+    const t = trend([
+      { id: 'c', startedAt: 3, mood: m(5, 1, ['disfrute', 'calma']) },
+      { id: 'x', startedAt: 2.5, mood: null },
+      { id: 'b', startedAt: 2, mood: m(2, 4, ['miedo', 'disfrute']) },
+      { id: 'a', startedAt: 1, mood: m(4, 0, ['disfrute']) }
+    ]);
+    expect(t.count).toBe(3);
+    expect(t.avg).toMatchObject({ overall: 3.7, fear: 2.5, energy: null });
+    expect(t.tags[0]).toEqual(['disfrute', 3]);
+    expect(t.series.map(p => p.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('sugiere un contenido de Entrena › Mental según lo anotado', () => {
+    const w = world(); const sug = w.get('kxsMoodSuggestion');
+    expect(sug({ tags: ['bloqueo', 'miedo'] })).toBe('m08-protocolo-ante-un-bloqueo');
+    expect(sug({ tags: [], fear: 5 })).toBe('m05-respiracion-ante-el-miedo');
+    expect(sug({ tags: ['frustracion'] })).toBe('f02-ficha-de-analisis-de-un-intento');
+    expect(sug({ tags: ['disfrute'], focus: 4, confidence: 4 })).toBeNull();
+  });
+
+  it('al cerrar la sesión sin conexión se guarda en el móvil y se sube con la sesión', async () => {
+    const w = world(); const K = w.get('KruxSession');
+    await K.init({ uid: 'u1' });
+    await K.start({ type: 'gym', schoolId: 'roco-1', schoolName: 'Sharma' });
+    w.online = false;
+    const item = await K.finish();
+    expect(K.setMood(item, { overall: 4, tags: ['calma'] })).toMatchObject({ overall: 4, tags: ['calma'] });
+    expect((await K.list())[0].mood).toMatchObject({ overall: 4 });
+    w.online = true;
+    await K.flush();
+    expect(w.store.get(`users/u1/climb_sessions/${item.session.id}`).mood).toMatchObject({ overall: 4, tags: ['calma'] });
+  });
+
+  it('desde el historial (ya subida): se anota, se corrige y se borra con la cola', async () => {
+    const w = world(); const K = w.get('KruxSession');
+    await K.init({ uid: 'u1' });
+    const item = { session: { id: 'old', status: 'finished', startedAt: 1 }, entries: [] };
+    w.online = false;
+    K.setMood(item, { overall: 2, fear: 5 });
+    w.online = true;
+    await K.flush();
+    expect(w.store.get('users/u1/climb_sessions/old').mood).toMatchObject({ overall: 2, fear: 5 });
+    K.setMood(item, {});
+    await K.flush();
+    expect(w.store.get('users/u1/climb_sessions/old').mood).toBeNull();
+    expect(K.setMood({ session: { id: 'act', status: 'active' } }, { overall: 3 })).toBeNull();   // solo sesiones cerradas
+  });
+});

@@ -36895,3 +36895,62 @@ button.kxs-entry-main:focus-visible { outline: 2px solid var(--kx-forest); outli
 @media (prefers-reduced-motion: reduce) {
   #session-ring-arc { transition: none; }
 }
+
+/* ============================================
+   SESIONES DE ESCALADA · CÓMO TE HAS SENTIDO (dic-2026)
+   Formulario al finalizar, tarjeta del resumen y evolución en Actividad
+   ============================================ */
+.kxs-face { flex: none; color: var(--kx-ink-3); }
+.kxs-face--1, .kxs-face--2 { color: var(--kx-coral-ink); }
+.kxs-face--4, .kxs-face--5 { color: var(--kx-forest); }
+
+.kxs-mood-faces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.kxs-mood-opt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 48px; padding: 8px 2px; border: 1.5px solid var(--kx-line); border-radius: 14px; background: var(--kx-bg); color: var(--kx-ink); font: inherit; font-size: var(--kx-fs-caption); font-weight: 600; line-height: 1.15; text-align: center; cursor: pointer; box-shadow: none; transform: none; transition: background var(--kx-dur-fast) var(--kx-ease), border-color var(--kx-dur-fast) var(--kx-ease); }
+.kxs-mood-opt span { overflow-wrap: anywhere; }
+.kxs-mood-opt:hover { background: var(--kx-stone-hover); transform: none; box-shadow: none; }
+.kxs-mood-opt:focus-visible, .kxs-mood-tag:focus-visible, .kxs-mood-add:focus-visible, .kxs-mood-tip:focus-visible, .ax-mood-day:focus-visible { outline: 2px solid var(--kx-forest); outline-offset: 2px; }
+.kxs-mood-opt[aria-checked="true"] { border-color: var(--kx-forest); background: var(--kx-sage-soft); font-weight: 800; }
+
+.kxs-mood-scale .kxs-label { margin-bottom: 6px; }
+.kxs-mood-dots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.kxs-mood-dots .kxs-mood-opt { min-height: 44px; padding: 0; font-size: var(--kx-fs-body); font-variant-numeric: tabular-nums; }
+.kxs-mood-dots .kxs-mood-opt[aria-checked="true"] { background: var(--kx-forest); border-color: var(--kx-forest); color: #fff; }
+.kxs-mood-ends { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; color: var(--kx-ink-3); font-size: var(--kx-fs-caption); }
+
+.kxs-mood-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.kxs-mood-tag { min-height: 40px; padding: 0 14px; border: 1.5px solid var(--kx-line); border-radius: 999px; background: var(--kx-bg); color: var(--kx-ink); font: inherit; font-size: var(--kx-fs-meta); font-weight: 600; cursor: pointer; box-shadow: none; transform: none; }
+.kxs-mood-tag:hover { background: var(--kx-stone-hover); transform: none; box-shadow: none; }
+.kxs-mood-tag[aria-pressed="true"] { border-color: var(--kx-forest); background: var(--kx-forest); color: #fff; }
+
+/* Tarjeta del resumen */
+.kxs-mood-add { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 12px; padding: 14px 14px 14px 16px; border: 1.5px dashed var(--kx-line); border-radius: 18px; background: var(--kx-bg); color: var(--kx-ink); font: inherit; text-align: left; cursor: pointer; box-shadow: none; transform: none; }
+.kxs-mood-add:hover { background: var(--kx-stone-hover); transform: none; box-shadow: none; }
+.kxs-mood-add-ic { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--kx-sage-soft); }
+.kxs-mood-add .kxs-type-text, .kxs-mood-tip .kxs-type-text { flex: 1; min-width: 0; }
+.kxs-mood-card { margin: 0 0 12px; padding: 16px; border-radius: 18px; background: var(--kx-stone-card); }
+.kxs-mood-overall { display: flex; align-items: center; gap: 10px; margin: 6px 0 4px; font-size: var(--kx-fs-lead, 1.125rem); }
+.kxs-mood-bars { display: grid; gap: 8px; margin: 12px 0 0; }
+.kxs-mood-bars > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.kxs-mood-bars dt { color: var(--kx-ink-2); font-size: var(--kx-fs-meta); font-weight: 600; }
+.kxs-mood-bars dd { display: flex; align-items: center; gap: 8px; margin: 0; }
+.kxs-mood-bars dd b { min-width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; font-size: var(--kx-fs-meta); }
+.kxs-mood-meter { display: inline-flex; gap: 3px; }
+.kxs-mood-meter i { width: 16px; height: 8px; border-radius: 4px; background: var(--kx-line); }
+.kxs-mood-meter i.is-on { background: var(--kx-forest); }
+.kxs-mood-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
+.kxs-mood-chips span { padding: 4px 10px; border-radius: 999px; background: var(--kx-bg); color: var(--kx-ink); font-size: var(--kx-fs-caption); font-weight: 600; }
+.kxs-mood-note { margin: 12px 0 0; color: var(--kx-ink); font-size: var(--kx-fs-meta); line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.kxs-mood-tip { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 14px; padding: 12px 14px; min-height: 44px; border: 0; border-radius: 14px; background: var(--kx-bg); color: var(--kx-ink); font: inherit; text-align: left; cursor: pointer; box-shadow: none; transform: none; }
+.kxs-mood-tip:hover { background: var(--kx-stone-hover); transform: none; box-shadow: none; }
+
+/* Actividad: evolución */
+#activity-view .ax-mood { margin: 4px 0 16px; padding: 16px; border-radius: 18px; background: var(--kx-stone-card); }
+#activity-view .ax-mood-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+#activity-view .ax-mood-head h3 { margin: 0; font-size: var(--kx-fs-body); font-weight: 700; color: var(--kx-ink); }
+#activity-view .ax-mood-head small { color: var(--kx-ink-3); font-size: var(--kx-fs-caption); }
+#activity-view .ax-mood-days { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 -4px; padding: 0 4px; }
+#activity-view .ax-mood-days::-webkit-scrollbar { display: none; }
+#activity-view .ax-mood-day { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 44px; min-height: 52px; padding: 4px 2px; border: 0; border-radius: 12px; background: transparent; color: var(--kx-ink-3); font: inherit; cursor: pointer; }
+#activity-view .ax-mood-day:hover { background: var(--kx-stone-hover); }
+#activity-view .ax-mood-day small { font-size: 0.6875rem; white-space: nowrap; }
+@media (max-width: 359px) { .kxs-mood-faces .kxs-mood-opt span { font-size: 0.6875rem; } }
