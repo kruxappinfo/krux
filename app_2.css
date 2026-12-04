@@ -37242,3 +37242,6 @@ body.session-open #ex-library-modal { z-index: 100020; }
 
 /* Hoy, Plan y Progreso: el contenido llega hasta encima de la barra inferior (flotante en iPhone) */
 #train-view.cxh-on .train-content { padding-bottom: calc(var(--kx-nav-h, 64px) + 40px + env(safe-area-inset-bottom, 0px)); }
+
+/* Entrena: la vista acaba sobre la barra inferior flotante y lo que queda detrás era el blanco del contenedor (franja blanca). Con Entrena abierto, el contenedor toma el fondo cálido. */
+.content:has(> #train-view.active) { background: var(--kx-chalk, #F7F6F0); }
