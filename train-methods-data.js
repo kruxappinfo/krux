@@ -256,8 +256,6 @@
     if (!m) return { ok: false, blockers: ['metodo-desconocido'] };
     const c = ctx || {};
     const blockers = [];
-    if (c.age == null) blockers.push('falta-edad');
-    else if (c.age < MIN_AGE) blockers.push('menor');
     if (!c.experience) blockers.push('falta-experiencia');
     else if (rank(EXPERIENCE_ORDER, c.experience) < rank(EXPERIENCE_ORDER, MIN_EXPERIENCE)) blockers.push('poca-experiencia');
     const items = (c.limits && c.limits.items) || [];

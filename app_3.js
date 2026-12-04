@@ -18539,6 +18539,7 @@ const KruxTrainStore = (() => {
     if (Number(e.distanceM) > 0) out.distanceM = Math.min(5000, int(e.distanceM));
     if (Number(e.recoverySec) > 0) out.recoverySec = Math.min(1800, int(e.recoverySec));
     if (typeof e.tempo === 'string' && /^\d{1,2}(-\d{1,2}){1,3}$/.test(e.tempo)) out.tempo = e.tempo;
+    if (['calentamiento', 'fisico', 'escalada', 'calma'].includes(e.block)) out.block = e.block;
     return out;
   }
 
@@ -19342,8 +19343,12 @@ function trFmtWork(ex) {
   return `${ex.sets} series`;
 }
 
-// Duración aproximada: trabajo (≈3 s por repetición) + descansos entre series
+// Duración aproximada: trabajo + descansos entre series. Con la biblioteca cargada, los intentos de los ejercicios en pared
+// cuentan lo que dura cada uno (KruxExercises.estimateMinutes con el catálogo); si no, ≈3 s por repetición.
 function trEstimateMinutes(exercises) {
+  const W = typeof window !== 'undefined' ? window : {};
+  const X = W.KruxExercises, cat = W.KruxLibrary && W.KruxLibrary.catalog && W.KruxLibrary.catalog();
+  if (X && X.estimateMinutes && cat) return X.estimateMinutes(exercises || [], cat);
   const sec = exercises.reduce((acc, ex) => {
     const work = ex.workSec > 0 ? ex.workSec : (ex.reps || 0) * 3;
     return acc + ex.sets * work + Math.max(0, ex.sets - 1) * (ex.restSec || 0);
@@ -20512,7 +20517,8 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
   function renderExercise() {
     const ex = EXERCISES()[exIdx];
     const total = EXERCISES().length;
-    $('session-ex-counter').textContent = `Ejercicio ${exIdx + 1} de ${total}`;
+    const blockName = { calentamiento: 'Calentamiento', fisico: 'Bloque físico', escalada: 'Bloque de escalada', calma: 'Vuelta a la calma' }[ex.block];
+    $('session-ex-counter').textContent = `${blockName ? blockName + ' · ' : ''}Ejercicio ${exIdx + 1} de ${total}`;
     $('session-ex-name').textContent = ex.name;
     // Espacio para la fotografía del ejercicio: la imagen verificada de su ficha o, mientras no exista,
     // un marcador con el color y el icono de su categoría

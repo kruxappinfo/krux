@@ -81,6 +81,7 @@
       schemaVersion: 1, contentVersion: 1,
       abilities: o.ab, bodyAreas: o.body, movementPatterns: o.pat, climbingDisciplines: o.disc || ['general'],
       trainingContexts: o.ctx, technicalLevel: o.tl, physicalDemand: o.pd, durationMin: o.min,
+      ...(o.repSec ? { repSec: o.repSec } : {}),
       instructions: {
         setup: o.setup,
         executionSteps: o.steps.map((s, i) => ({ order: i + 1, title: s[0], description: s[1] })),
@@ -464,6 +465,61 @@
     rel: { alt: [['trabajo-proyecto', 'Trabajar un proyecto completo.']] }
   });
 
+  // — Bloque de escalada de la sesión (fichas R: la segunda mitad de la sesión se escala) —
+  // repSec = segundos que lleva cada intento o vuelta; sirve para calcular cuánto dura el ejercicio.
+  ex('piramide-bloque', 'Pirámide de grados en bloque', 'resistencia', {
+    al: ['pirámide de grados', 'pirámide de bloques', 'pirámide', 'escalera de grados', 'pyramid'],
+    desc: 'Encadenar bloques subiendo de grado desde dos por debajo del tuyo hasta uno por encima.',
+    purpose: 'Acumular intentos de calidad cerca de tu límite, con el volumen justo y una regla clara para cuando fallas.',
+    ab: ['fuerza-maxima', 'tecnica'], body: ['dedos', 'antebrazo', 'espalda', 'core'], pat: ['locomocion'], disc: ['bloque'], ctx: ['principal'],
+    tl: 1, pd: 2, min: 30, eq: ['rocodromo'], repSec: 90,
+    setup: 'Elige los bloques antes de empezar: dos de dos grados por debajo del tuyo, dos de un grado por debajo, uno de tu grado y uno de un grado más.',
+    steps: [['Empieza abajo', 'Escala los bloques de dos grados menos que el tuyo. Sirven para entrar en calor con calidad.'], ['Sube un escalón', 'Pasa a los de un grado menos y después a los de tu grado.'], ['Prueba el de arriba', 'Intenta el bloque de un grado más. Descansa entre intentos lo que marca la serie.'], ['Si fallas, baja', 'Si no encadenas un bloque, baja un grado y encadena dos de ese grado antes de volver a subir.']],
+    br: 'Respira antes de cada intento y en los reposos.',
+    cues: ['Cada intento, con intención', 'Descansa de verdad entre bloques'],
+    mis: [['Intentar el bloque difícil sin descansar', 'Respeta el descanso: el objetivo es la calidad, no acumular caídas.'], ['Saltarse la regla de bajar', 'Si fallas, baja y encadena dos: así sumas volumen sin quemarte.']],
+    done: ['Todos los escalones completados o bajados según la regla', 'Movimientos controlados hasta el final'],
+    stop: [DOLOR, 'Dolor en dedos u hombros al tirar.', 'Caídas sin control por cansancio.'],
+    notes: 'Cada serie es un escalón de la pirámide; los intentos son los bloques que encadenas en ese escalón.',
+    rx: [P('sets', 5, 3, 8, 1, 'Escalones'), P('attempts', 2, 1, 4, 1, 'Bloques por escalón'), P('restDurationSeconds', 180, 60, 420, 15), P('rpeTarget', 8, 0, 10, 1)],
+    rel: { alt: [['piramide-vias', 'La misma idea en vías.']], rel: [['trabajo-proyecto', 'Intentos al límite en un solo bloque.']] }
+  });
+  ex('piramide-vias', 'Pirámide de grados en vía', 'resistencia', {
+    al: ['pirámide de vías', 'pirámide en vía', 'escalera de grados en vía'],
+    desc: 'Escalar vías subiendo de grado desde dos por debajo del tuyo hasta uno por encima.',
+    purpose: 'Sumar vías cerca de tu grado con una progresión clara y una regla para cuando fallas.',
+    ab: ['resistencia', 'tecnica'], body: ['antebrazo', 'espalda', 'piernas'], pat: ['locomocion'], disc: ['deportiva'], ctx: ['principal'],
+    tl: 1, pd: 2, min: 40, eq: ['rocodromo'], repSec: 360,
+    setup: 'Elige las vías antes de empezar: una de dos grados menos que el tuyo, una de un grado menos, una de tu grado y una de un grado más.',
+    steps: [['Empieza abajo', 'Escala la vía de dos grados menos para entrar con buena técnica.'], ['Sube un escalón', 'Sigue con la de un grado menos y después con la de tu grado.'], ['Intenta la de arriba', 'Prueba la vía de un grado más con todo el descanso.'], ['Si fallas, baja', 'Si caes, baja un grado y haz dos vías de ese grado antes de volver a subir.']],
+    br: 'Respira en cada reposo de la vía y entre vías.',
+    cues: ['Cada vía, a encadenar', 'Descanso completo entre vías'],
+    mis: [['Ir directo a la vía difícil', 'Los escalones de abajo preparan la de arriba.']],
+    done: ['Todos los escalones completados o bajados según la regla'],
+    stop: [DOLOR, 'Mareo o cansancio que rompe la técnica de seguridad.'],
+    notes: 'Cada serie es un escalón de la pirámide: una vía, o dos si tuviste que bajar.',
+    rx: [P('sets', 4, 2, 6, 1, 'Escalones'), P('attempts', 1, 1, 3, 1, 'Vías por escalón'), P('restDurationSeconds', 300, 120, 600, 30), P('rpeTarget', 8, 0, 10, 1)],
+    rel: { alt: [['piramide-bloque', 'La misma idea en bloque.']] }
+  });
+  ex('vueltas-encadenadas', 'Vueltas encadenadas en vía', 'resistencia', {
+    al: ['doble vuelta', 'vueltas seguidas', 'subir y volver a subir', 'laps', 'vía doble'],
+    desc: 'Escalar una vía, bajar y volver a subirla enseguida; después, descanso corto y otra ronda.',
+    purpose: 'Entrenar la resistencia de fuerza: seguir escalando bien con el antebrazo cargado.',
+    ab: ['resistencia'], body: ['antebrazo', 'espalda', 'core'], pat: ['locomocion'], disc: ['deportiva'], ctx: ['principal'],
+    tl: 1, pd: 3, min: 30, eq: ['rocodromo'], repSec: 240,
+    setup: 'Una vía que encadenes con seguridad, uno o dos grados por debajo del tuyo. Con autobloqueante o con alguien que te asegure atento.',
+    steps: [['Primera vuelta', 'Escala la vía a buen ritmo, sin pararte en los reposos más de lo necesario.'], ['Bajas y vuelves a subir', 'Al llegar al suelo, vuelve a empezar enseguida, sin soltar la cuerda.'], ['Descansa', 'Al terminar las vueltas de la ronda, descansa lo indicado.'], ['Repite la ronda', 'Completa las rondas previstas.']],
+    br: 'Respira largo en los reposos de la vía.',
+    cues: ['Ritmo constante', 'Pies precisos aunque estés cargado'],
+    mis: [['Elegir una vía demasiado dura', 'Debe salir también con el antebrazo cargado.'], ['Descansar en el suelo entre vueltas', 'La segunda vuelta empieza enseguida.']],
+    done: ['Todas las rondas completadas sin caídas'],
+    stop: [DOLOR, 'Pérdida de control que haga insegura la escalada.'],
+    notes: 'Cada serie es una ronda; los intentos son las vueltas seguidas a la vía.',
+    rx: [P('sets', 4, 2, 6, 1, 'Rondas'), P('attempts', 2, 2, 4, 1, 'Vueltas seguidas'), P('restDurationSeconds', 60, 60, 600, 15), P('rpeTarget', 8, 0, 10, 1)],
+    rel: { reg: [['arc', 'Menos intensidad, más tiempo.']], alt: [['circuito-4x4', 'La misma idea en bloque.']] },
+    minLevel: 2
+  });
+
   // ═══ 5. PIERNAS Y TRABAJO DE PIES ═══
   ex('sentadilla-una-pierna-goma', 'Sentadilla a una pierna con goma', 'piernas', {
     al: ['sentadilla a una pierna', 'sentadilla unilateral con goma', 'sentadilla con goma'],
@@ -815,6 +871,51 @@
     rx: RX.mobility(1, 120, 0),
     rel: { rel: [['vuelta-calma', 'Cierre de la sesión.']] }
   });
+  // Calentamiento de la sesión por bloques (C: W3 dos fases; general y después específica)
+  ex('calentamiento-articular', 'Calentamiento articular', 'movilidad', {
+    al: ['movilidad articular', 'calentamiento general', 'rueda articular', 'activación de poleas', 'activación de dedos'],
+    desc: 'Movilidad de todo el cuerpo de abajo arriba, terminando por manos, dedos y cuello.',
+    purpose: 'Subir la temperatura y preparar las articulaciones y los tendones de los dedos antes de cargar.',
+    ab: ['movilidad'], body: ['tobillos', 'piernas', 'caderas', 'hombros', 'antebrazo', 'dedos'], pat: ['dinamico'], disc: ['general'], ctx: ['calentamiento'],
+    tl: 1, pd: 1, min: 10, eq: ['peso-corporal'],
+    setup: 'Un espacio libre. Cada movimiento, unas 10 veces por lado, suave y sin rebotes.',
+    steps: [
+      ['Tobillos', 'Giros de tobillo hacia los dos lados y rodilla adelante sin levantar el talón.'],
+      ['Piernas y cadera', 'Balanceos de pierna adelante y atrás y hacia los lados; círculos de cadera y aperturas de rodilla hacia fuera.'],
+      ['Brazos y hombros', 'Círculos de brazos hacia delante y hacia atrás, y aperturas con los brazos estirados.'],
+      ['Muñecas y manos', 'Círculos de muñeca y flexión y extensión suaves con la mano abierta.'],
+      ['Poleas y falanges', 'Abre y cierra el puño, cierra solo las dos últimas falanges con la mano estirada y desliza cada dedo hacia la palma. Sin tirar de ellos.'],
+      ['Cuello', 'Inclina la cabeza hacia cada hombro y gírala despacio a los dos lados, sin círculos bruscos.']
+    ],
+    br: 'Respiración tranquila y continua.',
+    cues: ['De abajo arriba', 'Rango cómodo, sin forzar'],
+    mis: [['Ir con prisa', 'Hazlo despacio: la idea es entrar en calor, no cansarse.'], ['Estirar los dedos tirando de ellos', 'Los dedos se activan moviéndolos, no estirándolos con la otra mano.']],
+    done: ['Todo el cuerpo movido sin molestias', 'Manos y dedos calientes'],
+    stop: [DOLOR],
+    rx: [P('sets', 1, 1, 2), P('workDurationSeconds', 600, 180, 1200, 60), P('restDurationSeconds', 0, 0, 60, 5)],
+    rel: { rel: [['calentamiento-especifico', 'Después, la parte específica.']] }
+  });
+  ex('calentamiento-especifico', 'Calentamiento específico de dedos', 'movilidad', {
+    al: ['calentamiento de dedos', 'rampa de calentamiento', 'calentar dedos', 'subir carga'],
+    desc: 'Cargar los dedos poco a poco antes de las suspensiones o de escalar duro.',
+    purpose: 'Llegar al trabajo fuerte con los dedos preparados: la última serie del calentamiento marca la carga del día.',
+    ab: ['movilidad', 'fuerza-maxima'], body: ['dedos', 'antebrazo'], pat: ['isometrico', 'locomocion'], disc: ['general'], ctx: ['calentamiento'],
+    tl: 1, pd: 1, min: 5, eq: ['peso-corporal'], eqo: ['multipresa', 'rocodromo'],
+    setup: 'En la multipresa, con un canto grande; o en la pared, con bloques muy fáciles.',
+    steps: [
+      ['Muy suave', 'Dos suspensiones cortas en un canto grande con los pies apoyados, o dos bloques muy fáciles.'],
+      ['Algo más', 'Dos suspensiones de unos 10 segundos a la mitad de tu esfuerzo, o bloques algo más difíciles.'],
+      ['Casi como el trabajo', 'Una o dos series parecidas a las del entrenamiento, pero sin llegar a su intensidad.'],
+      ['Ajusta', 'Si notas los dedos fríos o con molestias, repite el paso anterior antes de seguir.']
+    ],
+    br: 'Respira con normalidad.',
+    cues: ['Sube poco a poco', 'Sin llegar al fallo'],
+    mis: [['Empezar fuerte', 'Las primeras series tienen que ser fáciles.'], ['Cansarse calentando', 'Es una rampa, no una serie más.']],
+    done: ['Dedos calientes y sin molestias'],
+    stop: [DOLOR, 'Molestia en una polea o en una articulación de los dedos.'],
+    rx: [P('sets', 1, 1, 2), P('workDurationSeconds', 300, 120, 900, 60), P('restDurationSeconds', 0, 0, 60, 5)],
+    rel: { rel: [['calentamiento-articular', 'Va después de la parte general.']] }
+  });
   ex('vuelta-calma', 'Vuelta a la calma', 'movilidad', {
     al: ['enfriamiento', 'cool down', 'recuperación', 'estiramientos finales'],
     desc: 'Cierre suave de la sesión con movimientos tranquilos y respiración.',
@@ -825,7 +926,7 @@
     steps: [['Baja el ritmo', 'Camina o escala muy suave durante unos minutos.'], ['Estira con suavidad', 'Antebrazos, hombros y piernas sin forzar.'], ['Respira', 'Respiraciones profundas hasta recuperar el ritmo.']],
     mis: [['Estirar con dolor', 'Busca una tensión suave y mantenida.']],
     done: ['Ritmo cardíaco normalizado'], stop: [DOLOR],
-    rx: RX.mobility(1, 60, 0),
+    rx: [P('sets', 1, 1, 2), P('workDurationSeconds', 300, 60, 900, 60), P('restDurationSeconds', 0, 0, 60, 5)],
     rel: { rel: [['estiramiento-muneca', 'Estiramiento de antebrazo.']] }
   });
   ex('estiramiento-muneca', 'Estiramiento de muñecas', 'movilidad', {
@@ -924,6 +1025,12 @@
     rel: { alt: [['arc', 'Resistencia específica en pared.']] }
   });
 
+
+  // Segundos por intento o repetición de los ejercicios en pared (para calcular su duración; sin dato se cuentan 3 s por repetición)
+  const REP_SEC = {
+    'circuito-4x4': 50, 'repeticion-secciones': 40, 'equilibrio-pared': 30, 'cambios-centro-gravedad': 30, 'practica-reposos': 120,
+    'trabajo-proyecto': 60, 'movimientos-contacto': 20, 'dino': 20, 'cambios-apoyo': 20
+  };
 
   // ═══ AMPLIACIÓN DE LA BIBLIOTECA (fichas nuevas) ═══
   // Entran con autoSelect: false — se ven en la biblioteca y se pueden añadir a un plan a mano, pero los generadores
@@ -1195,6 +1302,9 @@
     'arc': ['continua', 'resistencia', ['flexores-antebrazo'], ['dorsal', 'gemelos'], 'Intensidad baja: un ligero bombeo, nunca hasta el fallo.', 'En la pared con agarres cómodos.', 'Bajas al terminar el tiempo sin llegar a la congestión.'],
     'travesias-continuas': ['continua', 'resistencia', ['flexores-antebrazo'], ['dorsal', 'gemelos'], 'Ritmo que puedas mantener todo el bloque sin descansar.', 'En la pared, al inicio de la travesía.', 'Al final de la travesía, bajando con control.'],
     'circuito-4x4': ['intervalos', 'resistencia', ['flexores-antebrazo', 'dorsal'], ['abdominales'], 'Bloques que puedas encadenar en la primera ronda; la última debe costar.', 'Al pie del primer bloque, preparado.', 'Al terminar la cuarta ronda, descansa por completo.'],
+    'piramide-bloque': ['intervalos', 'resistencia', ['flexores-antebrazo', 'dorsal'], ['abdominales', 'biceps'], 'Los escalones de abajo, cómodos; el de arriba, un reto que a veces sale y a veces no.', 'Al pie del primer bloque, con los bloques ya elegidos.', 'Tras el último escalón, descanso y vuelta a la calma.'],
+    'piramide-vias': ['intervalos', 'resistencia', ['flexores-antebrazo', 'dorsal'], ['gemelos', 'abdominales'], 'Las vías de abajo, a vista o casi; la de arriba, al límite.', 'Encordado al pie de la primera vía, con las vías ya elegidas.', 'Tras la última vía, descanso y vuelta a la calma.'],
+    'vueltas-encadenadas': ['intervalos', 'resistencia', ['flexores-antebrazo', 'dorsal'], ['abdominales'], 'Una vía que salga también cargado; la segunda vuelta debe costar.', 'Encordado al pie de la vía.', 'En el suelo tras la última vuelta de la ronda.'],
     'intervalos-pared': ['intervalos', 'resistencia', ['flexores-antebrazo', 'dorsal'], ['abdominales'], 'Esfuerzo alto en el trabajo y descanso completo según el tiempo marcado.', 'En la pared, listo para el intervalo.', 'Bajas al terminar el tiempo de trabajo.'],
     'repeticion-secciones': ['intervalos', 'resistencia', ['flexores-antebrazo'], ['dorsal'], 'Repite la sección mientras la ejecución siga siendo limpia.', 'Al inicio de la sección elegida.', 'Al final de la sección, bajando o descansando.'],
     'sentadilla-una-pierna-goma': ['unilateral', 'fuerza', ['cuadriceps', 'gluteos'], ['aductores', 'gemelos'], RIR2, 'De pie sobre una pierna con la goma sujeta.', 'De pie de nuevo con la rodilla estirada y estable.'],
@@ -1223,6 +1333,8 @@
     'movilidad-caderas': ['movilidad', 'movilidad', ['aductores', 'gluteos'], ['flexores-cadera'], EASY, 'En el suelo o de pie, cadera relajada.', 'Posición neutra tras la apertura.'],
     'movilidad-toracica': ['movilidad', 'movilidad', ['trapecio'], ['oblicuos'], EASY, 'A cuatro patas o tumbado de lado.', 'Tronco neutro tras la rotación.'],
     'calentamiento-progresivo': ['calentamiento', 'movilidad', ['flexores-antebrazo', 'dorsal'], ['cuadriceps'], 'De muy suave a moderado; nunca llegues cansado al bloque principal.', 'En reposo, antes de empezar a moverte.', 'Listo para el ejercicio principal, sin fatiga.'],
+    'calentamiento-articular': ['calentamiento', 'movilidad', ['flexores-antebrazo'], ['cuadriceps', 'gluteos'], EASY, 'De pie, con espacio para mover brazos y piernas.', 'Todo el cuerpo caliente, de los tobillos al cuello.'],
+    'calentamiento-especifico': ['calentamiento', 'movilidad', ['flexores-antebrazo'], ['dorsal'], 'De muy fácil a casi la intensidad del entrenamiento, sin llegar al fallo.', 'Ante la multipresa o la pared, ya con el calentamiento general hecho.', 'Dedos calientes y listos para la primera serie.'],
     'vuelta-calma': ['recuperacion', 'movilidad', ['flexores-antebrazo'], [], EASY, 'Al terminar la parte intensa de la sesión.', 'Respiración tranquila y pulso bajo.'],
     'estiramiento-muneca': ['recuperacion', 'movilidad', ['flexores-antebrazo', 'extensores-antebrazo'], [], EASY, 'Brazo estirado al frente, palma arriba o abajo.', 'Brazo relajado tras mantener el estiramiento.'],
     'sentadilla': ['bilateral', 'fuerza', ['cuadriceps', 'gluteos'], ['aductores', 'lumbares'], RIR2, 'De pie, pies a la anchura de los hombros.', 'De pie de nuevo con caderas y rodillas extendidas.'],
@@ -1285,6 +1397,7 @@
       e.categoryIds = MOVES[e.id].slice();
     }
     if (EXTRA_ALIASES[e.id]) e.aliases = e.aliases.concat(EXTRA_ALIASES[e.id].filter(a => !e.aliases.includes(a)));
+    if (REP_SEC[e.id] && !e.repSec) e.repSec = REP_SEC[e.id];
     e.source = 'catalog';
     if (NEW_IDS.includes(e.id)) e.autoSelect = false;
   });
