@@ -862,9 +862,10 @@
   // Sesiones por bloques (KruxRecommender: campo block de cada ejercicio) → sus cuatro partes. Sesiones sin block (planes
   // antiguos o hechos a mano): se deduce el calentamiento y la vuelta a la calma por los ejercicios de movilidad de los extremos.
   const BLOCK_PARTS = [['calentamiento', 'warm', 'Calentamiento'], ['fisico', 'main', 'Bloque físico'], ['escalada', 'wall', 'Bloque de escalada'], ['calma', 'cool', 'Vuelta a la calma']];
-  function sessionBlocks(exs) {
+  const KIND_MAIN = { movilidad: 'Movilidad', flexibilidad: 'Flexibilidad', gimnasio: 'Gimnasio' };
+  function sessionBlocks(exs, kind) {
     if (exs.length && exs.every(e => BLOCK_PARTS.some(p => p[0] === e.block))) {
-      return BLOCK_PARTS.map(([id, key, name]) => ({ key, name, items: exs.filter(e => e.block === id) })).filter(x => x.items.length);
+      return BLOCK_PARTS.map(([id, key, name]) => ({ key, name: key === 'main' && KIND_MAIN[kind] ? KIND_MAIN[kind] : name, items: exs.filter(e => e.block === id) })).filter(x => x.items.length);
     }
     const cat = libCat();
     const catEx = it => { const g = window.KruxGuide ? window.KruxGuide.idFor(it) : null; return cat && g ? cat.byId.get(g) : null; };
@@ -928,7 +929,7 @@
       pseudo: true, kind: 'session', id: 'plan-' + (sess.id || sess.name), focus, title: sess.name, objective: fc ? fc.name : (plan.name || 'Sesión'),
       minutes: typeof trEstimateMinutes === 'function' ? trEstimateMinutes(exs) : 0, level: X && lvl ? X.LEVEL_LABELS[lvl] : '', demand: X && dem ? X.DEMAND_LABELS[dem] : '',
       equipment: eq, reason: '', safety: null, soft: false, practice: null, dayName: DAYS[sess.day] || '',
-      session: { name: sess.name, exercises: exs }, _sess: sess, _plan: plan
+      session: { name: sess.name, exercises: exs, kind: sess.kind }, _sess: sess, _plan: plan
     };
   }
   function openPlanSession(sessId) {
@@ -951,7 +952,7 @@
   function recScreen() {
     const i = view.pseudo || (recs && recs.items.find(x => x.id === view.id));
     if (!i) return shell({ title: 'Entrenamiento', close: true, body: '<div class="pe-card"><p class="xl-text">Esta propuesta ya no está disponible.</p></div>' });
-    const exs = i.session.exercises, blocks = sessionBlocks(exs), tab = view.tab;
+    const exs = i.session.exercises, blocks = sessionBlocks(exs, i.session.kind), tab = view.tab;
     const practice = i.practice && profile ? (PR.practices(profile).find(p => p.key === i.practice) || {}).label : '';
     const tabs = [['resumen', 'Resumen'], ['ejercicios', 'Ejercicios'], ['consejos', 'Consejos']];
     let body = '';
@@ -965,7 +966,7 @@
         <ul class="cx-d-facts">${facts.map(f => `<li><span>${esc(f[0])}</span><b>${esc(f[1])}</b></li>`).join('')}</ul>
         <section class="cx-d-card"><h3 class="cx-d-h">Estructura de la sesión</h3>
           <ul class="cx-blocks">${blocks.map(b => `<li class="cx-block cx-block--${b.key}"><span class="cx-block-ic">${BLOCK_ICON[b.key]}</span><b>${esc(b.name)}</b><span>~${minutesOf(b.items)} min</span></li>`).join('')}</ul></section>
-        ${main ? `<section class="cx-d-card"><h3 class="cx-d-h">${main.key === 'main' && blocks.some(b => b.key === 'wall') ? 'Bloque físico' : 'Ejercicios principales'}</h3><div class="cx-ex-list">${main.items.map(exCard).join('')}</div></section>` : ''}`;
+        ${main ? `<section class="cx-d-card"><h3 class="cx-d-h">${main.key === 'main' && blocks.some(b => b.key === 'wall') ? 'Bloque físico' : main.key === 'main' && KIND_MAIN[i.session.kind] ? main.name : 'Ejercicios principales'}</h3><div class="cx-ex-list">${main.items.map(exCard).join('')}</div></section>` : ''}`;
     } else if (tab === 'ejercicios') {
       body = blocks.map(b => `<section class="cx-d-sec"><h3 class="cx-d-h">${esc(b.name)} <span>· ~${minutesOf(b.items)} min</span></h3><div class="cx-ex-list">${b.items.map(exCard).join('')}</div></section>`).join('')
         + '<p class="cx-d-foot">Pulsa un ejercicio para ver cómo se hace. La prescripción es la base del catálogo: subir la carga es decisión tuya.</p>';

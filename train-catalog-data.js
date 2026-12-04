@@ -1272,6 +1272,70 @@
     rel: { rel: [['dino', 'Potencia aplicada en pared.']], reg: [['sentadilla', 'Fuerza base antes de saltar.']] }
   });
 
+  // — Flexibilidad (día de flexibilidad de la semana; R7, R9). Entran con autoSelect: false: solo las elige el generador de semanas. —
+  const FLEX_RX = () => [P('sets', 3, 1, 4), P('workDurationSeconds', 45, 15, 120, 5), P('restDurationSeconds', 15, 0, 60, 5)];
+  const FLEX_WARN = 'Estira hasta una tensión suave y mantenida, nunca hasta el dolor, y sin rebotes.';
+  exNew('flexibilidad-cadera', 'Flexibilidad de cadera (apertura)', 'movilidad', {
+    al: ['rana', 'mariposa', 'apertura de piernas', 'estiramiento de aductores', 'frog'],
+    desc: 'Abrir las rodillas hacia fuera y llevar la cadera atrás, manteniendo la postura unos segundos.',
+    purpose: 'Ganar rango de apertura de cadera para pasos altos, laterales y para llevar el cuerpo cerca de la pared.',
+    ab: ['movilidad'], body: ['caderas', 'piernas'], pat: ['isometrico'], disc: ['general'], ctx: ['recuperacion', 'principal'],
+    tl: 1, pd: 1, min: 8, eq: ['peso-corporal'],
+    setup: 'En cuadrupedia sobre una superficie blanda, con las rodillas separadas más que los hombros.',
+    steps: [['Abre las rodillas', 'Separa las rodillas hasta notar el estiramiento por dentro del muslo.'], ['Lleva la cadera atrás', 'Manda la cadera hacia los talones sin arquear la zona lumbar.'], ['Mantén y respira', 'Aguanta el tiempo marcado con respiración lenta y suelta un poco más en cada espiración.']],
+    br: 'Espira despacio para soltar la tensión.',
+    cues: ['Espalda larga', 'Tensión suave, sin dolor'],
+    mis: [['Forzar la apertura', 'Reduce el rango hasta que sea cómodo.'], ['Arquear la zona lumbar', 'Mantén la espalda larga y la pelvis neutra.']],
+    done: ['Tiempo completo con tensión suave'], stop: [DOLOR, 'Pinchazo en la ingle o en la rodilla.'],
+    warn: [FLEX_WARN], rx: FLEX_RX(),
+    rel: { rel: [['movilidad-caderas', 'Versión dinámica, para el calentamiento.'], ['pie-alto-pared', 'Aplicación directa en pasos altos.']] }
+  });
+  exNew('flexibilidad-isquios', 'Flexibilidad de isquios y gemelos', 'movilidad', {
+    al: ['estiramiento de isquiotibiales', 'estiramiento de gemelos', 'isquios', 'estiramiento de piernas'],
+    desc: 'Estirar la parte de atrás de los muslos y las pantorrillas con la pierna extendida.',
+    purpose: 'Mejorar la elevación de la pierna y la posición de talón, y aliviar la carga de las piernas tras entrenar.',
+    ab: ['movilidad'], body: ['piernas', 'caderas'], pat: ['isometrico', 'unilateral'], disc: ['general'], ctx: ['recuperacion', 'principal'],
+    tl: 1, pd: 1, min: 8, eq: ['peso-corporal'],
+    setup: 'Sentado en el suelo con una pierna estirada y la otra doblada, o de pie con el talón apoyado en un escalón bajo.',
+    steps: [['Estira la pierna', 'Mantén la rodilla casi extendida y el pie con los dedos hacia ti.'], ['Inclínate desde la cadera', 'Lleva el pecho hacia el muslo con la espalda larga, sin encorvarla.'], ['Mantén y cambia', 'Aguanta el tiempo marcado y repite con la otra pierna.']],
+    br: 'Respira lento; espira al inclinarte un poco más.',
+    cues: ['Espalda larga', 'Tensión suave en la parte de atrás del muslo'],
+    mis: [['Encorvar la espalda', 'Inclínate desde la cadera, aunque llegues menos lejos.'], ['Rebotar', 'Mantén la posición quieta.']],
+    done: ['Tiempo completo con tensión suave'], stop: [DOLOR, 'Dolor en la parte alta del muslo o formigueo en la pierna.'],
+    warn: [FLEX_WARN], rx: FLEX_RX(),
+    rel: { rel: [['flexibilidad-cadera', 'Apertura de cadera.'], ['pie-alto-pared', 'Aplicación directa en pasos altos.']] }
+  });
+  exNew('flexibilidad-pecho-hombros', 'Flexibilidad de pecho y hombros', 'movilidad', {
+    al: ['estiramiento de pectoral', 'estiramiento de pecho', 'apertura de pecho', 'estiramiento en puerta', 'hombros cerrados'],
+    desc: 'Abrir el pecho y la parte delantera del hombro apoyando el antebrazo en una pared o marco.',
+    purpose: 'Compensar la postura de hombros cerrados que da tirar mucho, y mantener el rango por encima de la cabeza.',
+    ab: ['movilidad'], body: ['hombros', 'espalda'], pat: ['isometrico'], disc: ['general'], ctx: ['recuperacion', 'principal'],
+    tl: 1, pd: 1, min: 6, eq: ['peso-corporal'],
+    setup: 'De pie junto a una pared o un marco de puerta, con el antebrazo apoyado a la altura del hombro o algo más alto.',
+    steps: [['Apoya el brazo', 'Codo doblado a 90° y antebrazo apoyado en la pared.'], ['Gira el cuerpo', 'Da un paso adelante y gira el pecho hacia el lado contrario hasta notar el estiramiento delante del hombro.'], ['Mantén y cambia', 'Aguanta el tiempo marcado y repite con el otro brazo.']],
+    br: 'Respiración lenta y profunda hacia el pecho.',
+    cues: ['Hombro lejos de la oreja', 'Sin dolor en la parte delantera del hombro'],
+    mis: [['Encoger el hombro', 'Mantén el hombro bajo y alejado de la oreja.']],
+    done: ['Tiempo completo con tensión suave'], stop: [DOLOR, 'Pinchazo en el hombro o formigueo en el brazo.'],
+    warn: [FLEX_WARN, 'Si tienes molestias de hombro, empieza con el brazo más bajo y un rango corto.'], rx: FLEX_RX(),
+    rel: { rel: [['movilidad-hombros', 'Versión dinámica con pica o goma.'], ['movilidad-toracica', 'La espalda alta condiciona el hombro.']] }
+  });
+  exNew('pie-alto-pared', 'Pie alto en pared', 'movilidad', {
+    al: ['elevación de pie', 'foot raise', 'pie alto', 'talón alto', 'subir el pie'],
+    desc: 'Subir el pie a la pared lo más alto que puedas con el cuerpo cerca, sin perder el equilibrio ni la postura.',
+    purpose: 'Entrenar y medir la movilidad de cadera que se usa en pasos altos y talones.',
+    ab: ['movilidad', 'control-corporal'], body: ['caderas', 'piernas'], pat: ['unilateral', 'dinamico'], disc: ['bloque', 'deportiva'], ctx: ['principal', 'recuperacion'],
+    tl: 1, pd: 1, min: 8, eq: ['peso-corporal'], eqo: ['rocodromo'], eqn: 'Una pared con marcas de altura, o un escalón y un rotulador.',
+    setup: 'De cara a la pared, a unos 20 cm, con las manos apoyadas para el equilibrio.',
+    steps: [['Sube el pie', 'Lleva un pie a la pared lo más alto que puedas, con la rodilla hacia fuera.'], ['Acerca la cadera', 'Sin perder el apoyo del otro pie, empuja la cadera hacia la pared.'], ['Mantén y baja', 'Aguanta el tiempo marcado, baja con control y cambia de pierna.']],
+    br: 'Respira con normalidad, sin aguantar el aire.',
+    cues: ['Cadera cerca de la pared', 'Anota hasta dónde llegas para ver tu evolución'],
+    mis: [['Girar el tronco para llegar más alto', 'Mantén el pecho de cara a la pared.'], ['Forzar el rango', 'Sube solo hasta donde mantengas el control.']],
+    done: ['Tiempo completo y con control en ambas piernas'], stop: [DOLOR, 'Pinchazo en la cadera o la ingle.'],
+    warn: [FLEX_WARN], rx: [P('sets', 3, 1, 4), P('workDurationSeconds', 20, 10, 60, 5), P('restDurationSeconds', 15, 0, 60, 5)],
+    rel: { rel: [['flexibilidad-cadera', 'Apertura de cadera.'], ['movilidad-caderas', 'Versión dinámica, para el calentamiento.']] }
+  });
+
   // ═══ DATOS DE BIBLIOTECA PARA TODAS LAS FICHAS ═══
   // id: [subcategoría, tipo, músculos principales, secundarios, nota de intensidad, posición inicial, posición final]
   // La intensidad nunca es una carga universal: se expresa con margen de esfuerzo (RPE o repeticiones en reserva).
@@ -1355,6 +1419,10 @@
     'rueda-abdominal': ['antiextension', 'fuerza', ['abdominales'], ['dorsal', 'serrato', 'oblicuos'], RIR2, 'De rodillas, manos en la rueda bajo los hombros y pelvis metida.', 'De vuelta a las rodillas tras el recorrido controlado.'],
     'peso-muerto-rumano': ['bilateral', 'fuerza', ['isquiotibiales', 'gluteos'], ['lumbares', 'trapecio'], RIR2, 'De pie con la carga delante de los muslos y las rodillas algo flexionadas.', 'Erguido de nuevo, cadera extendida.'],
     'protraccion-escapular': ['escapulas', 'estabilidad', ['serrato'], ['pectoral', 'deltoides-anterior'], EASY, 'Plancha alta con los brazos estirados y las manos bajo los hombros.', 'Escápulas separadas y vuelta controlada.'],
+    'flexibilidad-cadera': ['movilidad', 'movilidad', ['aductores', 'flexores-cadera'], ['gluteos'], EASY, 'En cuadrupedia con las rodillas separadas más que los hombros.', 'Cadera atrás y rodillas abiertas, con tensión suave.'],
+    'flexibilidad-isquios': ['movilidad', 'movilidad', ['isquiotibiales', 'gemelos'], ['gluteos'], EASY, 'Sentado con una pierna estirada y el pie con los dedos hacia ti.', 'Pecho hacia el muslo con la espalda larga.'],
+    'flexibilidad-pecho-hombros': ['movilidad', 'movilidad', ['pectoral', 'deltoides-anterior'], ['biceps'], EASY, 'De pie junto a una pared, con el antebrazo apoyado a la altura del hombro.', 'Pecho girado hacia fuera con tensión suave delante del hombro.'],
+    'pie-alto-pared': ['movilidad', 'movilidad', ['flexores-cadera', 'aductores'], ['gluteos', 'isquiotibiales'], EASY, 'De cara a la pared, a unos 20 cm, con las manos apoyadas.', 'Pie arriba en la pared con la cadera cerca y la pierna de apoyo estable.'],
     'movilidad-hombros': ['hombro', 'movilidad', ['deltoides-anterior', 'pectoral'], ['manguito-rotador', 'dorsal'], EASY, 'De pie con la pica o la goma agarrada muy ancha delante del cuerpo.', 'Pica de nuevo delante tras el recorrido completo.'],
     'estabilidad-muneca': ['muneca', 'estabilidad', ['flexores-antebrazo', 'extensores-antebrazo'], [], EASY, 'Antebrazo apoyado en el muslo y la muñeca libre con la palanca.', 'Muñeca en posición neutra tras cada giro.'],
     'lanzamiento-balon': ['cuerpo-entero', 'potencia', ['abdominales', 'dorsal'], ['gluteos', 'cuadriceps', 'triceps'], MAXV, 'Balón sobre la cabeza o al pecho, piernas preparadas.', 'Balón lanzado y cuerpo estable, listo para recogerlo.'],

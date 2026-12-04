@@ -177,11 +177,12 @@
     traccion:    ['dedos', 'traccion', 'traccion', 'core', 'antagonistas'],
     potencia:    ['dedos', 'potencia', 'traccion', 'core', 'antagonistas'],
     resistencia: ['dedos', 'traccion', 'core', 'antagonistas'],
+    gimnasio:    ['general', 'general', 'antagonistas', 'antagonistas', 'core'],
     general:     ['dedos', 'general', 'general', 'core', 'antagonistas'],
     piernas:     ['piernas', 'piernas', 'core', 'antagonistas'],
     tecnica:     ['core', 'antagonistas', 'piernas']
   };
-  const FOCUS_ABILITY = { dedos: 'fuerza-maxima', traccion: 'fuerza-maxima', general: 'fuerza-maxima', potencia: 'potencia', resistencia: 'resistencia', piernas: 'fuerza-maxima', tecnica: 'tecnica' };
+  const FOCUS_ABILITY = { gimnasio: 'fuerza-maxima', dedos: 'fuerza-maxima', traccion: 'fuerza-maxima', general: 'fuerza-maxima', potencia: 'potencia', resistencia: 'resistencia', piernas: 'fuerza-maxima', tecnica: 'tecnica' };
   // Ejercicios del bloque de escalada por tipo de sesión, en orden de preferencia (R4, R5)
   const WALL_DRILLS = {
     fuerza:      ['piramide-bloque', 'piramide-vias', 'trabajo-proyecto', 'movimientos-contacto'],
@@ -253,7 +254,7 @@
       if (zones.length && blockedZones(ex, zones).length) { excluded.add(ex.id); return false; }
       return true;
     };
-    const hasWall = arr(equipment).includes('rocodromo');
+    const hasWall = arr(equipment).includes('rocodromo') && !ctx.noWall;
     const budget = sessionBudget(minutes, focusKey, hasWall);
     const picked = new Set();
     const make = (ex, block) => { picked.add(ex.id); const it = X.planItemFromExercise(ex); it._ex = ex; it.block = block; return it; };
@@ -406,6 +407,69 @@
   const PLAN_NAME = { grado: 'Mejorar mi grado', fuerza: 'Ganar fuerza', resistencia: 'Resistencia', tecnica: 'Técnica', competicion: 'Competición', forma: 'En forma' };
   const WEEK_DAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
   const SPREAD = { 1: [2], 2: [1, 4], 3: [0, 2, 4] };                         // índices de día: nunca dos sesiones seguidas
+
+  // ── Semana completa (R7, R8) ────────────────────────────────────────
+  // Los días fuertes son los de siempre (separados 48 h, S1). Los días libres entre semana se rellenan con sesiones de apoyo que no
+  // suman fatiga de dedos: gimnasio (fuerza general y antagonistas, solo con material de gimnasio), movilidad y flexibilidad. El fin
+  // de semana queda para escalar en roca. Un ciclo son 4 semanas con los mismos ejercicios y 1 de descarga (S6, H12).
+  const SUPPORT_NAME = { movilidad: 'Movilidad', flexibilidad: 'Flexibilidad', gimnasio: 'Gimnasio y antagonistas' };
+  const SUPPORT_MAX_MIN = { movilidad: 30, flexibilidad: 30, gimnasio: 75 };
+  const SUPPORT_WHY = {
+    movilidad: 'Día de movilidad: recuperas y mantienes el rango sin sumar fatiga',
+    flexibilidad: 'Día de flexibilidad: apoyo para pasos altos y talones (no promete subir de grado)',
+    gimnasio: 'Día de gimnasio: fuerza general y antagonistas, lejos de los días de dedos'
+  };
+  const SUPPORT_DRILLS = {
+    movilidad: ['movilidad-tobillos', 'movilidad-caderas', 'movilidad-toracica', 'movilidad-hombros', 'estiramiento-muneca'],
+    flexibilidad: ['flexibilidad-cadera', 'flexibilidad-isquios', 'flexibilidad-pecho-hombros', 'pie-alto-pared', 'estiramiento-muneca']
+  };
+  const SUPPORT_SETS = 3, SUPPORT_HOLD_S = 45, SUPPORT_REST_S = 15;     // 3 × 45 s con 15 s de pausa por ejercicio
+  const GYM_EQUIPMENT = ['pesas', 'maquinas'];
+  const CYCLE_LOAD_WEEKS = 4, CYCLE_WEEKS = CYCLE_LOAD_WEEKS + 1;
+  const GYM_WARM_S = 8 * 60;
+  const WEEKDAYS = 5;                                                     // L–V; el fin de semana se deja para la roca
+
+  function placeSupport(strongIdx, kinds) {
+    const taken = new Set(strongIdx), out = {};
+    kinds.forEach(kind => {
+      let best = -1, bestScore = -Infinity;
+      for (let d = 0; d < WEEKDAYS; d++) {
+        if (taken.has(d)) continue;
+        const dist = Math.min(7, ...[...taken].map(t => Math.abs(t - d)));
+        let score = dist * 10;
+        if (kind === 'gimnasio' && strongIdx.includes(d + 1)) score -= 5;   // nada de gimnasio el día antes de un día fuerte
+        if (kind === 'movilidad' && strongIdx.includes(d - 1)) score += 3;  // la movilidad va bien el día después
+        if (score > bestScore) { bestScore = score; best = d; }
+      }
+      if (best >= 0) { taken.add(best); out[kind] = best; }
+    });
+    return out;
+  }
+
+  function buildSupportDay(kind, ctx) {
+    const { catalog, X, level, minutes, equipment, zones, cap, hist } = ctx;
+    if (kind === 'gimnasio') {
+      const g = buildBlockSession('gimnasio', { ...ctx, minutes: Math.min(minutes, SUPPORT_MAX_MIN.gimnasio), noWall: true, practice: null });
+      g.items.forEach(it => { if (it.block === 'calentamiento') it.workSec = Math.min(it.workSec, GYM_WARM_S); });   // sin dedos ni pared: calentamiento corto
+      return g;
+    }
+    const excluded = new Set();
+    const pick = id => { const ex = catalog.byId.get(id); if (!ex) return null; if (zones.length && blockedZones(ex, zones).length) { excluded.add(id); return null; } return X.equipmentOk(ex, equipment) ? ex : null; };
+    const make = (ex, block) => { const it = X.planItemFromExercise(ex); it._ex = ex; it.block = block; return it; };
+    const items = [];
+    const general = pick(WARM_GENERAL), cool = pick(COOL_DOWN);
+    if (general) { const it = make(general, 'calentamiento'); it.sets = 1; it.workSec = 5 * 60; items.push(it); }
+    SUPPORT_DRILLS[kind].map(pick).filter(Boolean).forEach(ex => {
+      const it = make(ex, 'fisico');
+      const schema = arr(ex.prescriptionSchema), rng = k => schema.find(p => X.PARAMS[p.param] && X.PARAMS[p.param].key === k) || {};
+      it.sets = Math.min(rng('sets').max || SUPPORT_SETS, SUPPORT_SETS);
+      it.workSec = Math.min(rng('workSec').max || SUPPORT_HOLD_S, Math.max(rng('workSec').min || 0, ex.id === 'pie-alto-pared' ? 20 : SUPPORT_HOLD_S));
+      it.restSec = SUPPORT_REST_S;
+      items.push(it);
+    });
+    if (cool) { const it = make(cool, 'calma'); it.sets = 1; it.workSec = 5 * 60; items.push(it); }
+    return { items: items.length > 2 ? items : [], excluded: excluded.size };
+  }
   function recommendPlan(o) {
     const { catalog, X } = o;
     const profile = o.profile || {};
@@ -449,11 +513,36 @@
     }
     const fingerNotes = applyFingerBlock(sessions, o.fingers, { catalog, X, equipment });
     const dayIdx = SPREAD[sessions.length] || [];
-    sessions.forEach((s, i) => { s.day = WEEK_DAYS[dayIdx[i]] || '?'; });
-    const activeDays = WEEK_DAYS.map((_, i) => dayIdx.slice(0, sessions.length).includes(i));
+    sessions.forEach((s, i) => { s.day = WEEK_DAYS[dayIdx[i]] || '?'; s.kind = 'fuerte'; });
+
+    // Días de apoyo (R7): entre semana, en los días libres
+    const hasGym = GYM_EQUIPMENT.some(id => arr(equipment).includes(id));
+    const strongCount = sessions.length;
+    const supportKinds = (hasGym ? ['gimnasio', 'movilidad', 'flexibilidad'] : ['movilidad', 'flexibilidad']);
+    // Siempre queda un día entre semana libre para descansar: con 2 días fuertes, 2 de apoyo; con 3, solo 1
+    const supportMax = Math.max(1, WEEKDAYS - 1 - strongCount);
+    const placed = strongCount ? placeSupport(dayIdx.slice(0, strongCount), supportKinds.slice(0, supportMax)) : {};
+    const supportAdded = [];
+    supportKinds.forEach(kind => {
+      if (placed[kind] == null) return;
+      const b = buildSupportDay(kind, ctx);
+      excluded = Math.max(excluded, b.excluded);
+      if (!b.items.length) return;
+      const exercises = b.items.map(({ _ex, ...it }) => {
+        const eq = arr(_ex.equipment.required).filter(id => id !== 'peso-corporal').map(id => (catalog.eqById.get(id) || { name: id }).name.toLowerCase());
+        const role = it.block === 'calentamiento' ? 'Calentamiento' : it.block === 'calma' ? 'Vuelta a la calma' : SUPPORT_WHY[kind];
+        return { ...it, why: `${role} · ${eq.length ? 'usa ' + eq.join(' y ') : 'sin material'}` };
+      });
+      sessions.push({ day: WEEK_DAYS[placed[kind]], name: SUPPORT_NAME[kind], exercises, focus: kind, kind });
+      supportAdded.push(kind);
+    });
+    sessions.sort((a, b) => WEEK_DAYS.indexOf(a.day) - WEEK_DAYS.indexOf(b.day));
+    const activeDays = WEEK_DAYS.map(d => sessions.some(s => s.day === d));
 
     const notes = fingerNotes.slice();
-    notes.push(`Son ${plural(sessions.length, 'sesión', 'sesiones')} de entrenamiento a la semana, aparte de tus ${plural(climbDays, 'día', 'días')} de escalada.`);
+    notes.push(`Son ${plural(strongCount, 'día fuerte', 'días fuertes')} a la semana, aparte de tus ${plural(climbDays, 'día', 'días')} de escalada${supportAdded.length ? `, y ${supportAdded.length === 1 ? 'un día' : plural(supportAdded.length, 'día', 'días')} de apoyo (${supportAdded.map(k => SUPPORT_NAME[k].toLowerCase()).join(', ')}) que no suma fatiga de dedos` : ''}.`);
+    notes.push(`Cada ciclo son ${CYCLE_LOAD_WEEKS} semanas con los mismos ejercicios (sube la carga o las repeticiones según tu registro) y 1 semana de descarga con la mitad de series. En la descarga, repite tus tests.`);
+    if (!hasGym) notes.push('Si entrenas en un gimnasio, márcalo en tu material y añadiremos un día de gimnasio con antagonistas.');
     if (level === 1) notes.push('Para tu nivel no se incluyen ejercicios intensos de dedos, campus ni cargas altas.');
     if (zones.length || other) notes.push(safetyNote(limits, zones, other).text);
     if (!sessions.length) {
@@ -464,8 +553,8 @@
     notes.push('Las cargas son las de partida de cada ejercicio: ajústalas con el RPE y empieza por debajo de tu límite.');
     const goal = PLAN_GOAL[profile.goalPrimary] || 'general';
     return {
-      name: `${PLAN_NAME[profile.goalPrimary] || 'Mi plan'} · ${sessions.length} ${sessions.length === 1 ? 'día' : 'días'}/sem`,
-      goal, level, weeks: (o.fingers && o.fingers.mode === 'method' && o.fingers.weeks) || (goal === 'tecnica' || level === 1 ? 4 : 6), activeDays, sessions, notes, equipment, minutes
+      name: `${PLAN_NAME[profile.goalPrimary] || 'Mi plan'} · ${strongCount} ${strongCount === 1 ? 'día fuerte' : 'días fuertes'}`,
+      goal, level, weeks: CYCLE_WEEKS * (o.fingers && o.fingers.mode === 'method' ? 2 : 1), activeDays, sessions, notes, equipment, minutes
     };
   }
 
