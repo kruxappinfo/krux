@@ -5,7 +5,8 @@
 //   · Tiempo máximo colgado a peso corporal (resistencia de dedos).
 //   · Lastre máximo 5 s en regleta de 15 mm (fuerza de dedos). Solo si el primero supera un mínimo.
 //   · Dominadas máximas seguidas (tracción; E3).
-//   · Pie alto en pared (flexibilidad de cadera específica de escalada; R9).
+//   · Apertura de piernas sentado (flexibilidad de cadera; R14). El pie alto en pared (Draper) se retiró de la pantalla el 2026-12-04, pero
+//     los resultados ya guardados se siguen leyendo.
 //   · El test psicológico es la evaluación mental de train-profile.js (mentalAreas).
 // Con los resultados: nivel de dedos, diagnóstico (¿falta fuerza o resistencia?), bloque de dedos para el plan (método,
 // configuración de inicio y carga orientativa), nivel de tracción y de flexibilidad. Los métodos salen de train-methods-data.js.
@@ -17,7 +18,7 @@
 //   users/{uid}/training_check/current  { schemaVersion: 1, birthMonth: 'YYYY-MM', updatedAt }
 //   users/{uid}/training_tests/{id}     { schemaVersion: 1, kind, dateKey, source: 'test'|'manual', createdAt, y según kind:
 //                                         'hang-time' edgeMm + seconds · 'max-load' edgeMm + loadKg + bodyKg · 'pullups' reps ·
-//                                         'foot-raise' footCm + heightCm }
+//                                         'leg-split' spreadCm + heightCm · 'foot-raise' (antiguo) footCm + heightCm }
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(root.KruxMethods || (typeof require === 'function' ? require('./train-methods-data.js') : null));
   else root.KruxTests = factory(root.KruxMethods);
@@ -25,14 +26,14 @@
   'use strict';
 
   const SCHEMA_VERSION = 1;
-  const KINDS = ['hang-time', 'max-load', 'pullups', 'foot-raise'];
+  const KINDS = ['hang-time', 'max-load', 'pullups', 'foot-raise', 'leg-split'];
 
   // ── Parámetros (con su ficha) ───────────────────────────────────────
   const MIN_AGE = KM ? KM.MIN_AGE : 18;          // Q10, K2 (ya no bloquea; se conserva como dato de referencia)
   const HANG_EDGES = [10, 15, 20];               // el tiempo se puede medir en estos cantos; los cortes de L2–L3 son para 10 mm
-  const HANG_EDGE_DEFAULT = 10;
+  const HANG_EDGE_DEFAULT = 20;                  // se empieza por el canto más fácil: la persona baja a 15 o 10 mm si le sobra (decisión del usuario, 2026-12-04)
   const LOAD_EDGE = 15;                          // Q7, L16–L18: protocolo de los estudios
-  const MIN_HANG_FOR_LOAD_S = 10;                // C5: un mínimo de fuerza antes de añadir lastre. Orientación propia.
+  const MIN_HANG_FOR_LOAD_S = 10;                // C5: mínimo para añadir lastre positivo. Ya no bloquea el test 2: con menos se hace con ayuda (lastre negativo).
   // Cortes de diagnóstico (L2, L3; evidencia floja). La fuente da 25 kg (mujeres) y 30 kg (hombres) de lastre en 15 mm; con pesos
   // típicos equivale a ~40 % del peso corporal, que es lo que usamos para no tener que preguntar el sexo.
   const CUT_LOAD_PCT = 40;                       // lastre / peso corporal × 100 por debajo → falta fuerza
@@ -44,9 +45,10 @@
   const START_LOAD_FRACTION = 0.8;               // N15–N17: punto de partida ≈ 80 % de la carga total del test; se ajusta al tantear
   // Tracción: dominadas seguidas a peso corporal (E3; PeerJ 2023: el máximo de dominadas se relaciona con el nivel). Cortes propios.
   const PULL_LEVEL = { media: 5, alta: 12 };
-  // Pie alto en pared: altura del pie / estatura × 100 (Draper y col. 2009; R9). Sin cortes publicados: orientación propia
-  // (la cadera queda a ~50 % de la estatura).
-  const FLEX_LEVEL_PCT = { media: 50, alta: 65 };
+  // Apertura de piernas sentado: distancia entre talones / estatura × 100 (R14). Sin cortes publicados: orientación propia (una
+  // apertura completa ronda el 90 % de la estatura). El pie alto en pared (antiguo) usa los suyos: altura del pie / estatura.
+  const FLEX_LEVEL_PCT = { media: 55, alta: 75 };
+  const FOOT_LEVEL_PCT = { media: 50, alta: 65 };
 
   const arr = v => (Array.isArray(v) ? v : []);
   const num = v => (typeof v === 'number' && isFinite(v) ? v : null);
@@ -84,11 +86,13 @@
   function validResult(r) {
     if (!r || typeof r !== 'object' || !KINDS.includes(r.kind)) return false;
     if (!isDate(r.dateKey) || !['test', 'manual'].includes(r.source)) return false;
-    if (r.kind === 'pullups') return Number.isInteger(r.reps) && r.reps >= 0 && r.reps <= 100 && absent(r, ['edgeMm', 'seconds', 'loadKg', 'bodyKg', 'footCm', 'heightCm']);
+    if (r.kind === 'pullups') return Number.isInteger(r.reps) && r.reps >= 0 && r.reps <= 100 && absent(r, ['edgeMm', 'seconds', 'loadKg', 'bodyKg', 'footCm', 'heightCm', 'spreadCm']);
     if (r.kind === 'foot-raise') return num(r.footCm) != null && r.footCm >= 10 && r.footCm <= 250 && num(r.heightCm) != null && r.heightCm >= 100 && r.heightCm <= 230
-      && absent(r, ['edgeMm', 'seconds', 'loadKg', 'bodyKg', 'reps']);
+      && absent(r, ['edgeMm', 'seconds', 'loadKg', 'bodyKg', 'reps', 'spreadCm']);
+    if (r.kind === 'leg-split') return num(r.spreadCm) != null && r.spreadCm >= 20 && r.spreadCm <= 250 && num(r.heightCm) != null && r.heightCm >= 100 && r.heightCm <= 230
+      && absent(r, ['edgeMm', 'seconds', 'loadKg', 'bodyKg', 'reps', 'footCm']);
     if (!Number.isInteger(r.edgeMm) || r.edgeMm < 6 || r.edgeMm > 40) return false;
-    if (!absent(r, ['reps', 'footCm', 'heightCm'])) return false;
+    if (!absent(r, ['reps', 'footCm', 'heightCm', 'spreadCm'])) return false;
     if (r.kind === 'hang-time') return num(r.seconds) != null && r.seconds > 0 && r.seconds <= 600 && r.loadKg == null;
     return num(r.loadKg) != null && r.loadKg >= -60 && r.loadKg <= 150 && num(r.bodyKg) != null && r.bodyKg >= 25 && r.bodyKg <= 250 && r.seconds == null;
   }
@@ -97,6 +101,7 @@
     const d = { schemaVersion: SCHEMA_VERSION, kind: r.kind, dateKey: r.dateKey, source: r.source };
     if (r.kind === 'pullups') d.reps = r.reps;
     else if (r.kind === 'foot-raise') { d.footCm = Math.round(r.footCm); d.heightCm = Math.round(r.heightCm); }
+    else if (r.kind === 'leg-split') { d.spreadCm = Math.round(r.spreadCm); d.heightCm = Math.round(r.heightCm); }
     else {
       d.edgeMm = r.edgeMm;
       if (r.kind === 'hang-time') d.seconds = Math.round(r.seconds * 10) / 10;
@@ -113,7 +118,7 @@
     out.hang = sorted.find(r => r.kind === 'hang-time') || null;
     out.load = sorted.find(r => r.kind === 'max-load') || null;
     out.pull = sorted.find(r => r.kind === 'pullups') || null;
-    out.flex = sorted.find(r => r.kind === 'foot-raise') || null;
+    out.flex = sorted.find(r => r.kind === 'leg-split' || r.kind === 'foot-raise') || null;   // el más reciente de los dos
     const newest = [out.hang, out.load, out.pull, out.flex].filter(Boolean).map(r => r.dateKey).sort().pop();
     if (newest && today) {
       const age = daysBetween(newest, today);
@@ -151,10 +156,11 @@
 
   // Tracción y flexibilidad: 'baja' | 'media' | 'alta' | null (sin test)
   const pullLevel = l => (!l || !l.pull ? null : l.pull.reps >= PULL_LEVEL.alta ? 'alta' : l.pull.reps >= PULL_LEVEL.media ? 'media' : 'baja');
-  const flexPct = r => (r && r.heightCm ? (r.footCm / r.heightCm) * 100 : null);
+  const flexPct = r => (r && r.heightCm ? ((r.kind === 'foot-raise' ? r.footCm : r.spreadCm) / r.heightCm) * 100 : null);
   function flexLevel(l) {
-    const p = flexPct(l && l.flex);
-    return p == null ? null : p >= FLEX_LEVEL_PCT.alta ? 'alta' : p >= FLEX_LEVEL_PCT.media ? 'media' : 'baja';
+    const r = l && l.flex, p = flexPct(r);
+    const cut = r && r.kind === 'foot-raise' ? FOOT_LEVEL_PCT : FLEX_LEVEL_PCT;
+    return p == null ? null : p >= cut.alta ? 'alta' : p >= cut.media ? 'media' : 'baja';
   }
   // Nivel de dedos para el plan (1-3) o null si no hay tests de dedos
   const fingerPlanLevel = l => (!l || (!l.hang && !l.load) ? null : ({ inicial: 1, medio: 2, alto: 3 })[level(l)]);
@@ -162,9 +168,9 @@
   const assessment = l => ({ fingerLevel: fingerPlanLevel(l), pull: pullLevel(l), flex: flexLevel(l) });
 
   const NEED_TEXT = {
-    fuerza: 'Te falta sobre todo fuerza de dedos. Empezar por fuerza máxima también mejora tu resistencia en cantos pequeños.',
-    resistencia: 'Tienes buena fuerza; lo que más te limita es mantenerla durante varios movimientos seguidos.',
-    equilibrio: 'Fuerza y resistencia están equilibradas: elegimos según tu objetivo.'
+    fuerza: 'Te falta fuerza de dedos: empezamos por fuerza máxima.',
+    resistencia: 'Tienes fuerza; te falta mantenerla en varios movimientos seguidos.',
+    equilibrio: 'Fuerza y resistencia equilibradas: elegimos según tu objetivo.'
   };
 
   // ── Bloque de dedos para el plan ────────────────────────────────────
@@ -191,13 +197,13 @@
       // de lo que permite la asistencia del test; se ajusta en el calentamiento.
       loadKg = round05((l.load.bodyKg + l.load.loadKg) * START_LOAD_FRACTION - l.load.bodyKg);
       notes.push(loadKg >= 0
-        ? `Punto de partida: unos ${loadKg} kg de lastre. Ajústalo en las últimas series del calentamiento.`
-        : `Punto de partida: quita unos ${Math.abs(loadKg)} kg (goma o polea). Ajústalo en las últimas series del calentamiento.`);
+        ? `Empieza con unos ${loadKg} kg de lastre y ajústalo al calentar.`
+        : `Empieza quitando unos ${Math.abs(loadKg)} kg (goma o polea) y ajústalo al calentar.`);
     } else if (methodId === 'max') {
-      notes.push('Sin lastre al principio: a peso corporal en el canto indicado y, si te sobra, añade poco a poco.');
+      notes.push('Empieza a peso corporal y añade lastre poco a poco si te sobra.');
     }
-    if (methodId === 'int' && lv === 'alto') notes.push('Con fuerza alta, al empezar un bloque de resistencia puedes perder algo de fuerza las primeras semanas: es normal.'); // L10
-    notes.push(`Repite los tests en ${RETEST_WEEKS} semanas para ver cuánto has mejorado.`);
+    if (methodId === 'int' && lv === 'alto') notes.push('Con fuerza alta, puedes perder algo de fuerza las primeras semanas de resistencia: es normal.'); // L10
+    notes.push(`Repite los tests en ${RETEST_WEEKS} semanas.`);
     return {
       mode: 'method', methodId, variant: start ? start.variant : null, start, level: lv, need: dx.need, reasons: dx.reasons,
       exerciseId: methodId === 'int' ? 'repeaters' : 'max-hang',
@@ -227,7 +233,7 @@
 
   return {
     SCHEMA_VERSION, KINDS, MIN_AGE, HANG_EDGES, HANG_EDGE_DEFAULT, LOAD_EDGE, MIN_HANG_FOR_LOAD_S, RETEST_WEEKS,
-    CUT_LOAD_PCT, CUT_HANG10_STRENGTH_S, CUT_HANG10_ENDURANCE_S, NEED_TEXT, PULL_LEVEL, FLEX_LEVEL_PCT,
+    CUT_LOAD_PCT, CUT_HANG10_STRENGTH_S, CUT_HANG10_ENDURANCE_S, NEED_TEXT, PULL_LEVEL, FLEX_LEVEL_PCT, FOOT_LEVEL_PCT,
     ageFrom, validBirthMonth, screen, blockerText, validResult, toDoc, latest, loadPct, canLoadTest, level, diagnose, fingerBlock, planItems,
     pullLevel, flexPct, flexLevel, fingerPlanLevel, assessment
   };

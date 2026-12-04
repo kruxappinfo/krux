@@ -554,23 +554,23 @@
     const fallsAdded = as.fear ? addFallsPractice(sessions, { catalog, X, equipment }) : false;
     const activeDays = WEEK_DAYS.map(d => sessions.some(s => s.day === d));
 
-    const notes = fingerNotes.slice();
-    const testNotes = [];
-    if (pullFirst && sessions.some(s => s.focus === 'traccion')) testNotes.push('Tu test de dominadas sale bajo: uno de los días fuertes trabaja la tracción.');
-    if (as.flex === 'baja' && supportAdded.includes('flexibilidad')) testNotes.push('Tu test de pie alto sale bajo: el día de flexibilidad va siempre y se centra en la cadera.');
-    if (fallsAdded) testNotes.push('En tu test psicológico el miedo a caer sale como algo a trabajar: un día fuerte incluye caídas progresivas en el bloque de escalada.');
-    notes.push(...testNotes);
-    notes.push(`Son ${plural(strongCount, 'día fuerte', 'días fuertes')} a la semana, aparte de tus ${plural(climbDays, 'día', 'días')} de escalada${supportAdded.length ? `, y ${supportAdded.length === 1 ? 'un día' : plural(supportAdded.length, 'día', 'días')} de apoyo (${supportAdded.map(k => SUPPORT_NAME[k].toLowerCase()).join(', ')}) que no suma fatiga de dedos` : ''}.`);
-    notes.push(`Cada ciclo son ${CYCLE_LOAD_WEEKS} semanas con los mismos ejercicios (al empezar cada sesión, KRUX sube, mantiene o baja la carga y las repeticiones según cómo te fue la vez anterior) y 1 semana de descarga con la mitad de series. En la descarga, repite tus tests.`);
-    if (!hasGym) notes.push('Si entrenas en un gimnasio, márcalo en tu material y añadiremos un día de gimnasio con antagonistas.');
-    if (level === 1) notes.push('Para tu nivel no se incluyen ejercicios intensos de dedos, campus ni cargas altas.');
+    // Notas cortas, lo más importante primero (la pantalla enseña dos y pliega el resto)
+    const notes = [];
+    notes.push(`${plural(strongCount, 'día fuerte', 'días fuertes')} a la semana${supportAdded.length ? ` y ${supportAdded.length === 1 ? 'un día' : plural(supportAdded.length, 'día', 'días')} de apoyo (${supportAdded.map(k => SUPPORT_NAME[k].toLowerCase()).join(', ')})` : ''}, aparte de tus ${plural(climbDays, 'día', 'días')} de escalada.`);
+    notes.push(`Ciclos de ${CYCLE_LOAD_WEEKS} semanas y 1 de descarga con la mitad de series. Cada sesión ajusta la carga según la anterior; en la descarga, repite tus tests.`);
+    if (pullFirst && sessions.some(s => s.focus === 'traccion')) notes.push('Dominadas bajas: un día fuerte trabaja la tracción.');
+    if (as.flex === 'baja' && supportAdded.includes('flexibilidad')) notes.push('Piernas abiertas bajo: el día de flexibilidad va siempre, centrado en la cadera.');
+    if (fallsAdded) notes.push('Miedo a caer: un día fuerte incluye caídas progresivas.');
+    notes.push(...fingerNotes);
+    if (!hasGym) notes.push('Si entrenas en un gimnasio, márcalo en tu material y añadiremos un día de gimnasio.');
+    if (level === 1) notes.push('Para tu nivel no hay dedos intensos, campus ni cargas altas.');
     if (zones.length || other) notes.push(safetyNote(limits, zones, other).text);
     if (!sessions.length) {
       notes.push(zones.length && excluded
         ? 'Con tu material y tu nivel no hay ejercicios compatibles que podamos proponerte con seguridad. Revisa el material en tu perfil.'
         : 'Con tu material y tu nivel no hay ejercicios compatibles. Revisa el material en tu perfil.');
     }
-    notes.push('Las cargas son las de partida: la primera semana empieza por debajo de tu límite y anota el RPE de cada serie, que es lo que usa KRUX para ajustarlas.');
+    notes.push('Empieza la primera semana por debajo de tu límite y anota el RPE de cada serie: así se ajustan las cargas.');
     const goal = PLAN_GOAL[profile.goalPrimary] || 'general';
     return {
       name: `${PLAN_NAME[profile.goalPrimary] || 'Mi plan'} · ${strongCount} ${strongCount === 1 ? 'día fuerte' : 'días fuertes'}`,
