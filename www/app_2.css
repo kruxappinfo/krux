@@ -29358,7 +29358,10 @@ html.cw-lock, html.cw-lock body { overflow: hidden; }
 .cxh-offline { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--tr-amber-bg); color: var(--tr-amber-ink); font-size: 0.875rem; font-weight: 600; }
 .cxh-today { overflow: hidden; border-radius: 28px; background: var(--tr-surface); box-shadow: 0 1px 2px rgba(32, 43, 39, 0.05), 0 12px 32px rgba(32, 43, 39, 0.08); }
 .cxh-today-media { position: relative; }
-.cxh-today .cxh-today-art { display: block; width: 100%; height: clamp(190px, 30vh, 260px); border-radius: 0; }
+.cxh-today .cxh-today-art { display: grid; width: 100%; height: clamp(190px, 30vh, 260px); border-radius: 0; }
+/* Sin foto en ninguno de sus ejercicios: franja compacta con el color y el icono de la categoría, en vez de un bloque vacío */
+.cxh-today .cxh-today-art:not(.has-img) { height: 128px; }
+.cxh-today .cxh-today-art:not(.has-img) .kx-art-ph svg { width: 44px; height: 44px; opacity: 0.85; }
 .cxh-today .cxh-today-art .kx-art-img { object-position: 50% 28%; }
 .cxh-today-badge { position: absolute; top: 14px; left: 14px; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: var(--tr-green-ink); font-size: 0.8125rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .cxh-today-badge svg { width: 14px; height: 14px; }
@@ -37236,3 +37239,6 @@ body.session-open #ex-library-modal { z-index: 100020; }
 .plog-pain-zone:disabled { opacity: 0.45; cursor: default; }
 .plog-pain-zone.is-selected:disabled { opacity: 0.9; }
 .cxh-hist-swap { color: var(--tr-ink-3); font-weight: 500; }
+
+/* Hoy, Plan y Progreso: el contenido llega hasta encima de la barra inferior (flotante en iPhone) */
+#train-view.cxh-on .train-content { padding-bottom: calc(var(--kx-nav-h, 64px) + 40px + env(safe-area-inset-bottom, 0px)); }

@@ -102,7 +102,13 @@
     if (k === today) return { kind: 'today', sess };
     return { kind: k < today ? 'missed' : 'pending', sess };
   }
-  const mainEx = sess => { const exs = (sess && sess.exercises) || []; return exs.find(it => { const x = exOf(it); return x && x.primaryCategoryId !== 'movilidad' && it.block !== 'calentamiento'; }) || exs[0] || null; };
+  // Ejercicio que da imagen a la sesión: el principal (ni movilidad ni calentamiento) y, si no tiene foto, cualquiera de la sesión que la tenga
+  const mainEx = sess => {
+    const exs = (sess && sess.exercises) || [], L = window.KruxLibrary;
+    const hasPhoto = it => { const g = guideId(it); return !!(g && L && L.thumbFor && L.thumbFor(g)); };
+    const main = it => { const x = exOf(it); return x && x.primaryCategoryId !== 'movilidad' && it.block !== 'calentamiento'; };
+    return exs.find(it => main(it) && hasPhoto(it)) || exs.find(hasPhoto) || exs.find(main) || exs[0] || null;
+  };
   const art = (it, cls, size) => (window.KruxLibrary && window.KruxLibrary.exArt && it ? window.KruxLibrary.exArt(it, { size: size || 28, cls }) : `<span class="kx-art cx-art--general ${cls}" aria-hidden="true"></span>`);
   const hydrate = el => { if (el && window.KruxLibrary && window.KruxLibrary.hydrateArt) window.KruxLibrary.hydrateArt(el); };
   function firstName() {
