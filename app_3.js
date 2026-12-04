@@ -21109,9 +21109,11 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     }
 
     screen.innerHTML = `
-      <div class="session-topbar">
-        <h2 class="plog-title">Resumen de la sesión</h2>
+      <div class="session-topbar plog-hero">
         <button type="button" class="plog-skip" id="plog-skip">Omitir</button>
+        <span class="plog-hero-mark">${SVG.check}</span>
+        <h2 class="plog-title">${doneSets >= plannedSets ? '¡Sesión completada!' : 'Sesión terminada'}</h2>
+        ${doneSets < plannedSets ? `<p class="plog-hero-sub">Has hecho ${doneSets} de ${plannedSets} series. Queda registrada como incompleta.</p>` : ''}
       </div>
       <div class="plog-scroll">
         <div class="plog-stats-grid">
