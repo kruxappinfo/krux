@@ -3,8 +3,10 @@
 Guía para incorporar poco a poco las fotografías generadas con IA a la biblioteca de ejercicios
 (`train-catalog-data.js`, `train-library.js`). Las fichas sin foto muestran el icono de la categoría.
 
-> **Estado (3-dic-2026): lote P1 integrado en el código, sin publicar.** 26 fichas con foto (30 archivos y 3 fichas que
-> comparten la de otra). Convenciones vigentes, que sustituyen a lo que sigue sobre 480×480 y JPG:
+> **Estado (4-dic-2026): lotes P1 y P2 integrados en el código, sin publicar el P2.** 57 fichas con foto (52 propias y 5 que
+> comparten la de otra; 16 fichas siguen con el icono de la categoría). P2: 29 fichas y 45 fotos; las fases admiten también
+> `detalle-2` y `detalle-3` (agarres específicos). Copia previa al P2: `~/krux-backups/p2-imagenes-20261204-0155/` y etiqueta
+> local `pre-imagenes-p2`. Fotos de origen: `~/krux-media/ejercicios/lote-p2/`. Convenciones vigentes, que sustituyen a lo que sigue sobre 480×480 y JPG:
 > - Archivos en `assets/train/ex/`: `<id>.webp` (principal, 4:3, 1200×900), `<id>.<fase>.webp` (fases; 1:1 de 1024 o 4:3 según
 >   la original) y `<id>.thumb.webp` (miniatura cuadrada de 360×360, solo de la principal).
 > - El registro está en la tabla `MEDIA` al final de `train-catalog-data.js`: texto de cada foto, `focusY` (altura en % de lo

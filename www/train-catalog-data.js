@@ -1289,7 +1289,7 @@
     if (NEW_IDS.includes(e.id)) e.autoSelect = false;
   });
 
-  // ═══ MULTIMEDIA PROPIA (lote P1) ═══
+  // ═══ MULTIMEDIA PROPIA (lotes P1 y P2) ═══
   // Fotografías de KRUX empaquetadas en assets/train/ex/. Solo se registra lo que tiene archivo y fue aprobado;
   // la biblioteca no deduce rutas. Convención de nombres: <id>.webp (principal), <id>.<fase>.webp, <id>.thumb.webp (miniatura).
   // id → { from?: ficha cuya foto comparte, vertical?: true, fotos: [[fase, texto, focusY?]] }  (la primera es la principal; focusY = % de altura
@@ -1322,9 +1322,41 @@
     'practica-reposos': { vertical: true, fotos: [['principal', 'Brazo estirado y mano sacudida', 40]] },
     'tension-corporal-pared': { fotos: [['principal', 'Cuerpo en línea con los pies pegados a la pared', 50]] },
     'dominada-estricta': { vertical: true, fotos: [['principal', 'Barbilla sobre la barra', 25], ['inicio', 'Colgado con los hombros activos']] },
-    'equilibrio-pared': { vertical: true, fotos: [['principal', 'Poco peso en las manos', 40]] }
+    'equilibrio-pared': { vertical: true, fotos: [['principal', 'Poco peso en las manos', 40]] },
+    // ── Lote P2 (29 fichas y 2 que comparten foto) ──
+    'dominada-asistida': { vertical: true, fotos: [['principal', 'Barbilla sobre la barra con la goma bajo la rodilla', 35], ['detalle', 'Dónde va la goma: el lazo bajo la rodilla']] },
+    'elevacion-piernas': { vertical: true, fotos: [['principal', 'Piernas estiradas elevadas a unos 90°, sin balanceo', 45]] },
+    'trabajo-escapular': { vertical: true, fotos: [['principal', 'Escápulas bajas y juntas, brazos estirados', 35], ['inicio', 'Colgado pasivo: hombros subidos hacia las orejas']] },
+    'sentadilla-una-pierna-goma': { vertical: true, fotos: [['principal', 'Fase baja a una pierna agarrado a la goma', 55]] },
+    'zancadas': { vertical: true, fotos: [['principal', 'Fase baja de la zancada, tronco erguido', 55]] },
+    'sentadilla': { vertical: true, fotos: [['principal', 'Fase baja con la cadera atrás y el pecho alto', 55]] },
+    'rotacion-externa-goma': { vertical: true, fotos: [['principal', 'Antebrazo abierto hacia fuera con el codo pegado al cuerpo', 40], ['inicio', 'Antebrazo al frente, codo pegado al cuerpo']] },
+    'jalon-polea': { vertical: true, fotos: [['principal', 'Barra a la altura de la clavícula con los codos abajo', 45], ['inicio', 'Brazos estirados hacia la barra']] },
+    'press-banca': { fotos: [['principal', 'Brazos estirados con las mancuernas sobre el pecho', 40]] },
+    'vuelta-calma': { vertical: true, fotos: [['principal', 'Estiramiento suave del hombro con respiración tranquila', 50]] },
+    'suspension-regleta': { vertical: true, fotos: [['principal', 'Colgado del canto con brazos estirados y hombros activos', 35], ['detalle', 'Dedos sobre el canto, pulgar sin cruzarse por encima']] },
+    'agarres-especificos': { fotos: [['principal', 'Regleta abierta: dedos relajados sobre el canto', 25], ['detalle', 'Pinza: el pulgar frente a los dedos sobre un bloque ancho'], ['detalle-2', 'Bolsillo: dos dedos dentro del hueco'], ['detalle-3', 'Regleta cerrada: dedos muy flexionados']] },
+    'dino': { vertical: true, fotos: [['principal', 'En el aire, brazo estirado hacia la presa final', 40], ['inicio', 'Carga: manos en las presas de salida y piernas flexionadas'], ['final', 'Recepción: agarrado a la presa de destino']] },
+    'arc': { fotos: [['principal', 'Escalada fácil y continua, relajada', 50]] },
+    'travesias-continuas': { from: 'arc', fotos: [['principal', 'Escalada fácil y continua, relajada', 50]] },
+    'suspension-pasiva': { vertical: true, fotos: [['principal', 'Colgada con los brazos estirados y los hombros activos', 35]] },
+    'suspension-asistida': { vertical: true, fotos: [['principal', 'Colgada con la goma descargando parte del peso', 45], ['detalle', 'Dónde va la goma: el pie dentro del lazo']] },
+    'dominada-lastrada': { vertical: true, fotos: [['principal', 'Barbilla sobre la barra con el lastre colgando del cinturón', 30]] },
+    'dominada-explosiva': { vertical: true, fotos: [['principal', 'Momento de máxima altura: pecho hacia la barra', 30]] },
+    'toes-to-bar': { vertical: true, fotos: [['principal', 'Pies tocando la barra con las piernas casi rectas', 40]] },
+    'remo-invertido': { fotos: [['principal', 'Pecho junto a la barra con el cuerpo recto', 50], ['inicio', 'Brazos estirados, colgada bajo la barra']] },
+    'pullover-isometrico': { vertical: true, fotos: [['principal', 'Brazos casi estirados tirando de la goma hacia las caderas', 50]] },
+    'face-pull': { fotos: [['principal', 'Manos junto a las orejas con los codos altos', 30]] },
+    'extensores-muneca': { fotos: [['principal', 'Antebrazo apoyado con la muñeca fuera del borde y la mano subida', 55]] },
+    'pistol-asistida': { vertical: true, fotos: [['principal', 'Fase baja a una pierna agarrada a un apoyo', 55]] },
+    'elevaciones-gemelos': { vertical: true, fotos: [['principal', 'Talones fuera del escalón, subiendo sobre las puntas', 65]] },
+    'peso-muerto': { vertical: true, fotos: [['principal', 'Inicio con la barra en el suelo y la espalda neutra', 55], ['final', 'De pie con la cadera y las rodillas extendidas']] },
+    'block-pull': { vertical: true, fotos: [['principal', 'De pie, agarrando el bloque con el brazo estirado', 50], ['detalle', 'Agarre del bloque con los dedos sobre el canto']] },
+    'campus-board': { vertical: true, fotos: [['principal', 'Una mano sube al siguiente peldaño con los pies libres', 40], ['inicio', 'Colgada del peldaño bajo con las dos manos'], ['final', 'Las dos manos en un peldaño alto']] },
+    'trabajo-proyecto': { vertical: true, fotos: [['principal', 'Al pie del bloque, observando la secuencia con concentración', 45]] },
+    'repeticion-secciones': { vertical: true, from: 'trabajo-proyecto', fotos: [['principal', 'Al pie del bloque, observando la secuencia con concentración', 45]] }
   };
-  const PHASE_ORDER = { principal: 1, inicio: 2, medio: 3, final: 4, detalle: 5 };
+  const PHASE_ORDER = { principal: 1, inicio: 2, medio: 3, final: 4, detalle: 5, 'detalle-2': 6, 'detalle-3': 7 };
   EXERCISES.forEach(e => {
     const m = MEDIA[e.id];
     if (!m) return;

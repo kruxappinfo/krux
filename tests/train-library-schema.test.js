@@ -91,9 +91,9 @@ describe('datos de la biblioteca ampliada', () => {
     NEW.forEach(id => { expect(catalog.byId.get(id), id).toBeTruthy(); expect(catalog.byId.get(id).autoSelect, id).toBe(false); });
     catalog.exercises.filter(e => !NEW.includes(e.id)).forEach(e => expect(X.autoSelectable(e), e.id).toBe(true));
   });
-  it('solo tienen imágenes registradas las fichas del lote P1; el resto queda vacío (se incorporan cuando existan)', () => {
+  it('solo tienen imágenes registradas las fichas de los lotes P1 y P2; el resto queda vacío (se incorporan cuando existan)', () => {
     const con = catalog.exercises.filter(e => e.media.items.length);
-    expect(con).toHaveLength(26);
+    expect(con).toHaveLength(57);
     catalog.exercises.filter(e => !e.media.items.length).forEach(e => { expect(e.media.items, e.id).toEqual([]); expect(e.media.primaryMediaId, e.id).toBeNull(); });
     con.forEach(e => e.media.items.forEach(m => expect(m.assetPath, m.id).toMatch(/\.webp$/)));
   });

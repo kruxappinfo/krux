@@ -544,7 +544,7 @@
     };
     return `<div class="xg-media" data-fallback="${compact ? 'none' : 'hero'}">${items.map(fig).join('')}</div>`;
   }
-  const PHASE_LABELS = { inicio: 'Inicio', medio: 'Fase media', final: 'Final', detalle: 'Detalle' };
+  const PHASE_LABELS = { inicio: 'Inicio', medio: 'Fase media', final: 'Final', detalle: 'Detalle', 'detalle-2': 'Detalle', 'detalle-3': 'Detalle' };
   // Imagen principal de la ficha (o el icono de la categoría si todavía no hay ninguna verificada)
   function heroBlock(ex) {
     const img = primaryImage(ex);

@@ -34,7 +34,7 @@
 //   media.items[].thumbPath   miniatura cuadrada opcional (assets/train/ex/<id>.thumb.webp) para listas y tarjetas
 //   media.items[].focusY      0-100: altura (%) de lo importante de la imagen; se usa en recortes anchos (banner de la sesión)
 //   media.items[].portraitCrop true si la persona cabe en un recorte vertical (la sesión guiada la muestra a pantalla casi completa)
-//   media.items[].phase       'principal' | 'inicio' | 'medio' | 'final' | 'detalle'
+//   media.items[].phase       'principal' | 'inicio' | 'medio' | 'final' | 'detalle' | 'detalle-2' | 'detalle-3'
 //   compat            { categoryIds[] }  clasificación anterior. La usan SOLO los generadores de planes
 //                     (logicCategoryIds) para que recolocar un ejercicio en la biblioteca no cambie los planes.
 //   autoSelect        false = el ejercicio está en la biblioteca y se puede añadir a mano, pero los generadores
@@ -127,7 +127,7 @@
     fuerza: 'Fuerza', potencia: 'Potencia', resistencia: 'Resistencia', movilidad: 'Movilidad',
     estabilidad: 'Estabilidad', tecnica: 'Técnica'
   };
-  const MEDIA_PHASES = ['principal', 'inicio', 'medio', 'final', 'detalle'];
+  const MEDIA_PHASES = ['principal', 'inicio', 'medio', 'final', 'detalle', 'detalle-2', 'detalle-3'];
   const SOURCES = ['catalog', 'user'];
   // Imágenes empaquetadas con la app: solo esta carpeta y formatos de imagen
   const ASSET_RE = /^assets\/train\/ex\/[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9-]+)?\.(jpg|jpeg|webp|png)$/;
