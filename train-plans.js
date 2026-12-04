@@ -145,6 +145,141 @@
     return (items || []).map(e => (e.block === 'calentamiento' || e.block === 'calma' || !(e.sets > 1) ? { ...e } : { ...e, sets: Math.max(1, Math.ceil(e.sets / 2)) }));
   }
 
+  // ── Ajuste semana a semana con el registro (fase 4; R17, R18) ────────
+  // Al empezar una sesión de un plan se mira la última vez que se hizo ESA sesión (mismo plan, misma revisión, fuera de la semana de
+  // descarga y hace menos de PROGRESS.lookbackDays días) y, ejercicio a ejercicio:
+  //   · se parte de lo que se registró como objetivo entonces (así la progresión se encadena semana a semana sin reescribir el plan;
+  //     si la persona edita el plan, la revisión cambia y mandan sus cambios);
+  //   · sube un paso si completó todas las series con el RPE dentro del objetivo (margen, K35, J8); se mantiene si el RPE pasó del
+  //     objetivo o acabó «cansado»; baja un paso si no completó las series, llegó a RPE 10 o marcó dolor en ese ejercicio (R16).
+  // Pasos (constantes con nombre; práctica de entrenadores, ajustables): dedos +1 kg / −2 kg (N: subir poco, bajar con margen);
+  // repeticiones +1 hasta el máximo de la ficha y después +2,5 kg volviendo a las repeticiones del plan (doble progresión); asistencia
+  // −2,5 kg; tiempo ± 1 s si dura 15 s o menos y si no el paso de la ficha (mínimo 5 s); «con margen» = RPE hasta el objetivo o hasta 7. No se tocan el calentamiento, la pared, la vuelta a la calma, los días de
+  // movilidad y flexibilidad, la potencia (se entrena por calidad, no por volumen) ni los ejercicios por intentos.
+  const PROGRESS = { fingerUpKg: 1, fingerDownKg: 2, loadStepKg: 2.5, assistStepKg: 2.5, timeStepS: 5, rpeDefault: 8, rpeMarginFloor: 7, shortTimeS: 15, lookbackDays: 21, shortTimeRatio: 0.9 };
+  const NO_PROGRESS_BLOCKS = ['calentamiento', 'escalada', 'calma'];
+  const NO_PROGRESS_KINDS = ['movilidad', 'flexibilidad'];
+  const NO_PROGRESS_CATS = ['potencia', 'movilidad', 'tecnica'];
+  const kg = n => String(Math.round(n * 10) / 10).replace('.', ',');
+  const daysBetweenKeys = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+
+  // Última vez que se hizo esta sesión del plan (antes de hoy), o null
+  function lastSessionLog(history, plan, sessionId, todayKey) {
+    if (!plan || !plan.id || !sessionId || !isDateKey(todayKey)) return null;
+    const rev = plan.revision || null;
+    return (Array.isArray(history) ? history : [])
+      .filter(e => e && !e.demo && e.planId === plan.id && e.planSessionId === sessionId && (e.planRevision || null) === rev
+        && isDateKey(e.dateKey) && e.dateKey < todayKey && Array.isArray(e.exercises)
+        && !(cycleInfo(plan, e.dateKey) || {}).deload)
+      .sort((a, b) => (b.dateKey + (b.startedAt || 0)).localeCompare(a.dateKey + (a.startedAt || 0)))[0] || null;
+  }
+
+  // ¿Cómo fue este ejercicio la última vez? → { dir: 'up'|'hold'|'down', why } o null (no lo hizo: sin datos)
+  function judgeExercise(it, logEx, entry, ago) {
+    const t = logEx.target || {}, sets = Array.isArray(logEx.sets) ? logEx.sets : [];
+    const pain = (Array.isArray(entry.pain) ? entry.pain : []).some(p => p && p.exerciseId && p.exerciseId === it.exerciseId);
+    if (pain) return { dir: 'down', why: 'la última vez marcaste dolor en este ejercicio' };
+    if (!sets.length) return null;
+    if (ago > PROGRESS.lookbackDays) return { dir: 'hold', why: `hace ${Math.round(ago / 7)} semanas que no haces esta sesión` };
+    const want = t.sets > 0 ? t.sets : it.sets;
+    const short = sets.length < want || sets.some(s => (t.reps > 0 && s.reps > 0 && s.reps < t.reps)
+      || (t.workSec > 0 && s.workSec > 0 && s.workSec < t.workSec * PROGRESS.shortTimeRatio));
+    const rpes = sets.map(s => Number(s.rpe)).filter(v => v > 0);
+    const rpe = rpes.length ? Math.max(...rpes) : (Number(entry.rpe) > 0 ? Number(entry.rpe) : null);
+    const target = t.rpeTarget > 0 ? t.rpeTarget : it.rpeTarget > 0 ? it.rpeTarget : PROGRESS.rpeDefault;
+    if (short) return { dir: 'down', why: sets.length < want ? `la última vez hiciste ${sets.length} de ${want} series` : 'la última vez no llegaste al objetivo en alguna serie' };
+    if (rpe >= 10) return { dir: 'down', why: 'la última vez llegaste al límite (RPE 10)' };
+    if (rpe == null) return { dir: 'hold', why: 'la última vez no anotaste el esfuerzo (RPE)' };
+    // Con margen: RPE hasta el objetivo o hasta 7 (≈ 3 repeticiones en reserva), lo que sea mayor; la sesión anota el RPE de 5 a 10
+    if (rpe > Math.max(target, PROGRESS.rpeMarginFloor)) return { dir: 'hold', why: `la última vez el esfuerzo fue RPE ${rpe}, por encima del objetivo (${target})` };
+    if (entry.feel === 'bad') return { dir: 'hold', why: 'la última vez acabaste cansado' };
+    return { dir: 'up', why: `la última vez completaste las ${want} series con RPE ${rpe}` };
+  }
+
+  // Aplica un paso a un ejercicio. p: parámetros de su ficha por clave ({ min, max, step, applies }); cat: categoría principal.
+  // → { item, change } (change: texto del cambio) o null si este tipo de ejercicio no progresa así.
+  function stepExercise(it, dir, p, cat, planItem) {
+    const out = Object.assign({}, it);
+    const has = k => !!(p[k] && p[k].applies);
+    const clampK = (k, v) => Math.min(p[k] && p[k].max != null ? p[k].max : Infinity, Math.max(p[k] && p[k].min != null ? p[k].min : 0, v));
+    if (cat === 'dedos' && it.workSec > 0 && (has('weight') || it.weight > 0)) {
+      if (dir === 'up') { out.weight = clampK('weight', (it.weight || 0) + PROGRESS.fingerUpKg); return { item: out, change: `Sube ${kg(PROGRESS.fingerUpKg)} kg` }; }
+      if (dir === 'down') {
+        if (!(it.weight > 0)) return { item: out, change: 'Mismo peso; si te cuesta, usa una goma o un canto algo mayor' };
+        out.weight = Math.max(0, it.weight - PROGRESS.fingerDownKg); return { item: out, change: `Baja ${kg(it.weight - out.weight)} kg` };
+      }
+      return { item: out, change: 'Igual que la última vez' };
+    }
+    if (it.assistanceKg > 0) {
+      if (dir === 'up') { out.assistanceKg = Math.max(0, it.assistanceKg - PROGRESS.assistStepKg); return { item: out, change: `Menos asistencia (−${kg(it.assistanceKg - out.assistanceKg)} kg)` }; }
+      if (dir === 'down') { out.assistanceKg = clampK('assistanceKg', it.assistanceKg + PROGRESS.assistStepKg); return { item: out, change: `Más asistencia (+${kg(out.assistanceKg - it.assistanceKg)} kg)` }; }
+      return { item: out, change: 'Igual que la última vez' };
+    }
+    if (it.reps > 0 && has('reps')) {
+      if (dir === 'up') {
+        if (it.reps < (p.reps.max != null ? p.reps.max : Infinity)) { out.reps = it.reps + 1; return { item: out, change: 'Una repetición más' }; }
+        if (has('weight')) { out.weight = clampK('weight', (it.weight || 0) + PROGRESS.loadStepKg); out.reps = Math.min(it.reps, planItem.reps || it.reps); return { item: out, change: `Sube ${kg(PROGRESS.loadStepKg)} kg y vuelves a ${out.reps} repeticiones` }; }
+        return { item: out, change: 'Igual: ya estás en el máximo de repeticiones de la ficha' };
+      }
+      if (dir === 'down') {
+        if (it.weight > 0) { out.weight = Math.max(0, it.weight - PROGRESS.loadStepKg); return { item: out, change: `Baja ${kg(it.weight - out.weight)} kg` }; }
+        if (it.reps > (p.reps.min != null ? Math.max(1, p.reps.min) : 1)) { out.reps = it.reps - 1; return { item: out, change: 'Una repetición menos' }; }
+        return { item: out, change: 'Igual que la última vez' };
+      }
+      return { item: out, change: 'Igual que la última vez' };
+    }
+    if (it.workSec > 0 && it.workSec < 300 && has('workSec')) {
+      // Sostenidos cortos (≤ 15 s): de 1 en 1 s; el resto, el paso de la ficha con un mínimo de 5 s
+      const s = it.workSec <= PROGRESS.shortTimeS ? 1 : Math.max(PROGRESS.timeStepS, (p.workSec && p.workSec.step) || 0);
+      if (dir === 'up') { out.workSec = clampK('workSec', it.workSec + s); return out.workSec > it.workSec ? { item: out, change: `${out.workSec - it.workSec} s más por serie` } : { item: out, change: 'Igual: ya estás en el máximo de la ficha' }; }
+      if (dir === 'down') { out.workSec = clampK('workSec', it.workSec - s); return out.workSec < it.workSec ? { item: out, change: `${it.workSec - out.workSec} s menos por serie` } : { item: out, change: 'Igual que la última vez' }; }
+      return { item: out, change: 'Igual que la última vez' };
+    }
+    return null;
+  }
+
+  // Ajusta los ejercicios de una sesión del plan con el registro.
+  // ctx: { plan, sessionId, history, today, paramsFor(item) → [{ key, min, max, step, applies }], categoryOf(item) → id, deload }
+  // → { items, changes: [{ index, dir, text }] }. En la semana de descarga se parte de lo registrado pero no se da ningún paso.
+  function progressSession(items, ctx) {
+    const c = ctx || {};
+    const list = (items || []).map(e => Object.assign({}, e));
+    const plan = c.plan, session = plan && Array.isArray(plan.sessions) ? plan.sessions.find(s => s.id === c.sessionId) : null;
+    if (!session || NO_PROGRESS_KINDS.includes(session.kind)) return { items: list, changes: [] };
+    const entry = lastSessionLog(c.history, plan, c.sessionId, c.today);
+    if (!entry) return { items: list, changes: [] };
+    const ago = daysBetweenKeys(entry.dateKey, c.today);
+    const seen = {};
+    const changes = [];
+    list.forEach((it, index) => {
+      if (!it.exerciseId || NO_PROGRESS_BLOCKS.includes(it.block)) return;
+      const cat = c.categoryOf ? c.categoryOf(it) : null;
+      if (NO_PROGRESS_CATS.includes(cat)) return;
+      const params = c.paramsFor ? c.paramsFor(it) || [] : [];
+      if (params.some(q => q.param === 'attempts' && q.applies)) return;
+      // La k-ésima aparición del ejercicio en la sesión se compara con la k-ésima del registro (intermitentes: una ronda por ítem)
+      const k = seen[it.exerciseId] = (seen[it.exerciseId] || 0) + 1;
+      const logEx = entry.exercises.filter(x => x && x.exerciseId === it.exerciseId)[k - 1];
+      if (!logEx) return;
+      const v = judgeExercise(it, logEx, entry, ago);
+      if (!v) return;
+      // Base: lo que se registró como objetivo la última vez (las series las sigue marcando el plan)
+      const t = logEx.target || {};
+      const base = Object.assign({}, it);
+      ['reps', 'workSec', 'weight', 'assistanceKg'].forEach(key => { if (typeof t[key] === 'number' && t[key] >= 0 && (it[key] != null || t[key] > 0)) base[key] = t[key]; });
+      const p = {};
+      params.forEach(q => { if (!p[q.key] || q.applies) p[q.key] = q; });
+      const dir = c.deload ? 'hold' : v.dir;
+      const r = stepExercise(base, dir, p, cat, it);
+      if (!r) return;
+      list[index] = r.item;
+      const text = c.deload ? 'Semana de descarga: mismas cargas que la última vez, la mitad de series.' : `${r.change}: ${v.why}.`;
+      list[index].adjust = { dir: r.change.startsWith('Igual') || r.change.startsWith('Mismo') ? 'hold' : dir, text };
+      changes.push({ index, dir: list[index].adjust.dir, text });
+    });
+    return { items: list, changes };
+  }
+
   // ── Validación (misma lógica que las reglas, para fallar antes de escribir) ──
   function validatePlan(plan) {
     const errors = [];
@@ -281,6 +416,7 @@
 
   return {
     isDateKey, dueSchedule, planOnDate, SESSION_KINDS, CYCLE_WEEKS, programWeek, hasCycles, isDeloadWeek, cycleInfo, deloadExercises,
+    PROGRESS, lastSessionLog, judgeExercise, stepExercise, progressSession,
     SCHEMA_VERSION, STATUS, LIMITS, LEGACY_PLAN_ID, DAYS, TRANSITIONS,
     randomId, newSessionId, normalizeExercise, normalizeMental, normalizeContent, validatePlan,
     createPlan, duplicatePlan, fromLegacy, canDo, canActivate, transition,
