@@ -153,6 +153,20 @@ const expectOp = async (label, fn, shouldPass) => {
   await expectOp('tests: canto decimal', () => tests(A).add(TH({ edgeMm: 12.5 })), false);
   await expectOp('tests: lastre absurdo', () => tests(A).add(TL({ loadKg: 400 })), false);
   await expectOp('tests: createdAt falso', () => tests(A).add(TH({ createdAt: firebase.firestore.Timestamp.fromMillis(1) })), false);
+  const TP = over => clean(Object.assign({ schemaVersion: 1, kind: 'pullups', dateKey: '2026-12-04', source: 'test', reps: 8, createdAt: FV.serverTimestamp() }, over || {}));
+  const TF = over => clean(Object.assign({ schemaVersion: 1, kind: 'foot-raise', dateKey: '2026-12-04', source: 'manual', footCm: 92, heightCm: 175, createdAt: FV.serverTimestamp() }, over || {}));
+  await expectOp('tests: crear dominadas', () => tests(A).add(TP()), true);
+  await expectOp('tests: dominadas 0 (aún no sale ninguna)', () => tests(A).add(TP({ reps: 0 })), true);
+  await expectOp('tests: dominadas decimales', () => tests(A).add(TP({ reps: 7.5 })), false);
+  await expectOp('tests: dominadas con canto', () => tests(A).add(TP({ edgeMm: 20 })), false);
+  await expectOp('tests: dominadas absurdas', () => tests(A).add(TP({ reps: 300 })), false);
+  await expectOp('tests: crear pie alto', () => tests(A).add(TF()), true);
+  await expectOp('tests: pie alto sin estatura', () => tests(A).add(TF({ heightCm: undefined })), false);
+  await expectOp('tests: pie alto con segundos mezclados', () => tests(A).add(TF({ seconds: 5 })), false);
+  await expectOp('tests: estatura absurda', () => tests(A).add(TF({ heightCm: 400 })), false);
+  await expectOp('tests: tiempo colgado sin canto', () => tests(A).add(TH({ edgeMm: undefined })), false);
+  await expectOp('mental: preguntas nuevas del test psicológico', () => ment(A).set(M({ fear: 4, commit: 3, routine: 2, nerves: 5 })), true);
+  await expectOp('mental: pregunta nueva con valor inválido', () => ment(A).set(M({ nerves: 7 })), false);
   await expectOp('tests: el propietario borra', () => tests(A).doc(tid).delete(), true);
   await expectOp('check: el propietario lo borra', () => chk(A).delete(), true);
 

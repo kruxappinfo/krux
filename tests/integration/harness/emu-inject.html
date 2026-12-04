@@ -601,24 +601,17 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       const navigate = () => { try { switchView('train-view'); } catch (_) { /* ya abierta */ } };
       const profileDoc = exp => ({ schemaVersion: 1, status: 'completed', completedAt: FV.serverTimestamp(), updatedAt: FV.serverTimestamp(), step: 6, goalPrimary: 'fuerza', experience: exp,
         daysPerWeek: 3, minutesPerSession: 75, modality: 'bloque', environment: 'rocodromo', equipment: ['multipresa', 'gimnasio'], grades: { boulder: { usualFrom: '6B', max: '7A', target: '7A' } } });
-      const openFromMenu = async () => { await click('#train-new-plan-btn', 250); await click('#train-gear-tests', 900); await waitFor(() => title() === 'Antes de los tests', 20); };
-      const answerCheck = async (month, year, pain) => { await pick('#tk-bm-month', month); await pick('#tk-bm-year', year); await click(`[data-tk-pain="${pain}"]`, 250); };
+      // Desde 2026-12-04 (fase 3) no hay comprobación previa: se abre directamente «Tus tests» y nada bloquea por edad, años o molestias
+      const openFromMenu = async () => { await click('#train-new-plan-btn', 250); await click('#train-gear-tests', 900); await waitFor(() => title() === 'Tus tests', 20); };
 
-      // ═══ T1: adulto con experiencia ═══
+      // ═══ T1: flujo completo ═══
       const u1 = await mkUser('t1');
       await ud(u1).collection('training_profile').doc('current').set(profileDoc('gt4'));
       await waitFor(() => C.state().uid === u1.uid, 30); await C.reload(); navigate(); await w(500);
       note('t1_menu', !!document.getElementById('train-gear-tests'));
       await openFromMenu();
-      note('t1_abre', modal().classList.contains('pe-open') && title() === 'Antes de los tests', title());
-      note('t1_continuarBloqueado', dis('[data-cx="tk-check-next"]'));
-      await shot('t1-comprobacion');
-      await answerCheck('05', '1990', '0');
-      note('t1_continuarActivo', !dis('[data-cx="tk-check-next"]'));
-      await click('[data-cx="tk-check-next"]', 1200);
-      note('t1_pantallaTests', title() === 'Tus tests', title());
-      const chk = await ud(u1).collection('training_check').doc('current').get({ source: 'server' });
-      note('t1_mesGuardado', chk.exists && chk.data().birthMonth === '1990-05' && Object.keys(chk.data()).length === 3, chk.exists ? JSON.stringify(Object.keys(chk.data())) : 'no');
+      note('t1_abreDirecto', modal().classList.contains('pe-open') && title() === 'Tus tests' && !document.querySelector('[data-tk-pain]'), title());
+      note('t1_cincoTests', ['Test 1 · Tiempo colgado', 'Test 2 · Lastre máximo', 'Test 3 · Dominadas', 'Test 4 · Pie alto en pared', 'Test 5 · Cabeza'].every(t => modal().textContent.includes(t)));
       note('t1_lastreBloqueadoSinTiempo', dis('[data-tk-run="load"]') && dis('[data-tk-manual="load"]'));
       note('t1_resultadoBloqueado', dis('[data-cx="tk-result"]'));
       await shot('t1-tests');
@@ -630,7 +623,6 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       await click('[data-cx="tk-stop"]', 400);
       const sec = parseFloat(document.getElementById('tk-seconds').value);
       note('t1_cronometro', parseFloat(running) >= 1 && sec >= 1 && sec < 3, running + ' / ' + sec);
-      await shot('t1-cronometro');
       await click('[data-cx="back"]', 400);
       note('t1_volverSinGuardar', title() === 'Tus tests' && (await ud(u1).collection('training_tests').get({ source: 'server' })).size === 0);
       // test 1 a mano
@@ -647,51 +639,66 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       await type('#tk-body', '70'); await type('#tk-kg', '10');
       await click('[data-cx="tk-attempt"]', 400);
       note('t1_cuentaAtras', !!document.getElementById('tk-clock') && parseFloat(document.getElementById('tk-clock').textContent) <= 5);
-      await shot('t1-intento');
       await waitFor(() => document.querySelector('[data-tk-judge]'), 50);
       await click('[data-tk-judge="1"]', 500);
-      note('t1_descanso', document.querySelector('.tk-clock--rest') && /^4:5|^5:0/.test(document.querySelector('.tk-clock--rest').textContent), (document.querySelector('.tk-clock--rest') || {}).textContent);
       note('t1_mejorIntento', modal().textContent.includes('Mejor intento válido: +10 kg') && !dis('[data-cx="tk-save-load"]'));
-      await shot('t1-descanso');
       await click('[data-cx="tk-save-load"]', 1500);
       const t2docs = (await ud(u1).collection('training_tests').get({ source: 'server' })).docs.map(d => d.data()).filter(d => d.kind === 'max-load');
       note('t1_lastreGuardado', t2docs.length === 1 && t2docs[0].loadKg === 10 && t2docs[0].bodyKg === 70 && t2docs[0].source === 'test', JSON.stringify(t2docs));
+      // test 3: dominadas
+      await click('[data-tk-run="pull"]', 500);
+      note('t3_pullPantalla', title() === 'Test 3 · Dominadas' && dis('[data-cx="tk-save-pull"]') && modal().textContent.includes('barbilla'));
+      await shot('t1-dominadas');
+      await type('#tk-reps', '3.5');
+      note('t3_decimalNo', dis('[data-cx="tk-save-pull"]'));
+      await type('#tk-reps', '4');
+      await click('[data-cx="tk-save-pull"]', 1500);
+      const pdocs = (await ud(u1).collection('training_tests').get({ source: 'server' })).docs.map(d => d.data()).filter(d => d.kind === 'pullups');
+      note('t3_dominadasGuardadas', pdocs.length === 1 && pdocs[0].reps === 4 && Object.keys(pdocs[0]).sort().join() === 'createdAt,dateKey,kind,reps,schemaVersion,source', JSON.stringify(pdocs));
+      // test 4: pie alto (a mano)
+      await click('[data-tk-manual="flex"]', 500);
+      note('t4_flexPantalla', title() === 'Test 4 · Pie alto en pared' && dis('[data-cx="tk-save-flex"]'));
+      await type('#tk-foot', '80'); await type('#tk-height', '175');
+      note('t4_porcentaje', document.getElementById('tk-flex-pct').textContent.includes('46 %') && !dis('[data-cx="tk-save-flex"]'), document.getElementById('tk-flex-pct').textContent);
+      await shot('t1-pie-alto');
+      await click('[data-cx="tk-save-flex"]', 1500);
+      const fdocs = (await ud(u1).collection('training_tests').get({ source: 'server' })).docs.map(d => d.data()).filter(d => d.kind === 'foot-raise');
+      note('t4_pieAltoGuardado', fdocs.length === 1 && fdocs[0].footCm === 80 && fdocs[0].heightCm === 175 && fdocs[0].source === 'manual', JSON.stringify(fdocs));
+      // test 5: cabeza (evaluación mental de 8 preguntas) y vuelta a los tests
+      await click('[data-cx="tk-mental"]', 500);
+      note('t5_abre', title() === 'Test psicológico' && modal().textContent.includes('Pregunta 1 de 8'), title());
+      for (const v of [5, 4, 4, 3, 2, 2, 2, 2]) await click(`[data-ans="${v}"]`, 300);
+      note('t5_fin', modal().textContent.includes('Volver a mis tests'));
+      await click('[data-cx="to-tests"]', 600);
+      note('t5_vuelveATests', title() === 'Tus tests' && modal().textContent.includes('8 de 8 preguntas respondidas'));
+      const md = await ud(u1).collection('mental_profile').doc('current').get({ source: 'server' });
+      note('t5_guardado', md.exists && Object.keys(md.data().answers).length === 8 && md.data().answers.commit === 4, md.exists ? JSON.stringify(md.data().answers) : 'no');
+      // resultado
       await click('[data-cx="tk-result"]', 600);
-      note('t1_resultado', title() === 'Tu resultado' && modal().textContent.includes('Te falta sobre todo fuerza') && modal().textContent.includes('Suspensiones máximas') && modal().textContent.includes('quita unos 6 kg'), modal().textContent.slice(0, 300));
+      const txt = modal().textContent;
+      note('t1_resultado', title() === 'Tu resultado' && txt.includes('Te falta sobre todo fuerza') && txt.includes('Suspensiones máximas') && txt.includes('quita unos 6 kg'), txt.slice(0, 300));
+      note('t1_resultadoTraccionFlex', txt.includes('4 · tracción baja') && txt.includes('80 cm · 46 % · baja'), txt.slice(0, 500));
+      note('t1_resultadoCabeza', txt.includes('Miedo a caer') && txt.includes('A trabajar') && txt.includes('Concentración') && txt.includes('Punto fuerte'));
+      note('t1_cambiaPlan', txt.includes('Cómo cambia tu plan') && txt.includes('trabajará la tracción') && txt.includes('día de flexibilidad entra siempre') && txt.includes('caídas progresivas'));
       await shot('t1-resultado');
       const f = C.fingersForPlan();
       note('t1_planDedos', f && f.mode === 'method' && f.exerciseId === 'max-hang' && f.items.length === 1 && f.items[0].sets === 2, JSON.stringify(f && { m: f.mode, e: f.exerciseId }));
       await click('[data-cx="tk-done"]', 500);
       note('t1_cierra', !modal().classList.contains('pe-open'));
-      // al volver a abrir se cargan los guardados
-      await openFromMenu(); await answerCheck('05', '1990', '0'); await click('[data-cx="tk-check-next"]', 800);
-      note('t1_recuerda', modal().textContent.includes('30 s en 10 mm') && modal().textContent.includes('+10 kg'));
+      await openFromMenu();
+      note('t1_recuerda', modal().textContent.includes('30 s en 10 mm') && modal().textContent.includes('+10 kg') && modal().textContent.includes('4 dominadas') && modal().textContent.includes('80 cm'));
       await click('[data-cx="tk-later"]', 500);
-      // molestias hoy → sin suspensiones
-      await openFromMenu(); await answerCheck('05', '1990', '1'); await click('[data-cx="tk-check-next"]', 800);
-      note('t1_molestias', title() === 'Sin suspensiones por ahora' && modal().textContent.includes('profesional'));
-      note('t1_molestiasPlan', C.fingersForPlan().mode === 'none');
-      await click('[data-cx="tk-done"]', 500);
 
-      // ═══ T2: menor de edad ═══
+      // ═══ T2: poca experiencia ya no bloquea ═══
       await firebase.auth().signOut(); await w(800);
       const u2 = await mkUser('t2');
-      await ud(u2).collection('training_profile').doc('current').set(profileDoc('gt4'));
+      await ud(u2).collection('training_profile').doc('current').set(profileDoc('lt1'));
       await waitFor(() => C.state().uid === u2.uid, 30); await C.reload(); navigate(); await w(500);
-      await openFromMenu(); await answerCheck('03', '2012', '0'); await click('[data-cx="tk-check-next"]', 1000);
-      note('t2_menor', title() === 'Sin suspensiones por ahora' && modal().textContent.includes('placas de crecimiento'), modal().textContent.slice(0, 200));
-      note('t2_planSinDedos', C.fingersForPlan().mode === 'none');
-      await shot('t2-menor');
-      await click('[data-cx="tk-done"]', 500);
-
-      // ═══ T3: poca experiencia ═══
-      await firebase.auth().signOut(); await w(800);
-      const u3 = await mkUser('t3');
-      await ud(u3).collection('training_profile').doc('current').set(profileDoc('1-2'));
-      await waitFor(() => C.state().uid === u3.uid, 30); await C.reload(); navigate(); await w(500);
-      await openFromMenu(); await answerCheck('03', '1995', '0'); await click('[data-cx="tk-check-next"]', 1000);
-      note('t3_pocaExperiencia', title() === 'Sin suspensiones por ahora' && modal().textContent.includes('2 años'));
-      await click('[data-cx="tk-done"]', 500);
+      await openFromMenu();
+      note('t2_sinBloqueo', title() === 'Tus tests' && !modal().textContent.includes('Sin suspensiones por ahora'));
+      await click('[data-tk-manual="hang"]', 400); await type('#tk-seconds', '20'); await click('[data-cx="tk-save-hang"]', 1500);
+      note('t2_planDedos', (C.fingersForPlan() || {}).mode === 'method');
+      await click('[data-cx="tk-later"]', 500);
       // ancho de página: nada se sale
       note('sinDesbordes', document.documentElement.scrollWidth <= innerWidth + 1, document.documentElement.scrollWidth + '>' + innerWidth);
     } catch (er) { R.err = er.message + ' @ ' + (document.getElementById('cx-title') || {}).textContent; }
@@ -714,7 +721,7 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       // El cuestionario acaba en «¡Plan listo!»; «Ver mi plan» lleva al plan propuesto y, desde ahí, a las propuestas del recomendador
       // Antes de preparar el plan se pregunta por el entrenamiento mental: «No por ahora» sigue sin guardar nada
       // Tras el último paso: comprobación y tests de nivel (se dejan para más tarde)
-      const testsLater = async () => { if (await waitFor(() => document.getElementById('tk-bm-month'), 8)) { await pick('#tk-bm-month', '05'); await pick('#tk-bm-year', '1990'); await click('[data-tk-pain="0"]', 250); await click('[data-cx="tk-check-next"]', 900); if (document.querySelector('[data-cx="tk-later"]')) await click('[data-cx="tk-later"]', 500); else if (document.querySelector('[data-cx="tk-done"]')) await click('[data-cx="tk-done"]', 500); } };
+      const testsLater = async () => { if (await waitFor(() => document.querySelector('[data-cx="tk-later"]'), 8)) await click('[data-cx="tk-later"]', 500); };
       const mentalNo = async () => { await testsLater(); if (await waitFor(() => document.querySelector('[data-mental-ask]'), 6)) { await click('[data-mental-ask="no"]', 250); await click('#cx-next', 500); } };
       const toRecs = async () => { await waitFor(() => title().includes('Plan listo'), 40); await click('[data-cx="to-plan"]', 700); await waitFor(() => title() === 'Tu plan', 40); await click('[data-cx="to-recs"]', 700); await waitFor(() => title().includes('Tu perfil está listo'), 40); };
       const nextDisabled = () => document.getElementById('cx-next').disabled;
@@ -833,19 +840,19 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       await click('[data-eq="multipresa"]', 250);
       note('c6_multipresaQuitaNinguno', document.querySelectorAll('[data-eq].is-on').length === 1 && document.querySelector('[data-eq="multipresa"]').classList.contains('is-on'));
       await click('#cx-next', 900);
-      note('tk_comprobacionTrasPaso6', title() === 'Antes de los tests', title());
+      note('tk_testsTrasPaso6', title() === 'Tus tests', title());
       await testsLater();
       note('m_preguntaMentalAlFinal', title().includes('entrenamiento mental') && modal().textContent.includes('La escalada no es solo fuerza y técnica. También podemos ayudarte a trabajar la confianza, la concentración y la gestión del miedo.') && modal().textContent.includes('Siempre podrás activar el entrenamiento mental más adelante desde tu plan.') && modal().textContent.includes('Paso 7 de 7') && nextDisabled() && modal().querySelectorAll('[data-mental-ask]').length === 2 && modal().querySelectorAll('.cx-seg.is-on').length === 7, title());
       await shot('09a-mental-pregunta');
       await click('[data-cx="back"]', 900);
-      note('m_atrasVuelveATests', title() === 'Antes de los tests', title());
+      note('m_atrasVuelveATests', title() === 'Tus tests', title());
       await click('[data-cx="back"]', 500);
       note('m_atrasVuelveAlPaso6', title().includes('material') && !!document.querySelector('[data-eq].is-on'), title());
       await click('#cx-next', 900); await testsLater(); await click('[data-mental-ask="yes"]', 250);
       note('m_siEsSeleccionable', document.querySelector('[data-mental-ask="yes"]').classList.contains('is-on') && !nextDisabled() && document.getElementById('cx-next').textContent.includes('Continuar'));
       await shot('09a-mental-si');
       await click('#cx-next', 600);
-      note('m_siAbreLaEvaluacionExistente', modal().textContent.includes('pregunta 1 de 5') && modal().querySelectorAll('[data-ans]').length === 7, modal().textContent.slice(0, 120));
+      note('m_siAbreLaEvaluacionExistente', modal().textContent.includes('pregunta 1 de 8') && modal().querySelectorAll('[data-ans]').length === 7, modal().textContent.slice(0, 120));
       await shot('09a-mental-pregunta1');
       await click('[data-cx="back"]', 500);
       note('m_atrasVuelveALaPregunta', !!document.querySelector('[data-mental-ask="yes"].is-on'));
@@ -878,7 +885,7 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       note('c6_destacaUnoYPermiteEmpezar', modal().querySelectorAll('.cx-rec.is-featured').length === 1 && !!modal().querySelector('.pe-save-btn[data-rec]') && mt().includes('Empezar entrenamiento') && mt().includes('Volver a Entrena'));
       note('c6_mismoRecomendador', JSON.stringify(window.KruxCoach.recommendations().items.map(i => i.id)) === JSON.stringify([...modal().querySelectorAll('[data-rec-id]')].map(x => x.dataset.recId)));
       await click(modal().querySelector('.cx-rec.is-featured'), 600); await click('[data-cx-tab="consejos"]', 400);
-      note('c6_razonYSeguridad', /Tu objetivo principal/.test(mt()) && mt().includes('No has indicado limitaciones') && mt().includes('Orientado a tu escalada: deportiva en roca'), mt().slice(0, 400));
+      note('c6_razonYSeguridad', /Tu objetivo principal/.test(mt()) && mt().includes('Me duele') && mt().includes('Orientado a tu escalada: deportiva en roca'), mt().slice(0, 400));
       await click('[data-cx="back"]', 500);
       note('c6_fichaVuelveAPropuestas', title().includes('Tu perfil está listo'), title());
       note('c6_sinEtiquetas', !/principiante|avanzado|déficit|débil/i.test(modal().querySelector('#cx-scroll').textContent.replace(/Dificultad (principiante|avanzada?)/gi, '')));
@@ -911,30 +918,8 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       const d2 = (await pdoc(u1)).data();
       note('c3_guardaCambio', d2.daysPerWeek === 3 && d2.status === 'completed' && d2.minutesPerSession === 90 && d2.goalPrimary === 'grado', JSON.stringify([d2.daysPerWeek, d2.status]));
       note('c3_vuelveAlPerfil', title().includes('Mi perfil'));
-      // ═══ Limitaciones (opcionales, solo en este dispositivo: las reglas de Firestore no admiten campos nuevos en training_profile) ═══
-      const limRaw = () => JSON.parse(localStorage.getItem('krux.coach.limits.v1.' + u1.uid) || 'null');
-      note('l_hubSinIndicar', modal().textContent.includes('Limitaciones') && modal().querySelector('#cx-lim-text').textContent === 'Sin indicar.' && limRaw() === null);
-      await click('[data-cx="limits"]', 400);
-      note('l_pantalla', title().includes('Limitaciones') && modal().querySelectorAll('[data-lim]').length === 8, title());
-      await click('[data-lim="hombros"]', 250); await click('[data-lim="otra"]', 250);
-      await click('[data-lim="none"]', 250);
-      note('l_ningunaEsExcluyente', document.querySelector('[data-lim="hombros"]').getAttribute('aria-pressed') === 'false' && document.querySelector('[data-lim="none"]').getAttribute('aria-pressed') === 'true' && !document.getElementById('cx-lim-other'));
-      await click('[data-lim="dedos"]', 250); await click('[data-lim="otra"]', 250);
-      { const o = document.getElementById('cx-lim-other'); o.value = 'cuello'; o.dispatchEvent(new Event('input', { bubbles: true })); }
-      note('l_marcarZonaQuitaNinguna', document.querySelector('[data-lim="none"]').getAttribute('aria-pressed') === 'false' && !!document.getElementById('cx-lim-other'));
-      await shot('11b-limitaciones');
-      await click('[data-cx="limits-save"]', 500);
-      note('l_guardadoEnElDispositivo', JSON.stringify(limRaw()) === JSON.stringify({ schemaVersion: 1, items: ['dedos', 'otra'], other: 'cuello' }), JSON.stringify(limRaw()));
-      await shot('11c-hub-con-limitaciones');
-      note('l_hubMuestra', title().includes('Mi perfil') && modal().querySelector('#cx-lim-text').textContent === 'Dedos o poleas, cuello');
-      { const dl = (await pdoc(u1)).data(); note('l_noViajaAlServidor', !Object.keys(dl).some(k => /limit/i.test(k)) && dl.status === 'completed', Object.keys(dl).join()); }
-      note('l_estadoEnMemoria', JSON.stringify(C.state().limits) === JSON.stringify({ schemaVersion: 1, items: ['dedos', 'otra'], other: 'cuello' }));
-      await click('[data-cx="limits"]', 400);
-      note('l_seEditaConLoGuardado', document.querySelector('[data-lim="dedos"]').getAttribute('aria-pressed') === 'true' && document.getElementById('cx-lim-other').value === 'cuello');
-      await click('[data-lim="otra"]', 250); await click('[data-cx="limits-save"]', 500);
-      note('l_editado', JSON.stringify(limRaw().items) === '["dedos"]' && !('other' in limRaw()) && modal().querySelector('#cx-lim-text').textContent === 'Dedos o poleas');
-      await click('[data-cx="limits"]', 400); await click('[data-cx="limits-clear"]', 500);
-      note('l_quitar', limRaw() === null && modal().querySelector('#cx-lim-text').textContent === 'Sin indicar.' && title().includes('Mi perfil'));
+      // ═══ Limitaciones: quitadas el 2026-12-04 (fase 3, R12). El dolor se marca en la sesión («Me duele») ═══
+      note('l_sinLimitaciones', title().includes('Mi perfil') && !modal().textContent.includes('Limitaciones') && !modal().querySelector('[data-cx="limits"]'));
       // ═══ Recomendaciones de «Para ti»: personalizadas, filtradas por limitaciones y conectadas con el flujo de sesión actual ═══
       await click('[data-cx="back"]', 500);
       const rcard = document.getElementById('train-foryou');
@@ -954,18 +939,20 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
         await shot('12d-ficha-ejercicios');
         await click('[data-cx-tab="consejos"]', 400);
         note('r_motivoCitaElPerfil', dt().includes('Tu objetivo principal') && /dentro de tus \d+/.test(dt()));
-        note('r_sinLimitacionesLoDice', dt().includes('No has indicado limitaciones'));
+        note('r_recuerdaMeDuele', dt().includes('Me duele'));
         await shot('12e-ficha-consejos');
         await click('[data-cx="back"]', 600);
         note('r_volverCierraLaFicha', !modal().classList.contains('pe-open')); }
-      await click('#train-foryou [data-cx="profile"]', 700); await click('[data-cx="limits"]', 400);
-      await click('[data-lim="dedos"]', 250); await click('[data-lim="hombros"]', 250); await click('[data-cx="limits-save"]', 500); await click('[data-cx="back"]', 600);
+      // Dolor marcado ayer en una sesión (R16): dedos y hombros se protegen 7 días
+      { const y = new Date(); y.setDate(y.getDate() - 1);
+        window.kruxTrainLog.push({ dateKey: trDateKey(y), sessionName: 'Ayer', rpe: 6, exercises: [], pain: [{ zone: 'dedos', name: 'X' }, { zone: 'hombros', name: 'Y' }], _painTest: true });
+        document.dispatchEvent(new Event('krux:train-refresh')); await w(600); }
       const listTxt = () => window.KruxCoach.recommendations().items.filter(x => x.session).map(x => x.session.exercises.map(e => e.name).join(' ')).join(' ');
-      note('r_filtraPorLimitaciones', window.KruxCoach.recommendations().items.filter(x => x.session).every(x => x.safety.text.includes('cargan dedos o poleas, hombros')) && !/Suspensi|Dominada|Max hang|Repeaters|Face pull|Rotación externa|Plancha|Flexiones/i.test(listTxt()) && rcards().length >= 1, listTxt().slice(0, 160));
+      note('r_filtraPorLimitaciones', window.KruxCoach.recommendations().items.filter(x => x.session).every(x => x.safety.text.includes('Marcaste dolor en dedos o poleas (ayer), hombros (ayer)')) && !/Suspensi|Dominada|Max hang|Repeaters|Face pull|Rotación externa|Plancha|Flexiones/i.test(listTxt()) && rcards().length >= 1, listTxt().slice(0, 160));
       await shot('12b-para-ti-filtrado');
       const rec0 = window.KruxCoach.recommendations().items.find(x => x.kind === 'session');
       await click(rcard.querySelector(`[data-rec-open="${rec0.id}"]`), 700);
-      note('r_fichaMuestraLimitaciones', (await (async () => { await click('[data-cx-tab="consejos"]', 400); return modal().textContent.includes('cargan dedos o poleas, hombros'); })()));
+      note('r_fichaMuestraLimitaciones', (await (async () => { await click('[data-cx-tab="consejos"]', 400); return modal().textContent.includes('Marcaste dolor en dedos o poleas'); })()));
       await click('#coach-modal .cx-d-start', 900);
       const sinfo = window.KruxTrainSession.info();
       note('r_empiezaConElFlujoActual', !document.getElementById('session-modal').classList.contains('hidden') && window.KruxTrainSession.isRunning() && sinfo.sessionName === rec0.session.name && sinfo.planId === null, JSON.stringify(sinfo));
@@ -1038,10 +1025,11 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
         // Entrenamiento mental: invitación discreta desde Entrena
         await click('[data-cxh-tab="sesion"]', 300);
         await click('#cxh-mental [data-cxh-act="mental-on"]', 700);
-        note('h_activarMentalDespues', modal().classList.contains('pe-open') && title().includes('Evaluación mental') && modal().textContent.includes('pregunta') === false || modal().textContent.includes('Pregunta 1 de 5'), title());
+        note('h_activarMentalDespues', modal().classList.contains('pe-open') && title().includes('Evaluación mental') && modal().textContent.includes('pregunta') === false || modal().textContent.includes('Pregunta 1 de 8'), title());
         await click('[data-cx="back"]', 500);
         window.kruxActivePlan = null; await refresh(); H.setTab('sesion'); }
-      await click('#train-foryou [data-cx="profile"]', 700); await click('[data-cx="limits"]', 400); await click('[data-cx="limits-clear"]', 500);
+      window.kruxTrainLog = window.kruxTrainLog.filter(e => !e._painTest);
+      await click('#train-foryou [data-cx="profile"]', 700);
       // cambiar a «ambas» obliga a indicar los grados de bloque de cada entorno (y el objetivo en roca)
       await click('[data-edit="where"]', 600); await click('[data-mod="ambas"]', 350); await click('#cx-next', 1000);
       note('c3_ambasPideBloque', title().includes('nivel') && !!document.querySelector('[data-grade="roca.boulder.max"]') && !!document.querySelector('[data-grade="rocodromo.boulder.max"]') && nextDisabled(), title());
@@ -1069,24 +1057,24 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
 
       // ═══ C4: evaluación mental ═══
       await click('[data-cx="mental-hub"]', 600);
-      note('c4_cincoPreguntas', modal().textContent.includes('caerte') && modal().textContent.includes('Pregunta 1 de 5'), title());
+      note('c4_ochoPreguntas', modal().textContent.includes('caerte') && modal().textContent.includes('Pregunta 1 de 8'), title());
       note('c4_opcionesEspeciales', modal().textContent.includes('No lo sé') && modal().textContent.includes('Prefiero no responder'));
       await shot('13-mental-pregunta');
       await click('[data-ans="4"]', 500); await click('[data-ans="2"]', 500); await click('[data-ans="unknown"]', 500); await click('[data-ans="skip"]', 500);
-      note('c4_pregunta5', modal().textContent.includes('Pregunta 5 de 5') && modal().textContent.includes('presión'), title());
-      await click('[data-ans="3"]', 1000);
+      note('c4_pregunta5', modal().textContent.includes('Pregunta 5 de 8') && modal().textContent.includes('presión'), title());
+      await click('[data-ans="3"]', 500); await click('[data-ans="1"]', 500); await click('[data-ans="2"]', 500); await click('[data-ans="5"]', 1000);
       const m1 = (await mdoc(u1)).data();
-      note('c4_respuestasGuardadas', JSON.stringify(m1.answers) === JSON.stringify({ fear: 4, confidence: 2, focus: 'unknown', frustration: 'skip', pressure: 3 }), JSON.stringify(m1));
+      note('c4_respuestasGuardadas', JSON.stringify(m1.answers) === JSON.stringify({ fear: 4, commit: 2, confidence: 'unknown', routine: 'skip', pressure: 3, nerves: 1, focus: 2, frustration: 5 }), JSON.stringify(m1));
       note('c4_sinPuntuacion', !('score' in m1) && Object.keys(m1).sort().join() === 'answers,schemaVersion,updatedAt');
       note('c4_mensajeFinal', title().includes('guardado') && modal().textContent.includes('no sustituye'), title());
       await shot('14-mental-final');
       await click('[data-cx="to-hub"]', 500);
-      note('c4_hubCuenta', modal().textContent.includes('5 de 5'));
+      note('c4_hubCuenta', modal().textContent.includes('8 de 8'));
       // repetir cambiando una respuesta: se conserva el resto
       await click('[data-cx="mental-hub"]', 500);
       note('c4_muestraRespuestaActual', document.querySelector('[data-ans="4"]').classList.contains('is-on'));
       await click('[data-ans="1"]', 500);
-      note('c4_cambiaUna', (await mdoc(u1)).data().answers.fear === 1 && (await mdoc(u1)).data().answers.confidence === 2);
+      note('c4_cambiaUna', (await mdoc(u1)).data().answers.fear === 1 && (await mdoc(u1)).data().answers.commit === 2);
       await click('[data-cx="back"]', 400); await click('[data-cx="back"]', 400);   // a la pregunta 1 y, desde ahí, al perfil
       note('c4_atrasAlPerfil', title().includes('Mi perfil'), title());
       // borrar respuestas
@@ -1097,7 +1085,7 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       await click('[data-cx="mental-hub"]', 500); await click('[data-ans="5"]', 700);
       await click('[data-cx="skip"]', 600);
       const m2 = await mdoc(u1);
-      note('c4_parcial', m2.exists && JSON.stringify(m2.data().answers) === '{"fear":5}' && modal().textContent.includes('1 de 5'), JSON.stringify(m2.data && m2.data()));
+      note('c4_parcial', m2.exists && JSON.stringify(m2.data().answers) === '{"fear":5}' && modal().textContent.includes('1 de 8'), JSON.stringify(m2.data && m2.data()));
 
       // ═══ C5: saltar y completar más tarde ═══
       await click('[data-cx="back"]', 500);

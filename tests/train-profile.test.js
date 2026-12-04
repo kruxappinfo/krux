@@ -165,9 +165,17 @@ describe('material, resumen y objetivo', () => {
 });
 
 describe('evaluación mental', () => {
-  it('son las cinco preguntas con extremos propios', () => {
-    expect(P.MENTAL_QUESTIONS.length).toBe(5);
-    P.MENTAL_QUESTIONS.forEach(q => { expect(q.text).toMatch(/\?$/); expect(q.low).toBeTruthy(); expect(q.high).toBeTruthy(); });
+  it('son ocho preguntas, dos por área, con extremos propios (R15)', () => {
+    expect(P.MENTAL_QUESTIONS.length).toBe(8);
+    P.MENTAL_QUESTIONS.forEach(q => { expect(q.text).toMatch(/\?$/); expect(q.low).toBeTruthy(); expect(q.high).toBeTruthy(); expect(['need', 'good']).toContain(q.dir); });
+    P.MENTAL_AREAS.forEach(a => expect(P.MENTAL_QUESTIONS.filter(q => q.area === a.id)).toHaveLength(2));
+  });
+  it('cada área sale «a trabajar», «medio» o «fuerte», sin puntuación global; las preguntas en positivo se invierten', () => {
+    const st = answers => Object.fromEntries(P.mentalAreas({ answers }).map(a => [a.id, a.state]));
+    expect(st({ fear: 5, commit: 4, confidence: 5, routine: 4, pressure: 3, nerves: 3, focus: 1, frustration: 2 }))
+      .toEqual({ miedo: 'trabajar', confianza: 'fuerte', nervios: 'medio', concentracion: 'fuerte' });
+    expect(st({ confidence: 1, fear: 'skip' })).toEqual({ miedo: null, confianza: 'trabajar', nervios: null, concentracion: null });
+    expect(P.mentalAreas(null).every(a => a.state === null)).toBe(true);
   });
   it('admite 1-5, «no lo sé» y «prefiero no responder» y descarta el resto', () => {
     const m = P.normalizeMental({ answers: { fear: 3, confidence: 'unknown', focus: 'skip', frustration: 6, pressure: 0, extra: 2 } });

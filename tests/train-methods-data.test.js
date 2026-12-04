@@ -73,15 +73,10 @@ describe('KruxMethods — seguridad', () => {
       expect(r.blockers).not.toContain('falta-edad');
     }
   });
-  it('sin experiencia se bloquea y se pide el dato', () => {
-    expect(M.eligibility('max', { ...adult, experience: null }).blockers).toContain('falta-experiencia');
-  });
-  it('menos de 2 años de experiencia bloquea', () => {
-    expect(M.eligibility('max', { ...adult, experience: '1-2' }).blockers).toContain('poca-experiencia');
-  });
-  it('molestias en dedos u otra limitación sin comprobar bloquean', () => {
-    expect(M.eligibility('low', { ...adult, limits: { items: ['dedos'] } }).blockers).toContain('molestias');
-    expect(M.eligibility('low', { ...adult, limits: { other: 'algo' } }).blockers).toContain('limitacion-sin-comprobar');
+  it('ni la experiencia ni las limitaciones declaradas bloquean: decide el nivel de los tests (R12)', () => {
+    for (const extra of [{ experience: null }, { experience: '1-2' }, { limits: { items: ['dedos'] } }, { limits: { other: 'algo' } }]) {
+      expect(M.eligibility('max', { ...adult, ...extra }).ok).toBe(true);
+    }
   });
   it('explosivas exigen nivel alto y un bloque previo de máximas', () => {
     expect(M.eligibility('exp', adult).ok).toBe(true);

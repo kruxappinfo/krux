@@ -27,14 +27,38 @@ describe('comprobación previa', () => {
   it('adulto con experiencia y sin molestias puede hacer los tests', () => {
     expect(T.screen(okScreen)).toMatchObject({ ok: true, age: 36, blockers: [] });
   });
-  it('bloquea poca experiencia, molestias, limitaciones y datos que faltan; la edad ya no bloquea', () => {
-    expect(T.screen({ ...okScreen, birthMonth: '2010-01' }).blockers).toEqual([]);
-    expect(T.screen({ ...okScreen, birthMonth: null }).blockers).toEqual([]);
-    expect(T.screen({ ...okScreen, experience: '1-2' }).blockers).toContain('poca-experiencia');
-    expect(T.screen({ ...okScreen, painNow: true }).blockers).toContain('molestias');
-    expect(T.screen({ ...okScreen, painNow: null }).blockers).toContain('falta-molestias');
-    expect(T.screen({ ...okScreen, limits: { items: ['dedos'] } }).blockers).toContain('limitacion');
-    for (const b of ['poca-experiencia', 'molestias', 'limitacion']) expect(T.blockerText(b).length).toBeGreaterThan(20);
+  it('ya no bloquea nada: ni edad, ni experiencia, ni molestias declaradas (R12, 2026-12-04)', () => {
+    for (const o of [{ birthMonth: '2010-01' }, { birthMonth: null }, { experience: 'lt1' }, { experience: null }, { painNow: true }, { painNow: null }, { limits: { items: ['dedos'] } }]) {
+      expect(T.screen({ ...okScreen, ...o })).toMatchObject({ ok: true, blockers: [] });
+    }
+  });
+});
+
+describe('tests de tracción y flexibilidad (R13, R14)', () => {
+  const pull = reps => ({ kind: 'pullups', dateKey: TODAY, source: 'test', reps });
+  const flex = (footCm, heightCm) => ({ kind: 'foot-raise', dateKey: TODAY, source: 'manual', footCm, heightCm });
+  it('valida con las mismas restricciones que las reglas', () => {
+    expect(T.validResult(pull(0))).toBe(true);
+    expect(T.validResult(pull(7.5))).toBe(false);
+    expect(T.validResult({ ...pull(8), edgeMm: 20 })).toBe(false);
+    expect(T.validResult(flex(90, 175))).toBe(true);
+    expect(T.validResult(flex(90, null))).toBe(false);
+    expect(T.validResult({ ...flex(90, 175), seconds: 3 })).toBe(false);
+    expect(T.validResult({ ...hang(20), edgeMm: undefined })).toBe(false);
+    expect(T.toDoc(flex(90.4, 175.2))).toEqual({ schemaVersion: 1, kind: 'foot-raise', dateKey: TODAY, source: 'manual', footCm: 90, heightCm: 175 });
+    expect(T.toDoc(pull(9))).toEqual({ schemaVersion: 1, kind: 'pullups', dateKey: TODAY, source: 'test', reps: 9 });
+  });
+  it('niveles con cortes propios y resumen para el plan', () => {
+    const lv = rs => T.assessment(T.latest(rs, TODAY));
+    expect(lv([pull(4)]).pull).toBe('baja');
+    expect(lv([pull(5)]).pull).toBe('media');
+    expect(lv([pull(12)]).pull).toBe('alta');
+    expect(lv([flex(80, 175)]).flex).toBe('baja');
+    expect(lv([flex(90, 175)]).flex).toBe('media');
+    expect(lv([flex(115, 175)]).flex).toBe('alta');
+    expect(lv([pull(8)])).toMatchObject({ fingerLevel: null, flex: null });
+    expect(lv([hang(30), load(35, 70)]).fingerLevel).toBe(3);
+    expect(lv([hang(30)]).fingerLevel).toBe(1);
   });
 });
 
@@ -84,8 +108,8 @@ describe('diagnóstico y nivel', () => {
 });
 
 describe('bloque de dedos', () => {
-  it('si la comprobación falla no hay suspensiones', () => {
-    expect(T.fingerBlock({ ...okScreen, painNow: true, results: [hang(40)] })).toMatchObject({ mode: 'none' });
+  it('poca experiencia o molestias declaradas ya no quitan el bloque de dedos: decide el test', () => {
+    expect(T.fingerBlock({ ...okScreen, experience: 'lt1', painNow: true, results: [hang(40)] }).mode).toBe('method');
   });
   it('sin tests queda pendiente', () => {
     expect(T.fingerBlock({ ...okScreen, results: [] }).mode).toBe('pending');

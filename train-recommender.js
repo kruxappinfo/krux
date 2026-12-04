@@ -70,6 +70,7 @@
     rodillas: { areas: ['piernas'], patterns: [], equipment: [] }
   };
 
+  const PAIN_DAYS = 7;                                                         // R16: días que se protege una zona tras marcar dolor
   const arr = v => (Array.isArray(v) ? v : []);
   const parseDay = k => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(k || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null; };
   const daysBetween = (a, b) => { const x = parseDay(a), y = parseDay(b); return x == null || y == null ? null : Math.round((y - x) / 86400000); };
@@ -106,7 +107,8 @@
         const exs = arr(e.exercises).map(x => (x.exerciseId && catalog.byId.get(x.exerciseId)) || catalog.byName.get(X.normalize(String(x.name || '')))).filter(Boolean);
         const rpe = entryRpe(e);
         const heavy = (rpe != null && rpe >= 8) || exsHeavy(exs);
-        return { ago, rpe, heavy, exs, name: e.sessionName || '' };
+        const pain = arr(e.pain).map(p => p && p.zone).filter(z => LOAD_RULES[z]);
+        return { ago, rpe, heavy, exs, pain, name: e.sessionName || '' };
       })
       .sort((a, b) => a.ago - b.ago);
     const last14 = real.filter(e => e.ago <= 13);
@@ -115,7 +117,11 @@
     last14.forEach(e => new Set(e.exs.map(x => X.logicPrimaryCategory(x))).forEach(c => { catCount[c] = (catCount[c] || 0) + 1; }));
     const recentIds = new Set(real.filter(e => e.ago <= 3).flatMap(e => e.exs.map(x => x.id)));
     const rated = real.slice(0, 3).filter(e => e.rpe != null);
+    // Dolor marcado en la sesión («me duele», R16): la zona se protege PAIN_DAYS días (la vez más reciente de cada zona)
+    const painZones = [];
+    real.filter(e => e.ago < PAIN_DAYS).forEach(e => e.pain.forEach(z => { if (!painZones.some(p => p.zone === z)) painZones.push({ zone: z, ago: e.ago }); }));
     return {
+      painZones,
       count: real.length, last: real[0] || null, week: week.length, catCount, recentIds,
       avgRpe: rated.length >= 3 ? rated.reduce((a, e) => a + e.rpe, 0) / rated.length : null,
       heavyRecently: real.some(e => e.ago <= 1 && e.heavy) || real.filter(e => e.ago <= 2).length >= 2
@@ -338,14 +344,16 @@
     const limits = o.limits || null;
     const today = o.today;
     const expLevel = LEVEL_OF_EXPERIENCE[profile.experience] || 1;
-    const level = expLevel;
+    const fingerLevel = o.assessment && o.assessment.fingerLevel;
+    const level = levelFrom([], fingerLevel, expLevel);
     const minutes = Math.min(180, Math.max(20, profile.minutesPerSession || 45));
     const climbDays = profile.daysPerWeek || 3;
     const planned = trainPerWeek(climbDays);
     const practices = arr(o.practices);
-    const zones = limitZones(limits);
-    const other = hasOtherLimit(limits);
     const hist = analyzeHistory(o.history, catalog, today, X);
+    const pain = hist.painZones;
+    const zones = [...new Set(limitZones(limits).concat(pain.map(p => p.zone)))];
+    const other = hasOtherLimit(limits);
     const equipment = o.equipment || [];
     const modality = profile.modality || null;
 
@@ -372,13 +380,13 @@
       // Cada sesión se piensa para una modalidad y entorno concretos, con el grado habitual de esa modalidad y entorno
       const pr = practices.length ? practices[items.length % practices.length] : null;
       const gl = pr ? gradeLevel(pr.scale, pr.usual) : null;
-      const sctx = pr ? { ...ctx, level: gl ? Math.min(expLevel, gl) : expLevel, modality: pr.scale === 'boulder' ? 'bloque' : 'deportiva' } : ctx;
+      const sctx = pr ? { ...ctx, level: levelFrom(gl ? [gl] : [], fingerLevel, expLevel), modality: pr.scale === 'boulder' ? 'bloque' : 'deportiva' } : ctx;
       if (pr) sctx.cap = soft ? 1 : (sctx.level === 1 ? 2 : 3);
       const b = c.key === 'recuperacion' ? buildSession(c.focus, sctx) : buildBlockSession(c.key, { ...sctx, practice: pr, scales: o.scales });
       excludedTotal = Math.max(excludedTotal, b.excluded);
       const onFocus = c.key === 'recuperacion' || b.items.some(it => X.inLogicCategory(it._ex, c.key));   // al menos un ejercicio del enfoque (no solo calentamiento)
       if (b.items.length < 2 || !onFocus) continue;
-      items.push(sessionCard(c, b.items, { ...sctx, practice: pr, profile, limits, zones, other, soft, softWhy, hist, planned, primary: items.length === 0, isSecondary: items.length > 0, climbDays }));
+      items.push(sessionCard(c, b.items, { ...sctx, practice: pr, profile, limits, zones, other, pain, soft, softWhy, hist, planned, primary: items.length === 0, isSecondary: items.length > 0, climbDays }));
     }
 
     // — Práctica mental (solo si la evaluación lo indica) —
@@ -393,7 +401,7 @@
     let empty = null;
     if (!items.filter(i => i.kind === 'session').length) {
       empty = zones.length && excludedTotal
-        ? 'Con tus limitaciones, tu material y tu nivel no hay entrenamientos compatibles que podamos proponerte con seguridad. Puedes revisar el material o las limitaciones en tu perfil.'
+        ? 'Con el dolor que marcaste, tu material y tu nivel no hay entrenamientos compatibles que podamos proponerte con seguridad estos días. Puedes revisar el material en tu perfil.'
         : 'Con tu material y tu nivel no hay entrenamientos compatibles ahora mismo. Puedes revisar el material en tu perfil.';
     }
     return { items, note, empty, context: { level, minutes, planned, climbDays, soft, sessions: hist.count, weekSessions: hist.week } };
@@ -477,8 +485,9 @@
     const zones = limitZones(limits), other = hasOtherLimit(limits);
     const practices = arr(o.practices);
     const expLevel = LEVEL_OF_EXPERIENCE[profile.experience] || 1;
+    const as = o.assessment || {};
     const gradeLevels = practices.map(pr => gradeLevel(pr.scale, pr.usual)).filter(Boolean);
-    const level = gradeLevels.length ? Math.min(expLevel, Math.max(...gradeLevels)) : expLevel;
+    const level = levelFrom(gradeLevels, as.fingerLevel, expLevel);
     const minutes = Math.min(180, Math.max(20, profile.minutesPerSession || 45));
     const climbDays = profile.daysPerWeek || 3;
     const count = trainPerWeek(climbDays);
@@ -486,6 +495,9 @@
     const prefs = (PREFERENCE[profile.goalPrimary] || PREFERENCE.forma).slice();
     const sec = arr(profile.goalsSecondary)[0];
     if (sec && SECONDARY_FOCUS[sec] && !prefs.includes(SECONDARY_FOCUS[sec])) prefs.splice(1, 0, SECONDARY_FOCUS[sec]);
+    // Tracción baja en el test (R13): la tracción pasa a ser el segundo enfoque de la semana
+    const pullFirst = as.pull === 'baja' && prefs.indexOf('traccion') !== 1 && prefs[0] !== 'traccion';
+    if (pullFirst) { const at = prefs.indexOf('traccion'); if (at >= 0) prefs.splice(at, 1); prefs.splice(1, 0, 'traccion'); }
     const used = new Set();                                                   // ejercicios ya puestos: se evita repetirlos entre sesiones
     const ctx = { catalog, X, level, minutes, equipment, modality: profile.modality || null, hist: { recentIds: used }, zones, cap: level === 1 ? 2 : 3 };
     const sessions = [];
@@ -518,7 +530,9 @@
     // Días de apoyo (R7): entre semana, en los días libres
     const hasGym = GYM_EQUIPMENT.some(id => arr(equipment).includes(id));
     const strongCount = sessions.length;
-    const supportKinds = (hasGym ? ['gimnasio', 'movilidad', 'flexibilidad'] : ['movilidad', 'flexibilidad']);
+    let supportKinds = (hasGym ? ['gimnasio', 'movilidad', 'flexibilidad'] : ['movilidad', 'flexibilidad']);
+    // Flexibilidad baja en el test de pie alto (R14): el día de flexibilidad entra siempre
+    if (as.flex === 'baja') supportKinds = ['flexibilidad'].concat(supportKinds.filter(k => k !== 'flexibilidad'));
     // Siempre queda un día entre semana libre para descansar: con 2 días fuertes, 2 de apoyo; con 3, solo 1
     const supportMax = Math.max(1, WEEKDAYS - 1 - strongCount);
     const placed = strongCount ? placeSupport(dayIdx.slice(0, strongCount), supportKinds.slice(0, supportMax)) : {};
@@ -537,9 +551,15 @@
       supportAdded.push(kind);
     });
     sessions.sort((a, b) => WEEK_DAYS.indexOf(a.day) - WEEK_DAYS.indexOf(b.day));
+    const fallsAdded = as.fear ? addFallsPractice(sessions, { catalog, X, equipment }) : false;
     const activeDays = WEEK_DAYS.map(d => sessions.some(s => s.day === d));
 
     const notes = fingerNotes.slice();
+    const testNotes = [];
+    if (pullFirst && sessions.some(s => s.focus === 'traccion')) testNotes.push('Tu test de dominadas sale bajo: uno de los días fuertes trabaja la tracción.');
+    if (as.flex === 'baja' && supportAdded.includes('flexibilidad')) testNotes.push('Tu test de pie alto sale bajo: el día de flexibilidad va siempre y se centra en la cadera.');
+    if (fallsAdded) testNotes.push('En tu test psicológico el miedo a caer sale como algo a trabajar: un día fuerte incluye caídas progresivas en el bloque de escalada.');
+    notes.push(...testNotes);
     notes.push(`Son ${plural(strongCount, 'día fuerte', 'días fuertes')} a la semana, aparte de tus ${plural(climbDays, 'día', 'días')} de escalada${supportAdded.length ? `, y ${supportAdded.length === 1 ? 'un día' : plural(supportAdded.length, 'día', 'días')} de apoyo (${supportAdded.map(k => SUPPORT_NAME[k].toLowerCase()).join(', ')}) que no suma fatiga de dedos` : ''}.`);
     notes.push(`Cada ciclo son ${CYCLE_LOAD_WEEKS} semanas con los mismos ejercicios (sube la carga o las repeticiones según tu registro) y 1 semana de descarga con la mitad de series. En la descarga, repite tus tests.`);
     if (!hasGym) notes.push('Si entrenas en un gimnasio, márcalo en tu material y añadiremos un día de gimnasio con antagonistas.');
@@ -547,7 +567,7 @@
     if (zones.length || other) notes.push(safetyNote(limits, zones, other).text);
     if (!sessions.length) {
       notes.push(zones.length && excluded
-        ? 'Con tus limitaciones, tu material y tu nivel no hay ejercicios compatibles que podamos proponerte con seguridad. Revisa el material o las limitaciones en tu perfil.'
+        ? 'Con tu material y tu nivel no hay ejercicios compatibles que podamos proponerte con seguridad. Revisa el material en tu perfil.'
         : 'Con tu material y tu nivel no hay ejercicios compatibles. Revisa el material en tu perfil.');
     }
     notes.push('Las cargas son las de partida de cada ejercicio: ajústalas con el RPE y empieza por debajo de tu límite.');
@@ -558,8 +578,31 @@
     };
   }
 
+  // Nivel para elegir ejercicios (1-3): lo deciden el grado habitual y el test de dedos (R12); la experiencia solo cuenta si no hay
+  // ni grado ni test. Ya no recorta: escalar pocos años no baja el nivel que muestran los tests.
+  function levelFrom(gradeLevels, fingerLevel, expLevel) {
+    const known = arr(gradeLevels).concat(fingerLevel ? [fingerLevel] : []);
+    return known.length ? Math.max(...known) : expLevel;
+  }
+
+  // Caídas progresivas (R15) al principio del bloque de escalada del primer día fuerte con pared. Para no alargar la sesión, sustituye
+  // al último ejercicio de pared si hay más de uno.
+  const FALLS_ID = 'caidas-progresivas';
+  function addFallsPractice(sessions, ctx) {
+    const { catalog, X, equipment } = ctx;
+    const ex = catalog.byId.get(FALLS_ID);
+    if (!ex || !X.equipmentOk(ex, equipment)) return false;
+    const s = sessions.find(x => x.kind === 'fuerte' && x.exercises.some(e => e.block === 'escalada'));
+    if (!s) return false;
+    const wall = s.exercises.filter(e => e.block === 'escalada');
+    if (wall.length > 1) s.exercises.splice(s.exercises.lastIndexOf(wall[wall.length - 1]), 1);
+    const at = s.exercises.findIndex(e => e.block === 'escalada');
+    s.exercises.splice(at, 0, Object.assign(X.planItemFromExercise(ex), { exerciseId: ex.id, block: 'escalada', why: 'Miedo a caer · según tu test psicológico' }));
+    return true;
+  }
+
   // ── Bloque de dedos a partir de los tests de nivel (train-tests.js · fingerBlock) ──
-  // fingers.mode 'none'    → sin ejercicios de dedos (menor, poca experiencia, molestias): se quitan de todas las sesiones.
+  // fingers.mode 'none'    → sin ejercicios de dedos: se quitan de todas las sesiones (ya no lo produce ningún filtro; se mantiene por compatibilidad).
   // fingers.mode 'method'  → el método que salió de los tests, con su prescripción, en hasta FINGER_SESSIONS sesiones (Q14: 2 por
   //                          semana); el resto de ejercicios de dedos se quita para no sumar carga. Sin multipresa no se añade.
   // otro / ausente         → sin cambios (comportamiento anterior).
@@ -593,7 +636,7 @@
   }
 
   function sessionCard(c, items, k) {
-    const { X, catalog, profile, limits, zones, other, soft, softWhy, hist, planned } = k;
+    const { X, catalog, profile, limits, zones, other, pain, soft, softWhy, hist, planned } = k;
     const exs = items.map(it => it._ex);
     const minutes = X.estimateMinutes(items.map(({ _ex, ...rest }) => rest), catalog);
     const lvl = Math.max(...exs.map(e => e.technicalLevel));
@@ -616,7 +659,7 @@
     if (k.practice) parts.push(`Orientado a tu escalada: ${k.practice.label.toLowerCase()}${k.practice.usual && k.practice.usual !== 'unknown' ? ` (tu grado habitual allí: ${k.practice.usual})` : ''}.`);
     parts.push(`Dura unos ${minutes} min, dentro de tus ${profile.minutesPerSession || 45}${equipmentNames.length ? `, y usa ${equipmentNames.join(' y ')}` : ' y no necesita material'}.`);
 
-    const safety = safetyNote(limits, zones, other);
+    const safety = safetyNote(limits, zones, other, pain);
     return {
       kind: 'session', id: 'rec-' + c.key, focus: c.key, title: soft ? 'Sesión suave de recuperación' : c.focus.name,
       objective: OBJECTIVE[c.key], minutes, level: X.LEVEL_LABELS[lvl], demand: X.DEMAND_LABELS[dem],
@@ -625,11 +668,12 @@
     };
   }
 
-  function safetyNote(limits, zones, other) {
+  function safetyNote(limits, zones, other, pain) {
+    if (arr(pain).length) return { state: 'filtered', text: `Marcaste dolor en ${arr(pain).map(p => `${ZONE_NAME[p.zone]} (${agoText(p.ago)})`).join(', ')}: estos días no te proponemos ejercicios que lo carguen. Si no se pasa, consulta a un profesional sanitario.` };
     if (other) return { state: 'unverified', text: `Indicaste otra limitación${limits.other ? ` («${limits.other}»)` : ''}: no podemos comprobar si estos ejercicios la cargan. ${zones.length ? `Sí hemos excluido los que cargan ${zones.map(z => ZONE_NAME[z]).join(', ')}. ` : ''}Si tienes dudas, consúltalo con un profesional.` };
     if (zones.length) return { state: 'filtered', text: `Excluye los ejercicios que cargan ${zones.map(z => ZONE_NAME[z]).join(', ')}, según lo que indicaste. Es orientación deportiva, no médica.` };
     if (limits && limits.none) return { state: 'declared', text: 'Indicaste que no tienes limitaciones. Escucha a tu cuerpo: es orientación deportiva, no médica.' };
-    return { state: 'unknown', text: 'No has indicado limitaciones, así que no hemos podido filtrar por ellas. Puedes añadirlas en tu perfil.' };
+    return { state: 'unknown', text: 'Si algo te duele durante la sesión, pulsa «Me duele»: paramos y lo tenemos en cuenta en las próximas propuestas. Es orientación deportiva, no médica.' };
   }
 
   function mentalCard(mental, items, hist) {

@@ -18580,7 +18580,11 @@ const KruxTrainStore = (() => {
           n: int(st.n), workSec: int(st.workSec), reps: int(st.reps), weight: Math.max(0, Number(st.weight) || 0), rpe: Math.min(10, int(st.rpe)), time: str(st.time, 5),
           ...(Number(st.assistanceKg) > 0 ? { assistanceKg: Math.min(80, Number(st.assistanceKg)) } : {})
         }))
-      }))
+      })),
+      // Dolor marcado con «Me duele» (R16): zona y ejercicio. Lo usa el recomendador para proteger la zona unos días.
+      ...(Array.isArray(rec.pain) && rec.pain.length ? {
+        pain: rec.pain.slice(0, 5).map(p => ({ zone: str(p.zone, 20), name: str(p.name, 80), ...(p.exerciseId ? { exerciseId: str(p.exerciseId, 80) } : {}) }))
+      } : {})
     };
   }
 
@@ -20496,8 +20500,53 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     $('session-pause-btn')?.focus({ preventScroll: true });
   }
 
+  // ── «Me duele» (R16) ────────────────────────────────────────────────
+  // Sustituye al formulario de limitaciones: congela la sesión, pregunta la zona y ofrece saltar el ejercicio o terminar. La zona
+  // queda en el registro y el recomendador evita cargarla unos días. KRUX no diagnostica: el aviso pide parar si es agudo.
+  const PAIN_ZONES = [['dedos', 'Dedos'], ['munecas', 'Muñeca'], ['codos', 'Codo'], ['hombros', 'Hombro'], ['espalda', 'Espalda'], ['rodillas', 'Rodilla'], ['otra', 'Otra zona']];
+  let painZone = null;
+  const painOpen = () => !!$('session-pain') && !$('session-pain').classList.contains('hidden');
+
+  function renderPainZones() {
+    const row = $('session-pain-zones');
+    if (row) row.innerHTML = PAIN_ZONES.map(([id, label]) => `<button type="button" class="session-pain-zone${painZone === id ? ' is-on' : ''}" data-pain-zone="${id}" aria-pressed="${painZone === id}">${label}</button>`).join('');
+    ['session-pain-skip', 'session-pain-finish'].forEach(id => { const b = $(id); if (b) b.disabled = !painZone; });
+  }
+
+  function openPain() {
+    if (!run || !$('session-pain')) return;
+    if (!paused) pauseSession();
+    $('session-pause')?.classList.add('hidden');
+    painZone = null;
+    renderPainZones();
+    $('session-pain').classList.remove('hidden');
+    announce('Sesión en pausa. Indica dónde te duele.');
+    setTimeout(() => $('session-pain-title')?.focus({ preventScroll: true }), 60);
+  }
+
+  function notePain() {
+    const ex = EXERCISES()[exIdx];
+    record.pain = (record.pain || []).concat({ zone: painZone, name: ex ? ex.name : '', exerciseId: (ex && ex.exerciseId) || null }).slice(-5);
+  }
+
+  function closePain(action) {
+    $('session-pain')?.classList.add('hidden');
+    if (action === 'cancel') { resumeSession(); return; }
+    notePain();
+    if (action === 'skip') {
+      resumeSession();
+      if (typeof showToast === 'function') showToast('Ejercicio saltado', 'info', { detail: 'Lo tendremos en cuenta en tus próximas propuestas.' });
+      nextExercise();
+      return;
+    }
+    // Terminar: la capa de pausa queda debajo por si se cancela la confirmación
+    $('session-pause')?.classList.remove('hidden');
+    requestFinish();
+  }
+
   function close() {
     paused = null;
+    $('session-pain')?.classList.add('hidden');
     clearInterval(intervalId);
     clearInterval(elapsedId);
     clearAuto();
@@ -21017,6 +21066,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
           <div class="plog-stat"><div class="plog-stat-val">${exDone}<small> / ${exCount}</small></div><div class="plog-stat-lbl">Ejercicios completos</div></div>
           <div class="plog-stat"><div class="plog-stat-val">${setRpes.length ? Math.round(setRpes.reduce((a, b) => a + b, 0) / setRpes.length * 10) / 10 : '—'}</div><div class="plog-stat-lbl">RPE medio por serie</div></div>
         </div>
+        ${(record.pain || []).length ? `<p class="plog-pain" role="note">Has marcado dolor en ${esc([...new Set(record.pain.map(p => (PAIN_ZONES.find(z => z[0] === p.zone) || ['', 'otra zona'])[1].toLowerCase()))].join(', '))}. Estos días no te propondremos ejercicios que lo carguen. Si no se pasa, consulta a un profesional sanitario.</p>` : ''}
         <div class="plog-sec">
           <h3 class="plog-sec-label" id="plog-feel-lbl">¿Cómo te sientes?</h3>
           <div class="plog-feel-row" id="plog-feel-row" role="group" aria-labelledby="plog-feel-lbl"></div>
@@ -21066,6 +21116,8 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
       unlockAudio();
       const rpe = e.target.closest('#session-rpe-dots [data-rpe]');
       if (rpe) { setRpe(parseInt(rpe.dataset.rpe, 10)); return; }
+      const pz = e.target.closest('[data-pain-zone]');
+      if (pz) { painZone = pz.dataset.painZone; renderPainZones(); return; }
       const btn = e.target.closest('button[id]');
       if (!btn || btn.disabled) return;
       switch (btn.id) {
@@ -21075,6 +21127,10 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
         case 'session-resume-btn': resumeSession(); break;
         case 'session-pause-finish': requestFinish(); break;
         case 'session-pause-exit': requestClose(); break;
+        case 'session-pain-btn': openPain(); break;
+        case 'session-pain-skip': closePain('skip'); break;
+        case 'session-pain-finish': closePain('finish'); break;
+        case 'session-pain-cancel': closePain('cancel'); break;
         case 'session-btn-main': toggleTimer(); break;
         case 'session-auto-btn': toggleAuto(); break;
         case 'session-btn-reset': setMode('idle'); announce('Cronómetro reiniciado'); break;
@@ -21092,6 +21148,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
       if (e.key !== 'Escape' || modal.classList.contains('hidden')) return;
       if (!$('confirm-modal')?.classList.contains('hidden')) return;
       if (document.body.classList.contains('xg-open')) return;   // Escape cierra la guía, no el entrenamiento
+      if (painOpen()) { closePain('cancel'); return; }            // Escape en «me duele»: seguir
       if (paused) { resumeSession(); return; }                   // Escape en la pausa: reanudar
       requestClose();
     });

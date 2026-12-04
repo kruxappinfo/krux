@@ -1336,6 +1336,26 @@
     rel: { rel: [['flexibilidad-cadera', 'Apertura de cadera.'], ['movilidad-caderas', 'Versión dinámica, para el calentamiento.']] }
   });
 
+  // — Cabeza: miedo a caer (R15) —
+  exNew('caidas-progresivas', 'Caídas progresivas', 'tecnica', {
+    al: ['practicar caídas', 'falls practice', 'caídas controladas', 'perder el miedo a caer', 'saltar de bloque'],
+    desc: 'Caerse a propósito, poco a poco más lejos del seguro o desde más alto, hasta que caer deje de bloquearte.',
+    purpose: 'Reducir el miedo a caer con exposición gradual y controlada, para comprometerte en los pasos.',
+    ab: ['control-corporal', 'tecnica'], body: ['core', 'piernas'], pat: ['dinamico'], disc: ['bloque', 'deportiva'], ctx: ['principal'],
+    tl: 1, pd: 1, min: 15, eq: ['rocodromo'], repSec: 60,
+    eqn: 'En vía: con alguien que asegure con experiencia en caídas dinámicas. En bloque: colchonetas en buen estado y sin huecos.',
+    setup: 'Vía desplomada o vertical sin repisas debajo, o bloque bajo con buena colchoneta. Avisa a quien te asegura de lo que vas a hacer.',
+    steps: [['Empieza corto', 'En vía: suéltate con la cinta a la altura de la cintura. En bloque: déjate caer desde poca altura, aterrizando con las dos piernas.'], ['Sube un poco cada vez', 'En vía: la siguiente caída con la cinta a la altura de las rodillas, luego de los pies. En bloque: un poco más alto.'], ['Cae bien', 'Mira hacia abajo, piernas algo flexionadas, brazos sueltos delante y sin agarrar la cuerda.'], ['Para en tu límite', 'Repite el escalón en el que notes nervios hasta que se vuelva cómodo; no subas más ese día.']],
+    br: 'Suelta el aire al soltarte.',
+    cues: ['Tú decides cuándo te sueltas', 'Pies separados de la pared al caer'],
+    mis: [['Agarrar la cuerda o la cinta al caer', 'Brazos delante y sueltos.'], ['Subir de golpe la altura', 'Un escalón cada vez, solo cuando el anterior ya no da miedo.'], ['Caer con las piernas estiradas', 'Rodillas algo flexionadas para amortiguar.']],
+    done: ['Rondas completadas sin bloqueo en el último escalón'],
+    stop: [DOLOR, 'Mal aterrizaje o pie torcido.', 'Nervios que no bajan tras varios intentos: vuelve al escalón anterior.'],
+    notes: 'Cada serie es una ronda; los intentos son las caídas de esa ronda.',
+    rx: [P('sets', 3, 1, 5, 1, 'Rondas'), P('attempts', 4, 2, 8, 1, 'Caídas'), P('restDurationSeconds', 120, 60, 300, 15), P('rpeTarget', 4, 0, 10, 1)],
+    rel: { rel: [['escalada-silenciosa', 'Bajar las pulsaciones antes de escalar.']] }
+  });
+
   // ═══ DATOS DE BIBLIOTECA PARA TODAS LAS FICHAS ═══
   // id: [subcategoría, tipo, músculos principales, secundarios, nota de intensidad, posición inicial, posición final]
   // La intensidad nunca es una carga universal: se expresa con margen de esfuerzo (RPE o repeticiones en reserva).
@@ -1422,6 +1442,7 @@
     'flexibilidad-cadera': ['movilidad', 'movilidad', ['aductores', 'flexores-cadera'], ['gluteos'], EASY, 'En cuadrupedia con las rodillas separadas más que los hombros.', 'Cadera atrás y rodillas abiertas, con tensión suave.'],
     'flexibilidad-isquios': ['movilidad', 'movilidad', ['isquiotibiales', 'gemelos'], ['gluteos'], EASY, 'Sentado con una pierna estirada y el pie con los dedos hacia ti.', 'Pecho hacia el muslo con la espalda larga.'],
     'flexibilidad-pecho-hombros': ['movilidad', 'movilidad', ['pectoral', 'deltoides-anterior'], ['biceps'], EASY, 'De pie junto a una pared, con el antebrazo apoyado a la altura del hombro.', 'Pecho girado hacia fuera con tensión suave delante del hombro.'],
+    'caidas-progresivas': ['tactica', 'tecnica', ['abdominales'], ['cuadriceps', 'gluteos'], 'Esfuerzo bajo: lo que cuesta es la cabeza, no el cuerpo.', 'En la pared, en el punto de partida del escalón.', 'En el suelo o colgado de la cuerda, estable.'],
     'pie-alto-pared': ['movilidad', 'movilidad', ['flexores-cadera', 'aductores'], ['gluteos', 'isquiotibiales'], EASY, 'De cara a la pared, a unos 20 cm, con las manos apoyadas.', 'Pie arriba en la pared con la cadera cerca y la pierna de apoyo estable.'],
     'movilidad-hombros': ['hombro', 'movilidad', ['deltoides-anterior', 'pectoral'], ['manguito-rotador', 'dorsal'], EASY, 'De pie con la pica o la goma agarrada muy ancha delante del cuerpo.', 'Pica de nuevo delante tras el recorrido completo.'],
     'estabilidad-muneca': ['muneca', 'estabilidad', ['flexores-antebrazo', 'extensores-antebrazo'], [], EASY, 'Antebrazo apoyado en el muslo y la muñeca libre con la palanca.', 'Muñeca en posición neutra tras cada giro.'],

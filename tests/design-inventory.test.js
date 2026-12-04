@@ -64,8 +64,8 @@ describe('inventario de componentes: cifras de lo pendiente', () => {
   const html = read('index.html');
   const n = re => (html.match(re) || []).length;
 
-  it('botones: 3 de 199 usan el botón común', () => {
-    expect(n(/<button\b/g)).toBe(199);   // +5 (2026-12-02, Entrena fase 2): pausa de la sesión (pausar, reanudar, finalizar, salir) y «Mis planes».   // +1 (2026-12-02): «Tests de nivel» en el menú de Entrena.   // -1 (2026-12-02): «Crear con asistente» del menú (una sola forma de crear con asistente)
+  it('botones: 3 de 203 usan el botón común', () => {
+    expect(n(/<button\b/g)).toBe(203);   // +4 (2026-12-04, Entrena fase 3): «Me duele» en la sesión y su capa (saltar, terminar, seguir).   // +5 (2026-12-02, Entrena fase 2): pausa de la sesión (pausar, reanudar, finalizar, salir) y «Mis planes».   // +1 (2026-12-02): «Tests de nivel» en el menú de Entrena.   // -1 (2026-12-02): «Crear con asistente» del menú (una sola forma de crear con asistente)
     expect(n(/<button[^>]*\bkx-btn\b/g)).toBe(3);
   });
 

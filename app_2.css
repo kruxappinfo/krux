@@ -28282,6 +28282,31 @@ body.session-open #confirm-modal.modal { z-index: 100010; }
 .session-pause-alt.is-quiet { min-height: 44px; background: transparent; color: var(--tr-ink-3); font-weight: 600; }
 @keyframes trPauseIn { from { opacity: 0; } to { opacity: 1; } }
 
+/* «Me duele» (R16): botón junto al título del ejercicio y capa de zonas */
+.session-pain-btn {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px;
+  border: 0; border-radius: 999px; background: var(--kx-danger-soft); color: var(--kx-danger-ink);
+  font-size: 0.875rem; font-weight: 700; cursor: pointer;
+}
+.session-pain-btn:active { filter: brightness(0.96); }
+@media (max-width: 359px) {
+  .session-pain-btn { width: 44px; padding: 0; justify-content: center; }
+  .session-pain-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+.session-pain-icon { background: var(--kx-danger-soft); color: var(--kx-danger-ink); }
+.session-pain-zones { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 4px 0 2px; }
+.session-pain-zone {
+  min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--tr-fill);
+  color: var(--tr-ink); font-size: 0.9375rem; font-weight: 700; cursor: pointer;
+}
+.session-pain-zone.is-on { background: var(--tr-ink); color: var(--tr-surface); }
+.session-pain-note { margin: 4px 0 6px; font-size: 0.8125rem; line-height: 1.45; color: var(--tr-ink-3); }
+.session-pain .session-pause-resume:disabled, .session-pain .session-pause-alt:disabled { opacity: 0.45; cursor: default; }
+.plog-pain {
+  margin: 12px 0 0; padding: 12px 14px; border-radius: 16px; background: var(--kx-danger-soft);
+  color: var(--kx-danger-ink); font-size: 0.875rem; line-height: 1.45;
+}
+
 @media (max-height: 720px) {
   .session-media .kx-art { height: clamp(96px, 16vh, 140px); }
   .session-ring-wrap { width: min(140px, 40vw); margin-bottom: 6px; }

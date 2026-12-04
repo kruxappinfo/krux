@@ -47,9 +47,23 @@ describe('seguridad: las limitaciones son filtros obligatorios', () => {
     expect(r.items.length).toBeGreaterThan(0);
     r.items.filter(i => i.kind === 'session').forEach(i => { expect(i.safety.state).toBe('unverified'); expect(i.safety.text).toContain('cuello'); expect(i.safety.text).toContain('no podemos comprobar'); });
   });
-  it('sin limitaciones indicadas se avisa en lugar de dar por bueno el filtro', () => {
+  it('sin limitaciones se recuerda el botón «Me duele» (ya no hay formulario de lesiones)', () => {
     rec().items.forEach(i => expect(['unknown', 'mental']).toContain(i.safety.state));
-    expect(rec().items.find(i => i.kind === 'session').safety.text).toContain('No has indicado limitaciones');
+    expect(rec().items.find(i => i.kind === 'session').safety.text).toContain('Me duele');
+  });
+  it('el dolor marcado en una sesión protege la zona 7 días (R16)', () => {
+    const hist = [entry('2026-11-01', 7, { pain: [{ zone: 'dedos', name: 'Suspensiones' }] })];
+    const r = rec({ history: hist });
+    const sess = r.items.filter(i => i.kind === 'session');
+    expect(sess.length).toBeGreaterThan(0);
+    sess.forEach(i => {
+      expect(i.safety.state).toBe('filtered');
+      expect(i.safety.text).toMatch(/Marcaste dolor en dedos o poleas \(ayer\)/);
+      i.session.exercises.forEach(e => { const ex = catalog.byId.get(e.exerciseId); if (ex) expect(R.loadsZone('dedos', ex)).toBe(false); });
+    });
+    // Pasados 7 días ya no se filtra
+    const old = rec({ history: [entry('2026-10-25', 7, { pain: [{ zone: 'dedos' }] })] });
+    old.items.filter(i => i.kind === 'session').forEach(i => expect(i.safety.state).toBe('unknown'));
   });
   it('si no queda nada compatible se dice y no se inventa una sesión', () => {
     const r = rec({ profile: prof({ environment: 'roca', equipment: ['ninguno'], experience: 'lt1' }), limits: { items: ['dedos', 'hombros', 'codos', 'munecas', 'espalda', 'rodillas'] } });
@@ -230,8 +244,11 @@ describe('plan semanal del asistente', () => {
     p.sessions.flatMap(s => s.exercises).forEach(e => expect(R.loadsZone('dedos', catalog.byId.get(e.exerciseId))).toBe(false));
     expect(p.notes.join(' ')).toMatch(/dedos o poleas/);
   });
-  it('principiante: sin ejercicios de exigencia alta y lo avisa', () => {
-    const p = plan({ profile: prof({ experience: 'lt1' }) });
+  it('los años escalando ya no recortan el nivel: decide el grado (R12)', () => {
+    expect(plan({ profile: prof({ experience: 'lt1' }) }).level).toBe(2);
+  });
+  it('principiante por grado: sin ejercicios de exigencia alta y lo avisa', () => {
+    const p = plan({ profile: prof({ experience: 'gt4', grades: { sport: { usualFrom: '5c', max: '6a', target: '6b' }, boulder: { usualFrom: '5A', max: '5C', target: '6A' } } }) });
     expect(p.level).toBe(1);
     p.sessions.flatMap(s => s.exercises).forEach(e => expect(catalog.byId.get(e.exerciseId).physicalDemand).toBeLessThanOrEqual(2));
     expect(p.notes.join(' ')).toMatch(/Para tu nivel/);
@@ -405,5 +422,48 @@ describe('ciclos 4+1: semana de descarga (modelo de planes)', () => {
     const out = PL.deloadExercises([ex(5, 'fisico'), ex(4, 'escalada'), ex(1, 'fisico'), ex(1, 'calentamiento'), ex(3, 'calma'), ex(3)]);
     expect(out.map(e => e.sets)).toEqual([3, 2, 1, 1, 3, 2]);
     out.forEach(e => expect(e).toMatchObject({ weight: 5, rpeTarget: 8, workSec: 10, restSec: 60 }));
+  });
+});
+
+describe('el plan usa los tests (fase 3: R13, R14, R15)', () => {
+  const plan = (o = {}) => {
+    const profile = o.profile || prof();
+    const practices = P.practices(profile).map(pr => { const g = P.gradesFor(profile, pr.env, pr.scale) || {}; return { key: pr.key, label: pr.label, env: pr.env, scale: pr.scale, usual: g.usualFrom, max: g.max }; });
+    return R.recommendPlan({ catalog, X, profile, practices, equipment: P.catalogEquipment(profile), scales: P.SCALES, assessment: o.assessment });
+  };
+  const strong = p => p.sessions.filter(s => s.kind === 'fuerte');
+  it('tracción baja: uno de los días fuertes es de tracción', () => {
+    const base = plan({ profile: prof({ goalPrimary: 'resistencia', daysPerWeek: 4 }) });
+    const low = plan({ profile: prof({ goalPrimary: 'resistencia', daysPerWeek: 4 }), assessment: { pull: 'baja' } });
+    expect(strong(low).some(s => s.focus === 'traccion')).toBe(true);
+    expect(low.notes.join(' ')).toMatch(/test de dominadas/);
+    expect(base.notes.join(' ')).not.toMatch(/test de dominadas/);
+  });
+  it('flexibilidad baja: el día de flexibilidad entra aunque haya gimnasio', () => {
+    const gym = prof({ equipment: ['multipresa', 'gimnasio', 'bandas', 'pesas'], daysPerWeek: 6 });
+    const base = plan({ profile: gym });
+    const low = plan({ profile: gym, assessment: { flex: 'baja' } });
+    expect(strong(base)).toHaveLength(3);
+    expect(base.sessions.some(s => s.kind === 'flexibilidad')).toBe(false);
+    expect(low.sessions.some(s => s.kind === 'flexibilidad')).toBe(true);
+    expect(low.notes.join(' ')).toMatch(/pie alto/);
+  });
+  it('miedo a caer: caídas progresivas al principio del bloque de escalada de un día fuerte, sin alargar la sesión', () => {
+    const base = plan();
+    const p = plan({ assessment: { fear: true } });
+    const withFalls = strong(p).filter(s => s.exercises.some(e => e.exerciseId === 'caidas-progresivas'));
+    expect(withFalls).toHaveLength(1);
+    const s = withFalls[0];
+    const firstWall = s.exercises.find(e => e.block === 'escalada');
+    expect(firstWall.exerciseId).toBe('caidas-progresivas');
+    const before = base.sessions.find(x => x.day === s.day);
+    expect(s.exercises.length).toBeLessThanOrEqual(before.exercises.length + 1);
+    expect(p.notes.join(' ')).toMatch(/miedo a caer/);
+  });
+  it('el nivel lo sube el test de dedos aunque el grado sea bajo, y la experiencia solo cuenta sin grado ni test', () => {
+    const low = prof({ grades: { sport: { usualFrom: '5c', max: '6a', target: '6b' }, boulder: { usualFrom: '5A', max: '5C', target: '6A' } } });
+    expect(plan({ profile: low }).level).toBe(1);
+    expect(plan({ profile: low, assessment: { fingerLevel: 3 } }).level).toBe(3);
+    expect(R.recommendPlan({ catalog, X, profile: prof({ experience: 'gt4' }), practices: [], equipment: P.catalogEquipment(prof()) }).level).toBe(3);
   });
 });
