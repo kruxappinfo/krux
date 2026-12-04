@@ -134,7 +134,7 @@ describe('plan del asistente con el bloque de dedos', () => {
     const b = T.fingerBlock({ ...okScreen, results: [hang(30), load(10)] });
     const p = plan({ ...b, items: T.planItems(b) });
     expect(fingerIds(p)).toEqual(['max-hang', 'max-hang']);
-    expect(p.weeks).toBe(8);
+    expect(p.weeks).toBe(10);   // 2 ciclos de 4 semanas de carga + 1 de descarga
     const it = p.sessions.flatMap(s => s.exercises).find(e => e.exerciseId === 'max-hang');
     expect(it).toMatchObject({ sets: 2, workSec: 10, restSec: 180 });
     expect(p.notes.join(' ')).toMatch(/Repite los tests/);

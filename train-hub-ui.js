@@ -158,6 +158,7 @@
   }
 
   // ── Plan ────────────────────────────────────────────────────────────
+  const KIND_TAG = { fuerte: 'día fuerte', gimnasio: 'gimnasio', movilidad: 'movilidad', flexibilidad: 'flexibilidad' };
   function renderPlanTab() {
     const el = $('cxh-p-plan'); if (!el) return;
     const p = plan();
@@ -168,8 +169,10 @@
     }
     const sessions = p.sessions || [], avg = sessions.length ? Math.round(sessions.reduce((n, s) => n + minutesOf(s.exercises), 0) / sessions.length) : 0;
     const pw = programWeek(p), cat = catalog();
-    const status = pw ? (pw.state === 'on' ? `Semana ${pw.n} de ${pw.total}` : pw.state === 'done' ? 'Programa completado' : `Empieza el ${parseKey(p.startDate).getDate()} ${MONTHS[parseKey(p.startDate).getMonth()]}`) : 'Activo';
-    const weeks = p.weeks ? `<ol class="cxh-weeks" aria-label="Semanas del programa">${Array.from({ length: p.weeks }, (_, i) => `<li class="${pw && pw.state !== 'before' && i + 1 < pw.n ? 'is-past' : ''}${pw && pw.state === 'on' && i + 1 === pw.n ? ' is-now' : ''}">${i + 1}</li>`).join('')}</ol>` : '';
+    const PLm = window.KruxPlans, cyc = PLm && PLm.hasCycles(p);
+    const ci = pw && PLm && PLm.cycleInfo(p, `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`);
+    const status = pw ? (pw.state === 'on' ? `Semana ${pw.n} de ${pw.total}${ci && ci.deload ? ' · descarga' : ''}` : pw.state === 'done' ? 'Programa completado' : `Empieza el ${parseKey(p.startDate).getDate()} ${MONTHS[parseKey(p.startDate).getMonth()]}`) : 'Activo';
+    const weeks = p.weeks ? `<ol class="cxh-weeks" aria-label="Semanas del programa">${Array.from({ length: p.weeks }, (_, i) => `<li class="${pw && pw.state !== 'before' && i + 1 < pw.n ? 'is-past' : ''}${pw && pw.state === 'on' && i + 1 === pw.n ? ' is-now' : ''}${cyc && PLm.isDeloadWeek(p, i + 1) ? ' is-deload' : ''}"${cyc && PLm.isDeloadWeek(p, i + 1) ? ' title="Semana de descarga"' : ''}>${i + 1}</li>`).join('')}</ol>${cyc ? `<p class="cxh-note">Ciclos de ${PLm.CYCLE_WEEKS - 1} semanas de entrenamiento con los mismos ejercicios y 1 de descarga (la mitad de series). En la descarga, repite tus tests.</p>` : ''}` : '';
     const rows = DAYS.map(([k, name]) => {
       const list = sessions.filter(s => s.day === k);
       if (!list.length) return `<li class="cxh-day is-rest"><span class="cxh-day-n">${k}</span><span class="cxh-day-rest">${name} · descanso</span></li>`;
@@ -179,7 +182,7 @@
         const mentalN = (s.mental || []).length;
         return `<li class="cxh-day"><span class="cxh-day-n">${k}</span><button type="button" class="cxh-sess" data-plan-sess="${esc(s.id || s.name)}" aria-label="${esc(`${name}: ${s.name}. Ver sesión`)}">
           <span class="cxh-sess-art cx-art--${esc(cid)}" aria-hidden="true">${catIcon(cid, 22)}</span>
-          <span class="cxh-sess-tx"><b>${esc(s.name)}</b><small>${esc(name)} · ${plural(exs.length, 'ejercicio', 'ejercicios')} · ~${minutesOf(exs)} min</small>${mentalN ? `<span class="cxh-mtag">${IC.brain.replace(/width="26" height="26"/, 'width="14" height="14"')} ${plural(mentalN, 'práctica mental', 'prácticas mentales')}</span>` : ''}</span>
+          <span class="cxh-sess-tx"><b>${esc(s.name)}</b><small>${esc(name)}${KIND_TAG[s.kind] ? ' · ' + KIND_TAG[s.kind] : ''} · ${plural(exs.length, 'ejercicio', 'ejercicios')} · ~${minutesOf(exs)} min</small>${mentalN ? `<span class="cxh-mtag">${IC.brain.replace(/width="26" height="26"/, 'width="14" height="14"')} ${plural(mentalN, 'práctica mental', 'prácticas mentales')}</span>` : ''}</span>
           <span class="cxh-chev">${IC.chev}</span></button></li>`;
       }).join('');
     }).join('');

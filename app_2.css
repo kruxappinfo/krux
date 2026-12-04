@@ -29316,6 +29316,8 @@ html.cw-lock, html.cw-lock body { overflow: hidden; }
 .cxh-weeks li { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--tr-fill); color: var(--tr-ink-3); font-size: 0.8125rem; font-weight: 700; }
 .cxh-weeks li.is-past { background: var(--tr-green-soft); color: var(--tr-green-ink); }
 .cxh-weeks li.is-now { background: var(--tr-green-btn); color: #fff; }
+.cxh-weeks li.is-deload { box-shadow: inset 0 0 0 2px #E3B15C; }
+.cxh-weeks li.is-deload.is-now { box-shadow: inset 0 0 0 2px #E3B15C, 0 0 0 2px var(--tr-green-btn); }
 .cxh-week { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .cxh-day { display: flex; align-items: center; gap: 10px; }
 .cxh-day-n { flex: none; width: 28px; text-align: center; font-size: 0.8125rem; font-weight: 800; color: var(--tr-ink-3); }

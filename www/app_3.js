@@ -18550,6 +18550,7 @@ const KruxTrainStore = (() => {
       activeDays: Array.from({ length: 7 }, (_, i) => !!(plan.activeDays || [])[i]),
       sessions: (plan.sessions || []).slice(0, 7).map(sess => {
         const o = { day: str(sess.day, 2), name: str(sess.name, 80), exercises: (sess.exercises || []).slice(0, 30).map(exercisePayload) };
+        if (PL().SESSION_KINDS.includes(sess.kind)) o.kind = sess.kind;
         const mental = PL().normalizeMental(sess.mental);
         if (mental.length) o.mental = mental;
         return o;
@@ -20234,9 +20235,20 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     return Object.freeze(o);
   }
 
+  // Semana de descarga de un plan por ciclos 4+1 (R8): la mitad de series. Solo con fecha de inicio y para sesiones de ese plan.
+  function deloadFor(data) {
+    try {
+      const PLm = window.KruxPlans, plan = data && data.planId && window.kruxActivePlan && window.kruxActivePlan.id === data.planId ? window.kruxActivePlan : null;
+      const info = plan && PLm && PLm.cycleInfo(plan, trDateKey(new Date()));
+      return info && info.deload ? info : null;
+    } catch (_) { return null; }
+  }
+
   function takeSnapshot(data) {
+    const deload = deloadFor(data);
     const copy = () => {
-      const items = JSON.parse(JSON.stringify(data.exercises || []));
+      const raw = JSON.parse(JSON.stringify(data.exercises || []));
+      const items = deload ? window.KruxPlans.deloadExercises(raw) : raw;
       // Enlace en memoria con la ficha (por nombre exacto) antes de congelar: el historial guarda exerciseId
       const cat = window.KruxLibrary && window.KruxLibrary.catalog();
       if (cat && window.KruxExercises) items.forEach(it => window.KruxExercises.linkPlanItem(cat, it));
@@ -20397,6 +20409,8 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     const screen = $('session-screen');
     if (!modal || !screen) return;
     run = takeSnapshot(source);
+    const deloadInfo = deloadFor(source);
+    if (deloadInfo && typeof showToast === 'function') showToast('Semana de descarga', 'info', { detail: 'Hoy haces la mitad de series, con la misma intensidad.' });
 
     // Restaurar la pantalla si la sustituyó el resumen final
     if (TEMPLATE && !screen.querySelector('.session-hero')) screen.innerHTML = TEMPLATE;

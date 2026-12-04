@@ -77,7 +77,8 @@ describe('clasificación lógica y autoSelect', () => {
 
 describe('datos de la biblioteca ampliada', () => {
   const NEW = ['remo-barra', 'remo-mancuerna', 'remo-polea', 'press-militar', 'fondos', 'extension-triceps', 'dragon-flag', 'plancha-lateral',
-    'rueda-abdominal', 'peso-muerto-rumano', 'protraccion-escapular', 'movilidad-hombros', 'estabilidad-muneca', 'lanzamiento-balon', 'saltos-pliometricos'];
+    'rueda-abdominal', 'peso-muerto-rumano', 'protraccion-escapular', 'movilidad-hombros', 'estabilidad-muneca', 'lanzamiento-balon', 'saltos-pliometricos',
+    'flexibilidad-cadera', 'flexibilidad-isquios', 'flexibilidad-pecho-hombros', 'pie-alto-pared'];
   it('todas las fichas tienen subcategoría, tipo, músculos, nota de intensidad y posiciones', () => {
     catalog.exercises.forEach(e => {
       expect(e.subcategoryId, e.id).toBeTruthy();

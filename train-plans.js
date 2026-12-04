@@ -29,6 +29,11 @@
   const TEMPO_RE = /^\d{1,2}(-\d{1,2}){1,3}$/;
   // Parte de la sesión a la que pertenece un ejercicio (sesiones por bloques del asistente); opcional
   const BLOCKS = ['calentamiento', 'fisico', 'escalada', 'calma'];
+  // Tipo de día de una sesión del asistente (R7): día fuerte, gimnasio, movilidad o flexibilidad. Opcional; sin él, sesión normal.
+  const SESSION_KINDS = ['fuerte', 'gimnasio', 'movilidad', 'flexibilidad'];
+  // Ciclos del asistente (R8): 4 semanas de carga + 1 de descarga. Se reconocen por tener sesiones con tipo de día y un número
+  // de semanas múltiplo de 5 (sin campo nuevo en el plan: las reglas de Firestore no lo admiten).
+  const CYCLE_LOAD_WEEKS = 4, CYCLE_WEEKS = CYCLE_LOAD_WEEKS + 1;
 
   const int = v => Math.max(0, Math.round(Number(v) || 0));
   const str = (v, max) => String(v == null ? '' : v).slice(0, max);
@@ -100,6 +105,7 @@
       while (used.has(id)) id = newSessionId();
       used.add(id);
       const out = { id, day: str(s.day, 2), name: str(s.name, LIMITS.name), exercises: (s.exercises || []).slice(0, LIMITS.exercises).map(normalizeExercise) };
+      if (SESSION_KINDS.includes(s.kind)) out.kind = s.kind;
       const mental = normalizeMental(s.mental);
       if (mental.length) out.mental = mental;
       return out;
@@ -116,6 +122,27 @@
     if (plan.minutes >= 10 && plan.minutes <= 240) out.minutes = Math.round(plan.minutes);
     if (isDateKey(plan.startDate)) out.startDate = plan.startDate;
     return out;
+  }
+
+  // ── Ciclos 4+1 (R8) ─────────────────────────────────────────────────
+  // Semana actual del programa a partir de la fecha de inicio (no se inventa: sin fecha, null).
+  function programWeek(plan, todayKey) {
+    if (!plan || !isDateKey(plan.startDate) || !isDateKey(todayKey) || !(plan.weeks > 0)) return null;
+    const n = Math.floor((Date.parse(todayKey + 'T00:00:00Z') - Date.parse(plan.startDate + 'T00:00:00Z')) / (7 * 864e5)) + 1;
+    return { n, total: plan.weeks, state: n < 1 ? 'before' : n > plan.weeks ? 'done' : 'on' };
+  }
+  const hasCycles = plan => !!plan && Array.isArray(plan.sessions) && plan.weeks % CYCLE_WEEKS === 0 && plan.sessions.some(s => SESSION_KINDS.includes(s.kind));
+  // Semana de descarga: la quinta de cada ciclo
+  const isDeloadWeek = (plan, n) => hasCycles(plan) && n >= 1 && n <= plan.weeks && n % CYCLE_WEEKS === 0;
+  // → { n, week (1-5 dentro del ciclo), cycle, cycles, deload } o null si el plan no es por ciclos o no tiene fecha de inicio
+  function cycleInfo(plan, todayKey) {
+    const pw = programWeek(plan, todayKey);
+    if (!pw || pw.state !== 'on' || !hasCycles(plan)) return null;
+    return { n: pw.n, week: ((pw.n - 1) % CYCLE_WEEKS) + 1, cycle: Math.floor((pw.n - 1) / CYCLE_WEEKS) + 1, cycles: plan.weeks / CYCLE_WEEKS, deload: isDeloadWeek(plan, pw.n) };
+  }
+  // Descarga: la mitad de series (redondeando hacia arriba) con la misma intensidad (S6, H12). Calentamiento y vuelta a la calma no cambian.
+  function deloadExercises(items) {
+    return (items || []).map(e => (e.block === 'calentamiento' || e.block === 'calma' || !(e.sets > 1) ? { ...e } : { ...e, sets: Math.max(1, Math.ceil(e.sets / 2)) }));
   }
 
   // ── Validación (misma lógica que las reglas, para fallar antes de escribir) ──
@@ -253,7 +280,7 @@
   }
 
   return {
-    isDateKey, dueSchedule, planOnDate,
+    isDateKey, dueSchedule, planOnDate, SESSION_KINDS, CYCLE_WEEKS, programWeek, hasCycles, isDeloadWeek, cycleInfo, deloadExercises,
     SCHEMA_VERSION, STATUS, LIMITS, LEGACY_PLAN_ID, DAYS, TRANSITIONS,
     randomId, newSessionId, normalizeExercise, normalizeMental, normalizeContent, validatePlan,
     createPlan, duplicatePlan, fromLegacy, canDo, canActivate, transition,

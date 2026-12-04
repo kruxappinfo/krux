@@ -206,16 +206,20 @@ describe('plan semanal del asistente', () => {
   it('tantas sesiones como entrenamientos complementarios, nunca en días seguidos', () => {
     [1, 2, 3, 4, 5, 6, 7].forEach(daysPerWeek => {
       const p = plan({ profile: prof({ daysPerWeek }) });
-      expect(p.sessions.length).toBe(R.trainPerWeek(daysPerWeek));
-      const idx = p.sessions.map(s => ['L', 'M', 'X', 'J', 'V', 'S', 'D'].indexOf(s.day));
+      const strong = p.sessions.filter(s => s.kind === 'fuerte');
+      expect(strong.length).toBe(R.trainPerWeek(daysPerWeek));
+      const idx = strong.map(s => ['L', 'M', 'X', 'J', 'V', 'S', 'D'].indexOf(s.day));
       idx.forEach(i => expect(i).toBeGreaterThanOrEqual(0));
       idx.slice(1).forEach((d, i) => expect(d - idx[i]).toBeGreaterThan(1));
       expect(p.activeDays.filter(Boolean).length).toBe(p.sessions.length);
     });
   });
+  it('enfoques distintos entre los días fuertes', () => {
+    const strong = plan().sessions.filter(s => s.kind === 'fuerte');
+    expect(new Set(strong.map(s => s.focus)).size).toBe(strong.length);
+  });
   it('enfoques distintos según el objetivo y sin repetir ejercicios entre sesiones', () => {
     const p = plan();
-    expect(new Set(p.sessions.map(s => s.focus)).size).toBe(p.sessions.length);
     // El calentamiento y la vuelta a la calma se repiten en todas las sesiones; el trabajo, no
     const all = p.sessions.flatMap(s => s.exercises.filter(e => e.block === 'fisico' || e.block === 'escalada').map(e => e.exerciseId));
     expect(new Set(all).size).toBe(all.length);
@@ -261,7 +265,7 @@ describe('sesión por bloques (calentamiento → físico → escalada → vuelta
   });
   it('con rocódromo la sesión llena el tiempo que la persona tiene (±10 min), también en técnica', () => {
     ['grado', 'fuerza', 'resistencia', 'tecnica', 'competicion'].forEach(goalPrimary => [60, 90, 120].forEach(minutesPerSession => {
-      plan({ profile: prof({ goalPrimary, minutesPerSession }) }).sessions.forEach(s => {
+      plan({ profile: prof({ goalPrimary, minutesPerSession }) }).sessions.filter(s => s.kind === 'fuerte').forEach(s => {
         const m = X.estimateMinutes(s.exercises, catalog);
         expect(Math.abs(m - minutesPerSession), `${goalPrimary}/${minutesPerSession}: ${s.name} ${m} min`).toBeLessThanOrEqual(10);
         expect(s.exercises.some(e => e.block === 'escalada')).toBe(true);
@@ -291,7 +295,7 @@ describe('sesión por bloques (calentamiento → físico → escalada → vuelta
   });
   it('el bloque de dedos de los tests entra en el bloque físico, después del calentamiento', () => {
     const fingers = { mode: 'method', exerciseId: 'max-hang', items: [{ name: 'Max hang · 15 mm', sets: 4, workSec: 10, restSec: 180, weight: 10 }], why: 'Máximas · según tus tests', notes: [] };
-    plan({ profile: prof({ goalPrimary: 'fuerza', minutesPerSession: 90 }), fingers }).sessions.slice(0, 2).forEach(s => {
+    plan({ profile: prof({ goalPrimary: 'fuerza', minutesPerSession: 90 }), fingers }).sessions.filter(s => s.kind === 'fuerte').slice(0, 2).forEach(s => {
       const i = s.exercises.findIndex(e => e.name === 'Max hang · 15 mm');
       expect(i).toBeGreaterThan(0);
       expect(s.exercises[i].block).toBe('fisico');
@@ -304,5 +308,102 @@ describe('sesión por bloques (calentamiento → físico → escalada → vuelta
     expect(R.sessionBudget(120, 'fuerza', true)).toEqual({ warm: 15, physical: 40, wall: 55, cool: 10 });
     expect(R.sessionBudget(90, 'tecnica', true).physical).toBe(15);
     expect(R.sessionBudget(90, 'fuerza', false)).toMatchObject({ wall: 0, physical: 70 });
+  });
+});
+
+describe('semana completa: días fuertes, de apoyo y ciclos 4+1', () => {
+  const PL = require('../train-plans.js');
+  const IDX = d => ['L', 'M', 'X', 'J', 'V', 'S', 'D'].indexOf(d);
+  const plan = (o = {}) => {
+    const profile = o.profile || prof();
+    const practices = P.practices(profile).map(pr => { const g = P.gradesFor(profile, pr.env, pr.scale) || {}; return { key: pr.key, label: pr.label, env: pr.env, scale: pr.scale, usual: g.usualFrom, max: g.max }; });
+    return R.recommendPlan({ catalog, X, profile, limits: o.limits || null, practices, equipment: P.catalogEquipment(profile), scales: P.SCALES, fingers: o.fingers });
+  };
+  it('cada sesión lleva su tipo de día y todas caben en la semana laboral sin mezclarse con el fin de semana', () => {
+    [1, 2, 3, 4, 5, 6, 7].forEach(daysPerWeek => {
+      const p = plan({ profile: prof({ daysPerWeek }) });
+      p.sessions.forEach(s => { expect(PL.SESSION_KINDS).toContain(s.kind); expect(IDX(s.day)).toBeLessThan(5); });
+      const days = p.sessions.map(s => s.day);
+      expect(new Set(days).size).toBe(days.length);
+      expect(p.sessions.length).toBeLessThanOrEqual(5);
+    });
+  });
+  it('siempre queda un día entre semana para descansar', () => {
+    [1, 2, 3, 4, 5, 6, 7].forEach(daysPerWeek => expect(plan({ profile: prof({ daysPerWeek }) }).sessions.length).toBeLessThanOrEqual(4));
+  });
+  it('los días fuertes siguen separados 48 h y el de gimnasio no cae justo antes de uno fuerte', () => {
+    [2, 4, 6].forEach(daysPerWeek => {
+      const p = plan({ profile: prof({ daysPerWeek }) });
+      const strong = p.sessions.filter(s => s.kind === 'fuerte').map(s => IDX(s.day));
+      strong.slice(1).forEach((d, i) => expect(d - strong[i]).toBeGreaterThan(1));
+      const gym = p.sessions.find(s => s.kind === 'gimnasio');
+      // Con 3 días fuertes (L, X, V) todos los huecos preceden a uno: ahí no hay alternativa
+      if (gym && strong.length < 3) expect(strong).not.toContain(IDX(gym.day) + 1);
+    });
+  });
+  it('los días de movilidad y flexibilidad no llevan dedos, pared ni cargas y tienen su propio contenido', () => {
+    const p = plan({ profile: prof({ equipment: [], daysPerWeek: 4 }) });
+    const kinds = p.sessions.map(s => s.kind);
+    expect(kinds).toContain('movilidad'); expect(kinds).toContain('flexibilidad'); expect(kinds).not.toContain('gimnasio');
+    p.sessions.filter(s => ['movilidad', 'flexibilidad'].includes(s.kind)).forEach(s => {
+      s.exercises.forEach(e => {
+        const ex = catalog.byId.get(e.exerciseId);
+        expect(ex.categoryIds, ex.id).not.toContain('dedos');
+        expect(ex.equipment.required, ex.id).not.toContain('rocodromo');
+        expect(e.weight || 0).toBe(0);
+      });
+      expect(X.estimateMinutes(s.exercises, catalog)).toBeLessThanOrEqual(35);
+    });
+    expect(p.sessions.find(s => s.kind === 'flexibilidad').exercises.some(e => e.exerciseId === 'pie-alto-pared')).toBe(true);
+  });
+  it('con material de gimnasio hay un día de gimnasio con antagonistas y sin dedos', () => {
+    const p = plan({ profile: prof({ equipment: ['gimnasio', 'multipresa'], daysPerWeek: 4 }) });
+    const gym = p.sessions.find(s => s.kind === 'gimnasio');
+    expect(gym).toBeTruthy();
+    const cats = gym.exercises.map(e => catalog.byId.get(e.exerciseId));
+    expect(cats.some(c => X.inLogicCategory(c, 'antagonistas'))).toBe(true);
+    cats.forEach(c => expect(X.inLogicCategory(c, 'dedos'), c.id).toBe(false));
+  });
+  it('las limitaciones también filtran los días de apoyo', () => {
+    ['dedos', 'hombros', 'codos', 'munecas', 'espalda', 'rodillas'].forEach(zone => {
+      plan({ profile: prof({ equipment: ['gimnasio', 'multipresa'], daysPerWeek: 4 }), limits: { items: [zone] } }).sessions.flatMap(s => s.exercises)
+        .forEach(e => expect(R.loadsZone(zone, catalog.byId.get(e.exerciseId)), `${zone}: ${e.name}`).toBe(false));
+    });
+  });
+  it('el plan es un ciclo de 4 semanas de carga + 1 de descarga (dos ciclos con dedos) y el tipo de día se conserva al guardarlo', () => {
+    const p = plan();
+    expect(p.weeks).toBe(5);
+    expect(PL.hasCycles(p)).toBe(true);
+    expect(p.notes.join(' ')).toMatch(/1 semana de descarga/);
+    const saved = PL.normalizeContent(p);
+    expect(saved.sessions.map(s => s.kind)).toEqual(p.sessions.map(s => s.kind));
+    expect(saved.sessions.flatMap(s => s.exercises).every(e => e.block)).toBe(true);
+    const fingers = { mode: 'method', exerciseId: 'max-hang', items: [{ name: 'Max hang', sets: 3, workSec: 10, restSec: 180 }], why: 'x', notes: [] };
+    expect(plan({ fingers }).weeks).toBe(10);
+  });
+});
+
+describe('ciclos 4+1: semana de descarga (modelo de planes)', () => {
+  const PL = require('../train-plans.js');
+  const ex = (sets, block) => ({ name: 'E', sets, workSec: 10, restSec: 60, weight: 5, rpeTarget: 8, block });
+  const cyc = { weeks: 10, startDate: '2026-11-02', sessions: [{ kind: 'fuerte', exercises: [] }] };
+  it('la quinta semana de cada ciclo es de descarga y solo con fecha de inicio', () => {
+    expect(PL.cycleInfo(cyc, '2026-11-02')).toMatchObject({ n: 1, week: 1, cycle: 1, cycles: 2, deload: false });
+    expect(PL.cycleInfo(cyc, '2026-11-30')).toMatchObject({ n: 5, week: 5, deload: true });
+    expect(PL.cycleInfo(cyc, '2026-12-07')).toMatchObject({ n: 6, week: 1, cycle: 2, deload: false });
+    expect(PL.cycleInfo(cyc, '2027-01-04')).toMatchObject({ n: 10, deload: true });
+    expect(PL.cycleInfo(cyc, '2027-01-11')).toBeNull();                          // programa terminado
+    expect(PL.cycleInfo(cyc, '2026-10-26')).toBeNull();                          // aún no empieza
+    expect(PL.cycleInfo({ ...cyc, startDate: null }, '2026-11-30')).toBeNull();  // sin fecha no se inventa
+  });
+  it('un plan hecho a mano no es por ciclos aunque tenga 5 o 10 semanas', () => {
+    expect(PL.hasCycles({ weeks: 10, sessions: [{ exercises: [] }] })).toBe(false);
+    expect(PL.hasCycles({ weeks: 6, sessions: [{ kind: 'fuerte', exercises: [] }] })).toBe(false);
+    expect(PL.isDeloadWeek({ weeks: 6, sessions: [{ kind: 'fuerte' }] }, 5)).toBe(false);
+  });
+  it('la descarga reduce las series a la mitad con la misma intensidad y no toca calentamiento ni vuelta a la calma', () => {
+    const out = PL.deloadExercises([ex(5, 'fisico'), ex(4, 'escalada'), ex(1, 'fisico'), ex(1, 'calentamiento'), ex(3, 'calma'), ex(3)]);
+    expect(out.map(e => e.sets)).toEqual([3, 2, 1, 1, 3, 2]);
+    out.forEach(e => expect(e).toMatchObject({ weight: 5, rpeTarget: 8, workSec: 10, restSec: 60 }));
   });
 });
