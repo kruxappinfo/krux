@@ -1691,6 +1691,8 @@
       await openTests('menu'); openModal();
     },
     fingersForPlan: () => fingersForPlan(),
+    // Resultados de tests para Progreso (solo lectura; se cargan una vez si hace falta)
+    testResults: async () => { if (uid && !testsLoaded) await loadTests(); return { loaded: testsLoaded, list: testResults.slice() }; },
     recommendations: () => recs,
     reload: loadAll,
     flush: () => persist(dirty.profile ? 'profile' : 'mental')

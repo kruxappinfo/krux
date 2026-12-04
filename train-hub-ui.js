@@ -1,6 +1,10 @@
-// ================== ENTRENA — PANTALLA VISUAL: SESIÓN · PLAN · EJERCICIOS · PROGRESIÓN ==================
-// Solo presentación: reorganiza Entrena en cuatro apartados con los datos que ya existen (plan activo, historial de sesiones,
-// catálogo de ejercicios y estado del perfil). No guarda nada ni cambia el flujo de sesiones, que sigue en app_3.js.
+// ================== ENTRENA — HOY · PLAN · PROGRESO ==================
+// Presentación de Entrena en tres apartados con los datos que ya existen (plan activo, historial de sesiones, tests y catálogo).
+// No guarda nada ni cambia el flujo de sesiones (app_3.js) ni la lógica de planes (train-plans.js): solo lee y llama a lo de siempre.
+//   · Hoy: el entrenamiento que toca, empezar, sesión libre (train-free-ui.js), la semana y un resumen del progreso.
+//   · Plan: plan activo, ciclo 4+1, semana con el estado de cada sesión y edición.
+//   · Progreso: resumen de 4 semanas, evolución de cargas, regularidad, tests e historial. Solo datos reales.
+// La biblioteca de ejercicios es contextual (sesión libre, editor de plan, menú): ya no es un apartado propio.
 //
 // Solo se activa con KRUX_COACH (desactivado por defecto; ver train-coach-ui.js). Sin él, Entrena queda como estaba.
 (function () {
@@ -9,21 +13,37 @@
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const svg = (body, size) => `<svg width="${size || 22}" height="${size || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  const svg = (body, size, fill) => `<svg width="${size || 22}" height="${size || 22}" viewBox="0 0 24 24" fill="${fill || 'none'}" stroke="${fill ? 'none' : 'currentColor'}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
   const IC = {
-    cal: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', 20),
-    clock: svg('<circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2 1.5M9.5 3h5M12 3v3.5"/>', 20),
+    home: svg('<path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>', 18),
+    cal: svg('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/>', 18),
+    bars: svg('<path d="M5 20v-5M10 20v-9M15 20V7M20 20V4"/>', 18),
+    clock: svg('<circle cx="12" cy="12.5" r="8"/><path d="M12 8.5v4l2.5 1.5"/>', 18),
+    list: svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>', 18),
+    play: svg('<path d="M8 5.5v13a.8.8 0 0 0 1.2.7l10.4-6.5a.8.8 0 0 0 0-1.4L9.2 4.8A.8.8 0 0 0 8 5.5z"/>', 18, 'currentColor'),
+    plus: svg('<path d="M12 5v14M5 12h14"/>', 18),
+    check: svg('<polyline points="20 6 9 17 4 12"/>', 18),
     chev: svg('<polyline points="9 18 15 12 9 6"/>', 18),
-    brain: svg('<path d="M9.5 3.5a3 3 0 0 0-3 3 3 3 0 0 0-2.5 4.4A3.2 3.2 0 0 0 5.5 17a3 3 0 0 0 4 3.2V3.9a3 3 0 0 0 0-.4z"/><path d="M14.5 3.5a3 3 0 0 1 3 3 3 3 0 0 1 2.5 4.4 3.2 3.2 0 0 1-1.5 6.1 3 3 0 0 1-4 3.2V3.9"/>', 26),
-    search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 18),
-    chart: svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', 30)
+    left: svg('<polyline points="15 18 9 12 15 6"/>', 18),
+    pencil: svg('<path d="M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', 18),
+    trend: svg('<polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/>', 22),
+    flask: svg('<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7.5 15h9"/>', 22),
+    moon: svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>', 26),
+    brain: svg('<path d="M9.5 3.5a3 3 0 0 0-3 3 3 3 0 0 0-2.5 4.4A3.2 3.2 0 0 0 5.5 17a3 3 0 0 0 4 3.2V3.9a3 3 0 0 0 0-.4z"/><path d="M14.5 3.5a3 3 0 0 1 3 3 3 3 0 0 1 2.5 4.4 3.2 3.2 0 0 1-1.5 6.1 3 3 0 0 1-4 3.2V3.9"/>', 22),
+    alert: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16.2v.3"/>', 14),
+    flag: svg('<path d="M5 21V4"/><path d="M5 4h11l-1.5 4L16 12H5"/>', 26)
   };
-  const TABS = [['sesion', 'Sesión'], ['plan', 'Plan'], ['ejercicios', 'Ejercicios'], ['progresion', 'Progresión']];
+  const TABS = [['hoy', 'Hoy', IC.home], ['plan', 'Plan', IC.cal], ['progreso', 'Progreso', IC.bars]];
   const DAYS = [['L', 'Lunes'], ['M', 'Martes'], ['X', 'Miércoles'], ['J', 'Jueves'], ['V', 'Viernes'], ['S', 'Sábado'], ['D', 'Domingo']];
   const GOAL_NAME = { fuerza: 'Fuerza', resistencia: 'Resistencia', potencia: 'Potencia', tecnica: 'Técnica', general: 'Condición general' };
+  const KIND_TAG = { fuerte: 'Día fuerte', gimnasio: 'Gimnasio', movilidad: 'Movilidad', flexibilidad: 'Flexibilidad' };
   const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const TEST_NAME = { 'hang-time': 'Tiempo colgado', 'max-load': 'Lastre máximo', pullups: 'Dominadas', 'leg-split': 'Apertura de piernas', 'foot-raise': 'Pie alto' };
+  const RANGE = 28;                 // días del resumen de Progreso (4 semanas)
+  const LOAD_FALLBACK_MS = 5000;    // si no llega ningún aviso de carga, se deja de mostrar «cargando»
 
-  let tab = 'sesion', exCat = '', exQ = '';
+  let tab = 'hoy', planWeek = 0, loadExName = '', ready = false, tests = null, testsAsked = false;
+  const mountedAt = Date.now();
 
   const view = () => $('train-view');
   const catalog = () => { const l = window.KruxLibrary; return l && l.catalog ? l.catalog() : null; };
@@ -32,251 +52,375 @@
   const plan = () => window.kruxActivePlan || null;
   const log = () => (window.kruxTrainLog || []).filter(e => e && !e.demo && e.dateKey);
   const coach = () => (window.KruxCoach ? window.KruxCoach.state() : null);
-  const catShort = c => c.name.split(/,| y /)[0];
-  const catIcon = (id, size) => (window.KruxLibrary && window.KruxLibrary.categoryIcon ? window.KruxLibrary.categoryIcon(id, size || 24) : '');
   const minutesOf = exs => (typeof trEstimateMinutes === 'function' ? trEstimateMinutes(exs || []) : 0);
-  const work = ex => (typeof trFmtWork === 'function' ? trFmtWork(ex) : `${ex.sets} series`);
   const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
   const dayMs = 864e5;
   const midnight = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+  const keyOf = d => (typeof trDateKey === 'function' ? trDateKey(d) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
   const parseKey = k => new Date(k + 'T00:00');
   const mondayOf = d => { const x = midnight(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const todayKey = () => keyOf(new Date());
+  const shortDate = k => { const d = parseKey(k); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+  const signedIn = () => !!(window.KruxTrainStore && KruxTrainStore.isSignedIn && KruxTrainStore.isSignedIn());
+  const loading = () => signedIn() && !ready && window.kruxPlans === undefined && !log().length && Date.now() - mountedAt < LOAD_FALLBACK_MS;
+  const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
-  // Semana actual del programa: solo si el plan tiene fecha de inicio (no se inventa)
+  // ── Datos derivados (sin inventar nada) ─────────────────────────────
   function programWeek(p) {
     if (!p || !p.startDate || !p.weeks) return null;
     const n = Math.floor((midnight(new Date()) - parseKey(p.startDate)) / (7 * dayMs)) + 1;
     return { n, total: p.weeks, state: n < 1 ? 'before' : n > p.weeks ? 'done' : 'on' };
   }
-  function weekDone(p) {
-    const monday = mondayOf(new Date());
-    const keys = new Set(log().filter(e => { const d = parseKey(e.dateKey); return d >= monday && d - monday < 7 * dayMs && (!e.planId || !p || e.planId === p.id); }).map(e => e.dateKey));
-    return keys.size;
+  const cycleOf = p => { const PLm = window.KruxPlans; try { return p && PLm && PLm.cycleInfo ? PLm.cycleInfo(p, todayKey()) : null; } catch (_) { return null; } };
+  const sessionOn = (p, d) => { const k = DAYS[(d.getDay() + 6) % 7][0]; return p ? (p.sessions || []).find(s => s.day === k) || null : null; };
+  // Registro de una sesión del plan en una fecha (mismo criterio que app_3.js: por id de sesión y, en registros antiguos, por nombre)
+  function entryFor(dateKey, sess) {
+    const L = log();
+    for (let i = L.length - 1; i >= 0; i--) {
+      const e = L[i];
+      if (e.dateKey !== dateKey) continue;
+      if (sess.id && e.planSessionId) { if (e.planSessionId === sess.id) return e; continue; }
+      if (e.sessionName === sess.name) return e;
+    }
+    return null;
+  }
+  const doneSets = e => (e.exercises || []).reduce((n, x) => n + (x.sets || []).length, 0);
+  const plannedSets = e => (e.exercises || []).reduce((n, x) => n + ((x.target && x.target.sets) || 0), 0);
+  // Estado de una sesión registrada: completa, incompleta (se cortó antes) o con molestias
+  function entryState(e) {
+    const p = plannedSets(e), d = doneSets(e);
+    return { partial: p > 0 && d < p, pain: (e.pain || []).length > 0 };
+  }
+  // Estado de un día del plan: hecha · incompleta · hoy · pendiente · omitida · descanso
+  function dayState(p, d) {
+    const sess = sessionOn(p, d), k = keyOf(d), today = todayKey();
+    const free = log().filter(e => e.dateKey === k && !e.planSessionId && !e.planId);
+    if (!sess) return { kind: free.length ? 'free' : 'rest', sess: null, entry: free[0] || null };
+    const e = entryFor(k, sess);
+    if (e) return { kind: entryState(e).partial ? 'partial' : 'done', sess, entry: e };
+    if (k === today) return { kind: 'today', sess };
+    return { kind: k < today ? 'missed' : 'pending', sess };
+  }
+  const mainEx = sess => { const exs = (sess && sess.exercises) || []; return exs.find(it => { const x = exOf(it); return x && x.primaryCategoryId !== 'movilidad' && it.block !== 'calentamiento'; }) || exs[0] || null; };
+  const art = (it, cls, size) => (window.KruxLibrary && window.KruxLibrary.exArt && it ? window.KruxLibrary.exArt(it, { size: size || 28, cls }) : `<span class="kx-art cx-art--general ${cls}" aria-hidden="true"></span>`);
+  const hydrate = el => { if (el && window.KruxLibrary && window.KruxLibrary.hydrateArt) window.KruxLibrary.hydrateArt(el); };
+  function firstName() {
+    try { const u = firebase.auth().currentUser; const n = u && u.displayName ? u.displayName.trim().split(/\s+/)[0] : ''; return n; } catch (_) { return ''; }
   }
 
   // ── Montaje ─────────────────────────────────────────────────────────
   function mount() {
     const v = view(), wrap = v && v.querySelector('.train-wrap'), content = v && v.querySelector('.train-content');
-    if (!wrap || !content || $('cxh-tabs')) return !!$('cxh-tabs');
+    if (!wrap || !content) return false;
+    if ($('cxh-tabs')) return true;
     const nav = document.createElement('nav');
     nav.id = 'cxh-tabs'; nav.className = 'cxh-tabs'; nav.setAttribute('aria-label', 'Secciones de Entrena');
-    nav.innerHTML = TABS.map(t => `<button type="button" class="cxh-tab${t[0] === tab ? ' is-on' : ''}" data-cxh-tab="${t[0]}" aria-pressed="${t[0] === tab}">${t[1]}</button>`).join('');
+    nav.innerHTML = TABS.map(t => `<button type="button" class="cxh-tab${t[0] === tab ? ' is-on' : ''}" data-cxh-tab="${t[0]}" aria-pressed="${t[0] === tab}">${t[2]}<span>${t[1]}</span></button>`).join('');
     wrap.insertBefore(nav, content);
-    const mk = (id, cls) => { const el = document.createElement('section'); el.id = id; el.className = cls; return el; };
-    content.insertBefore(mk('cxh-plan-card', 'cxh-s cxh-plan-card'), content.firstChild);
     const before = $('train-lib-link') || null;
-    ['cxh-mental', 'cxh-focus'].forEach(id => content.insertBefore(mk(id, 'cxh-s cxh-' + id.slice(4)), before));
-    ['plan', 'ejercicios', 'progresion'].forEach(t => content.appendChild(mk('cxh-p-' + t, 'cxh-panel cxh-panel--' + t)));
+    ['hoy', 'plan', 'progreso'].forEach(t => { const el = document.createElement('section'); el.id = 'cxh-p-' + t; el.className = 'cxh-panel cxh-panel--' + t; el.setAttribute('aria-live', 'polite'); content.insertBefore(el, before); });
     v.classList.add('cxh-on'); v.dataset.cxh = tab;
     nav.addEventListener('click', e => { const b = e.target.closest('[data-cxh-tab]'); if (b) setTab(b.dataset.cxhTab); });
     content.addEventListener('click', onClick);
-    content.addEventListener('input', e => { if (e.target.id === 'cxh-q') { exQ = e.target.value; renderExList(); } });
-    // «Comenzar sesión»: misma acción que el botón de siempre, con el texto del nuevo diseño
-    const lab = $('train-start-label');
-    if (lab) { const fix = () => { if (lab.textContent === 'Empezar entrenamiento') lab.textContent = 'Comenzar sesión'; }; fix(); new MutationObserver(fix).observe(lab, { childList: true, characterData: true, subtree: true }); }
+    content.addEventListener('change', e => { if (e.target.id === 'cxh-load-pick') { loadExName = e.target.value; renderProgreso(); } });
     return true;
   }
 
   function setTab(t) {
-    tab = t;
-    const v = view(); if (v) v.dataset.cxh = t;
-    document.querySelectorAll('#cxh-tabs .cxh-tab').forEach(b => { const on = b.dataset.cxhTab === t; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
+    tab = TABS.some(x => x[0] === t) ? t : 'hoy';
+    const v = view(); if (v) v.dataset.cxh = tab;
+    document.querySelectorAll('#cxh-tabs .cxh-tab').forEach(b => { const on = b.dataset.cxhTab === tab; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
     refresh();
     const c = v && v.querySelector('.train-content'); if (c) c.scrollTop = 0;
+  }
+
+  function startToday() {
+    const p = plan(), sess = sessionOn(p, new Date());
+    if (!p || !sess) return;
+    if (window.KruxTrainSession && window.KruxTrainSession.isRunning()) return;
+    // Igual que «Empezar entrenamiento» del calendario y que train-coach-ui.js: el módulo de sesión hace la copia y el registro
+    window.kruxTrainData = { name: sess.name, exercises: sess.exercises, demo: false, planId: p.id || null, planName: p.name || '', planRevision: p.revision || null, planSessionId: sess.id || null };
+    if (typeof window.openActiveSession === 'function') window.openActiveSession();
   }
 
   function onClick(e) {
     const sess = e.target.closest('[data-plan-sess]');
     if (sess) { if (window.KruxCoach) window.KruxCoach.openPlanSession(sess.dataset.planSess); return; }
-    const chip = e.target.closest('[data-cxh-cat]');
-    if (chip) { exCat = chip.dataset.cxhCat; renderEx(); return; }
     const a = e.target.closest('[data-cxh-act]');
     if (!a) return;
     const act = a.dataset.cxhAct;
-    if (act === 'create') { const b = $('train-hero-cta'); if (b) b.click(); }
-    else if (act === 'plans') { if (window.KruxPlansUI) window.KruxPlansUI.open(); else { const b = $('train-hero-cta'); if (b) b.click(); } }
+    if (act === 'start') startToday();
+    else if (act === 'free') { if (window.KruxFree) window.KruxFree.open(); }
+    else if (act === 'create') { const b = $('train-hero-cta'); if (b) b.click(); else if (typeof window.openPlanEditor === 'function') window.openPlanEditor(); }
+    else if (act === 'plans') { if (window.KruxPlansUI) window.KruxPlansUI.open(); }
     else if (act === 'edit') { if (typeof window.openPlanEditor === 'function') window.openPlanEditor({ edit: true }); }
-    else if (act === 'library') { if (window.KruxLibrary) window.KruxLibrary.open({ mode: 'browse' }); }
+    else if (act === 'tests') { if (window.KruxCoach) window.KruxCoach.openTests(); }
     else if (act === 'mental') { if (window.KruxMentalUI) window.KruxMentalUI.open(); }
     else if (act === 'mental-on') { if (window.KruxCoach) window.KruxCoach.openMental(); }
-    else if (act === 'sesion') setTab('sesion');
+    else if (act === 'week-prev') { planWeek--; renderPlan(); }
+    else if (act === 'week-next') { planWeek++; renderPlan(); }
+    else if (act === 'week-now') { planWeek = 0; renderPlan(); }
+    else if (act === 'go-plan') setTab('plan');
+    else if (act === 'go-progreso') setTab('progreso');
+    else if (act === 'go-hoy') setTab('hoy');
+    else if (act === 'retry') { if (window.refreshTrainView) window.refreshTrainView(); }
   }
 
-  // ── Sesión: tarjeta del plan, entrenamiento mental y enfoque ────────
-  function renderPlanCard() {
-    const el = $('cxh-plan-card'); if (!el) return;
-    const p = plan();
-    if (!p) {
+  // ── HOY ─────────────────────────────────────────────────────────────
+  function weekStrip(p) {
+    const monday = mondayOf(new Date()), today = todayKey();
+    let planned = 0, done = 0;
+    const cells = DAYS.map(([k, name], i) => {
+      const d = addDays(monday, i), st = dayState(p, d), isToday = keyOf(d) === today;
+      if (st.sess) { planned++; if (st.kind === 'done' || st.kind === 'partial') done++; }
+      const mark = st.kind === 'done' || st.kind === 'partial' || st.kind === 'free' ? IC.check : st.kind === 'missed' ? '' : st.sess ? '<i></i>' : '';
+      const label = { done: 'hecha', partial: 'incompleta', free: 'sesión libre', today: 'toca hoy', pending: 'pendiente', missed: 'omitida', rest: 'descanso' }[st.kind];
+      return `<li class="cxh-wk is-${st.kind}${isToday ? ' is-today' : ''}"><span class="cxh-wk-d">${k}</span><span class="cxh-wk-m" title="${esc(`${name}: ${label}`)}">${mark}</span><span class="sr-only">${esc(`${name}: ${label}`)}</span></li>`;
+    }).join('');
+    return { html: `<ol class="cxh-wkrow" aria-label="Esta semana">${cells}</ol>`, planned, done };
+  }
+
+  function progressLine() {
+    const L = log(); if (!L.length) return '';
+    const from = keyOf(addDays(new Date(), -RANGE + 1)), recent = L.filter(e => e.dateKey >= from);
+    const loads = loadSeries(), best = Object.keys(loads).map(n => ({ n, v: loads[n].map(x => x.w) })).filter(x => x.v.length >= 2 && x.v[x.v.length - 1] !== x.v[0])
+      .sort((a, b) => Math.abs(b.v[b.v.length - 1] - b.v[0]) - Math.abs(a.v[a.v.length - 1] - a.v[0]))[0];
+    if (best) { const d = best.v[best.v.length - 1] - best.v[0]; return `${d > 0 ? '+' : ''}${fmtKg(d)} kg en ${best.n}`; }
+    return `${plural(recent.length, 'sesión', 'sesiones')} en las últimas 4 semanas`;
+  }
+
+  function renderHoy() {
+    const el = $('cxh-p-hoy'); if (!el) return;
+    const name = firstName(), p = plan();
+    const hello = `<header class="cxh-hello"><h2>${name ? `Hola, ${esc(name)}` : 'Hola'}</h2><p>${p ? 'Tu entrenamiento de hoy' : 'Organiza tu entrenamiento'}</p></header>`;
+    let card;
+    if (loading()) {
+      card = `<div class="cxh-today is-loading" aria-busy="true"><span class="cxh-today-art cxh-skel"></span><div class="cxh-today-body"><span class="cxh-skel cxh-skel--t"></span><span class="cxh-skel cxh-skel--s"></span><span class="cxh-skel cxh-skel--b"></span></div><span class="sr-only">Cargando tu plan…</span></div>`;
+    } else if (!p) {
       const pick = (window.kruxPlans || []).some(x => x.status === 'ready');
-      el.innerHTML = `<div class="cxh-pc-tx"><p class="cxh-kicker">Tu plan</p><h2 class="cxh-pc-title">Sin plan activo</h2>
-        <p class="cxh-pc-sub">${pick ? 'Elige uno de tus planes o crea uno nuevo.' : 'Crea un plan para organizar tus sesiones de la semana.'}</p>
-        <button type="button" class="cxh-btn" data-cxh-act="${pick ? 'plans' : 'create'}">${pick ? 'Mis planes' : 'Crear plan'}</button></div>`;
-      return;
+      card = `<div class="cxh-today is-empty"><div class="cxh-today-body">
+          <span class="cxh-empty-ic">${IC.flag}</span>
+          <h3 class="cxh-today-title">${pick ? 'Elige un plan' : 'Crea tu primer plan'}</h3>
+          <p class="cxh-today-meta">${pick ? 'Tienes planes guardados sin activar.' : 'KRUX te propone la semana según tus tests y tu tiempo.'}</p>
+          <button type="button" class="cxh-cta" data-cxh-act="${pick ? 'plans' : 'create'}">${pick ? 'Mis planes' : 'Crear plan'}</button>
+          <button type="button" class="cxh-cta2" data-cxh-act="free">${IC.plus}<span>Crear sesión libre</span></button></div></div>`;
+    } else {
+      const now = new Date(), st = dayState(p, now), pw = programWeek(p), ci = cycleOf(p);
+      if (pw && pw.state === 'done') {
+        card = `<div class="cxh-today is-empty"><div class="cxh-today-body"><span class="cxh-empty-ic">${IC.flag}</span><h3 class="cxh-today-title">Programa completado</h3>
+          <p class="cxh-today-meta">Repite tus tests y crea el siguiente plan.</p><button type="button" class="cxh-cta" data-cxh-act="tests">Hacer los tests</button>
+          <button type="button" class="cxh-cta2" data-cxh-act="free">${IC.plus}<span>Crear sesión libre</span></button></div></div>`;
+      } else if (st.sess) {
+        const exs = st.sess.exercises || [], done = st.kind === 'done' || st.kind === 'partial';
+        const badge = done ? (st.kind === 'partial' ? 'Incompleta' : 'Hecha') : ci && ci.deload ? 'Hoy · descarga' : 'Hoy';
+        const meta = done
+          ? `${IC.clock}<span>${Math.max(1, Math.round((st.entry.durationSec || 0) / 60))} min</span><span aria-hidden="true">·</span><span>${plural(doneSets(st.entry), 'serie', 'series')}</span>`
+          : `${IC.clock}<span>${minutesOf(exs)} min</span><span aria-hidden="true">·</span>${IC.list}<span>${plural(exs.length, 'ejercicio', 'ejercicios')}</span>`;
+        card = `<article class="cxh-today${done ? ' is-done' : ''}">
+          <div class="cxh-today-media">${art(mainEx(st.sess), 'cxh-today-art', 40)}<span class="cxh-today-badge">${done ? IC.check : ''}${esc(badge)}</span></div>
+          <div class="cxh-today-body">
+            <h3 class="cxh-today-title">${esc(st.sess.name)}</h3>
+            <p class="cxh-today-meta">${meta}</p>
+            ${done ? `<button type="button" class="cxh-cta cxh-cta--soft" data-cxh-act="go-progreso">Ver tu progreso</button>`
+              : `<button type="button" class="cxh-cta" data-cxh-act="start">${IC.play}<span>Empezar entrenamiento</span></button>`}
+            <button type="button" class="cxh-cta2" data-cxh-act="free">${IC.plus}<span>Crear sesión libre</span></button>
+            <button type="button" class="cxh-link" data-plan-sess="${esc(st.sess.id || st.sess.name)}">Ver ejercicios</button>
+          </div></article>`;
+      } else {
+        const next = (() => { for (let i = 1; i <= 7; i++) { const d = addDays(now, i), s = sessionOn(p, d); if (s) return { d, s }; } return null; })();
+        card = `<article class="cxh-today is-rest"><div class="cxh-today-body">
+          <span class="cxh-empty-ic">${IC.moon}</span>
+          <h3 class="cxh-today-title">Hoy toca descansar</h3>
+          <p class="cxh-today-meta">${next ? `Próxima: ${esc(DAYS[(next.d.getDay() + 6) % 7][1].toLowerCase())} · ${esc(next.s.name)}` : 'Descansar también es entrenar.'}</p>
+          <button type="button" class="cxh-cta2" data-cxh-act="free">${IC.plus}<span>Crear sesión libre</span></button></div></article>`;
+      }
     }
-    const sessions = (p.sessions || []).length, avg = sessions ? Math.round((p.sessions || []).reduce((n, s) => n + minutesOf(s.exercises), 0) / sessions) : 0;
-    const pw = programWeek(p);
-    let prog;
-    if (pw && pw.state === 'on') prog = { label: `Semana ${pw.n} de ${pw.total}`, pct: Math.round(pw.n / pw.total * 100) };
-    else if (pw && pw.state === 'done') prog = { label: 'Programa completado', pct: 100 };
-    else { const d = weekDone(p); prog = { label: `Esta semana: ${d} de ${sessions}`, pct: sessions ? Math.min(100, Math.round(d / sessions * 100)) : 0 }; }
-    el.innerHTML = `<div class="cxh-pc-tx"><p class="cxh-kicker">Tu plan activo</p><h2 class="cxh-pc-title">${esc(p.name || 'Mi plan')}</h2>
-      <ul class="cxh-pc-rows"><li>${IC.cal}<span>${plural(sessions, 'sesión', 'sesiones')} / semana</span></li>${avg ? `<li>${IC.clock}<span>~${avg} min / sesión</span></li>` : ''}</ul>
-      <div class="cxh-prog"><span>${esc(prog.label)}</span><i role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${prog.pct}"><b style="width:${prog.pct}%"></b></i></div></div>`;
+    let week = '';
+    if (p && !loading()) {
+      const w = weekStrip(p);
+      week = `<section class="cxh-sec"><div class="cxh-sec-h"><h3 class="cxh-h">Esta semana</h3><span class="cxh-sec-aside">${w.done} de ${plural(w.planned, 'sesión', 'sesiones')}</span></div><div class="cxh-box">${w.html}</div></section>`;
+    }
+    const pl = progressLine();
+    const prog = pl ? `<button type="button" class="cxh-row" data-cxh-act="go-progreso"><span class="cxh-row-ic">${IC.trend}</span><span class="cxh-row-tx"><b>Tu progreso</b><small>${esc(pl)}</small></span><span class="cxh-chev">${IC.chev}</span></button>` : '';
+    el.innerHTML = hello + (offline() ? `<p class="cxh-offline" role="status">${IC.alert}<span>Sin conexión. Lo que registres se guarda en el móvil y se envía después.</span></p>` : '') + card + week + prog + mentalRow();
+    hydrate(el);
   }
 
-  function renderMental() {
-    const el = $('cxh-mental'); if (!el) return;
+  function mentalRow() {
     const st = coach(), PR = window.KruxProfile;
-    if (!st || !st.loaded || !PR) { el.hidden = true; return; }
-    const on = PR.mentalAnswered(st.mental) > 0;
-    if (on) {
-      el.hidden = false;
-      el.innerHTML = `<button type="button" class="cxh-mental-btn" data-cxh-act="mental"><span class="cxh-mental-ic">${IC.brain}</span>
-        <span class="cxh-mental-tx"><b>Entrenamiento mental</b><small>Confianza, concentración y gestión del miedo</small></span><span class="cxh-chev">${IC.chev}</span></button>`;
-    } else if (st.profile && st.profile.status === 'completed') {
-      el.hidden = false;
-      el.innerHTML = `<button type="button" class="cxh-mental-btn is-quiet" data-cxh-act="mental-on"><span class="cxh-mental-ic">${IC.brain}</span>
-        <span class="cxh-mental-tx"><b>Añadir entrenamiento mental</b><small>Opcional · confianza, concentración y miedo</small></span><span class="cxh-chev">${IC.chev}</span></button>`;
-    } else el.hidden = true;
+    if (!st || !st.loaded || !PR) return '';
+    if (PR.mentalAnswered(st.mental) > 0) return `<button type="button" class="cxh-row" data-cxh-act="mental"><span class="cxh-row-ic is-mental">${IC.brain}</span><span class="cxh-row-tx"><b>Entrenamiento mental</b><small>Confianza, concentración y miedo</small></span><span class="cxh-chev">${IC.chev}</span></button>`;
+    if (st.profile && st.profile.status === 'completed') return `<button type="button" class="cxh-row" data-cxh-act="mental-on"><span class="cxh-row-ic is-mental">${IC.brain}</span><span class="cxh-row-tx"><b>Añadir entrenamiento mental</b><small>Opcional</small></span><span class="cxh-chev">${IC.chev}</span></button>`;
+    return '';
   }
 
-  // Áreas que trabaja el plan: las categorías de sus ejercicios (sin contar la movilidad de calentamiento)
-  function focusAreas() {
-    const cat = catalog(); if (!cat) return [];
-    const count = {};
-    const add = ex => { if (ex && ex.primaryCategoryId !== 'movilidad') count[ex.primaryCategoryId] = (count[ex.primaryCategoryId] || 0) + 1; };
-    const p = plan();
-    if (p) (p.sessions || []).forEach(s => (s.exercises || []).forEach(it => add(exOf(it))));
-    return Object.keys(count).sort((a, b) => count[b] - count[a]).slice(0, 3).map(id => cat.catById.get(id)).filter(Boolean);
-  }
-  function renderFocus() {
-    const el = $('cxh-focus'); if (!el) return;
-    const areas = focusAreas();
-    if (!areas.length) { el.hidden = true; return; }
-    el.hidden = false;
-    el.innerHTML = `<h3 class="cxh-h">Tu enfoque</h3><div class="cxh-focus-row">${areas.map(c => `<div class="cxh-focus-tile cx-art--${esc(c.id)}"><span>${catIcon(c.id, 28)}</span><b>${esc(catShort(c))}</b></div>`).join('')}</div>`;
-  }
-
-  // ── Plan ────────────────────────────────────────────────────────────
-  const KIND_TAG = { fuerte: 'día fuerte', gimnasio: 'gimnasio', movilidad: 'movilidad', flexibilidad: 'flexibilidad' };
-  function renderPlanTab() {
+  // ── PLAN ────────────────────────────────────────────────────────────
+  function renderPlan() {
     const el = $('cxh-p-plan'); if (!el) return;
     const p = plan();
+    if (loading()) { el.innerHTML = '<div class="cxh-box cxh-skel-box" aria-busy="true"><span class="cxh-skel cxh-skel--t"></span><span class="cxh-skel cxh-skel--s"></span></div>'; return; }
     if (!p) {
-      el.innerHTML = `<div class="cxh-empty"><span class="cxh-empty-ic">${IC.cal}</span><h2>Aún no tienes un plan activo</h2><p>Crea un plan o elige uno de los que ya tienes para ver aquí tu semana.</p>
-        <button type="button" class="cxh-btn" data-cxh-act="create">Crear plan</button></div>`;
+      el.innerHTML = `<div class="cxh-empty"><span class="cxh-empty-ic">${IC.cal}</span><h2>Sin plan activo</h2><p>Crea un plan o elige uno de los tuyos para ver aquí tu semana.</p>
+        <button type="button" class="cxh-cta" data-cxh-act="create">Crear plan</button>${window.KRUX_MULTIPLAN ? '<button type="button" class="cxh-cta2" data-cxh-act="plans">Mis planes</button>' : ''}</div>`;
       return;
     }
-    const sessions = p.sessions || [], avg = sessions.length ? Math.round(sessions.reduce((n, s) => n + minutesOf(s.exercises), 0) / sessions.length) : 0;
-    const pw = programWeek(p), cat = catalog();
-    const PLm = window.KruxPlans, cyc = PLm && PLm.hasCycles(p);
-    const ci = pw && PLm && PLm.cycleInfo(p, `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`);
-    const status = pw ? (pw.state === 'on' ? `Semana ${pw.n} de ${pw.total}${ci && ci.deload ? ' · descarga' : ''}` : pw.state === 'done' ? 'Programa completado' : `Empieza el ${parseKey(p.startDate).getDate()} ${MONTHS[parseKey(p.startDate).getMonth()]}`) : 'Activo';
-    const weeks = p.weeks ? `<ol class="cxh-weeks" aria-label="Semanas del programa">${Array.from({ length: p.weeks }, (_, i) => `<li class="${pw && pw.state !== 'before' && i + 1 < pw.n ? 'is-past' : ''}${pw && pw.state === 'on' && i + 1 === pw.n ? ' is-now' : ''}${cyc && PLm.isDeloadWeek(p, i + 1) ? ' is-deload' : ''}"${cyc && PLm.isDeloadWeek(p, i + 1) ? ' title="Semana de descarga"' : ''}>${i + 1}</li>`).join('')}</ol>${cyc ? `<p class="cxh-note">Ciclos de ${PLm.CYCLE_WEEKS - 1} semanas de entrenamiento con los mismos ejercicios y 1 de descarga (la mitad de series). Al empezar cada sesión, la carga se ajusta sola según cómo te fue la vez anterior. En la descarga, repite tus tests.</p>` : ''}` : '';
-    const rows = DAYS.map(([k, name]) => {
-      const list = sessions.filter(s => s.day === k);
-      if (!list.length) return `<li class="cxh-day is-rest"><span class="cxh-day-n">${k}</span><span class="cxh-day-rest">${name} · descanso</span></li>`;
-      return list.map(s => {
-        const exs = s.exercises || [], main = exs.map(exOf).filter(Boolean).find(x => x.primaryCategoryId !== 'movilidad') || exOf(exs[0]);
-        const cid = main ? main.primaryCategoryId : 'general';
-        const mentalN = (s.mental || []).length;
-        return `<li class="cxh-day"><span class="cxh-day-n">${k}</span><button type="button" class="cxh-sess" data-plan-sess="${esc(s.id || s.name)}" aria-label="${esc(`${name}: ${s.name}. Ver sesión`)}">
-          <span class="cxh-sess-art cx-art--${esc(cid)}" aria-hidden="true">${catIcon(cid, 22)}</span>
-          <span class="cxh-sess-tx"><b>${esc(s.name)}</b><small>${esc(name)}${KIND_TAG[s.kind] ? ' · ' + KIND_TAG[s.kind] : ''} · ${plural(exs.length, 'ejercicio', 'ejercicios')} · ~${minutesOf(exs)} min</small>${mentalN ? `<span class="cxh-mtag">${IC.brain.replace(/width="26" height="26"/, 'width="14" height="14"')} ${plural(mentalN, 'práctica mental', 'prácticas mentales')}</span>` : ''}</span>
-          <span class="cxh-chev">${IC.chev}</span></button></li>`;
-      }).join('');
-    }).join('');
+    const PLm = window.KruxPlans, pw = programWeek(p), ci = cycleOf(p), cyc = !!(PLm && PLm.hasCycles && PLm.hasCycles(p));
     const goal = p.goal && GOAL_NAME[p.goal] ? GOAL_NAME[p.goal] : '';
-    el.innerHTML = `<section class="cxh-card"><p class="cxh-kicker">Programa</p><h2 class="cxh-pc-title">${esc(p.name || 'Mi plan')}</h2>
-        <ul class="cxh-facts"><li><span>Objetivo</span><b>${esc(goal || 'Sin indicar')}</b></li><li><span>Duración</span><b>${p.weeks ? plural(p.weeks, 'semana', 'semanas') : '—'}</b></li>
-          <li><span>Sesiones</span><b>${sessions.length} / semana</b></li><li><span>Estado</span><b>${esc(status)}</b></li></ul>
-        ${weeks}${avg ? `<p class="cxh-note">Cada sesión dura unos ${avg} min de media.</p>` : ''}</section>
-      <section><h3 class="cxh-h">Tu semana</h3><ul class="cxh-week">${rows}</ul></section>
-      <div class="cxh-actions"><button type="button" class="cxh-btn cxh-btn--ghost" data-cxh-act="edit">Editar plan</button>${window.KRUX_MULTIPLAN ? '<button type="button" class="cxh-btn cxh-btn--ghost" data-cxh-act="plans">Mis planes</button>' : ''}</div>`;
+    const status = ci ? `Ciclo ${ci.cycle} · Semana ${ci.week} de ${PLm.CYCLE_WEEKS}${ci.deload ? ' · descarga' : ''}`
+      : pw ? (pw.state === 'on' ? `Semana ${pw.n} de ${pw.total}` : pw.state === 'done' ? 'Programa completado' : `Empieza el ${shortDate(p.startDate)}`) : `${plural((p.sessions || []).length, 'sesión', 'sesiones')} por semana`;
+    const firstSess = (p.sessions || []).find(s => s.kind === 'fuerte') || (p.sessions || [])[0];
+    const head = `<button type="button" class="cxh-planhead" data-cxh-act="edit" aria-label="${esc(`Plan actual: ${p.name || 'Mi plan'}. Editar`)}">${art(mainEx(firstSess), 'cxh-planhead-art', 28)}
+      <span class="cxh-planhead-tx"><small>Plan actual${goal ? ` · ${esc(goal)}` : ''}</small><b>${esc(p.name || 'Mi plan')}</b><small>${esc(status)}</small></span><span class="cxh-chev">${IC.chev}</span></button>`;
+    const weeks = p.weeks && pw ? `<ol class="cxh-weeks" aria-label="Semanas del programa">${Array.from({ length: p.weeks }, (_, i) => {
+      const n = i + 1, dl = cyc && PLm.isDeloadWeek(p, n);
+      return `<li class="${pw.state !== 'before' && n < pw.n ? 'is-past' : ''}${pw.state === 'on' && n === pw.n ? ' is-now' : ''}${dl ? ' is-deload' : ''}" title="Semana ${n}${dl ? ' · descarga' : ''}">${n}</li>`;
+    }).join('')}</ol>${cyc ? '<p class="cxh-note"><span class="cxh-dot is-deload"></span>Semana de descarga: la mitad de series. Buen momento para repetir los tests.</p>' : ''}` : '';
+    const monday = addDays(mondayOf(new Date()), planWeek * 7), today = todayKey();
+    const wkTitle = planWeek === 0 ? 'Esta semana' : planWeek === -1 ? 'Semana pasada' : planWeek === 1 ? 'Semana que viene' : `Semana del ${shortDate(keyOf(monday))}`;
+    const rows = DAYS.map(([k, name], i) => {
+      const d = addDays(monday, i), st = dayState(p, d), isToday = keyOf(d) === today;
+      if (!st.sess) {
+        return `<li class="cxh-pd is-rest${isToday ? ' is-today' : ''}"><span class="cxh-pd-n">${k}</span><span class="cxh-pd-body"><span class="cxh-pd-name">${st.kind === 'free' ? 'Sesión libre' : 'Descanso'}</span>${st.kind === 'free' ? `<span class="cxh-pd-st is-done">${IC.check}</span>` : ''}</span></li>`;
+      }
+      const tag = st.kind === 'partial' ? 'Incompleta' : st.kind === 'missed' ? 'Omitida' : KIND_TAG[st.sess.kind] || '';
+      const icon = st.kind === 'done' || st.kind === 'partial' ? IC.check : st.kind === 'today' ? IC.play : st.kind === 'missed' ? '' : '';
+      const pain = st.entry && (st.entry.pain || []).length ? `<span class="cxh-pd-pain" title="Con molestias">${IC.alert}</span>` : '';
+      return `<li class="cxh-pd is-${st.kind}${isToday ? ' is-today' : ''}"><span class="cxh-pd-n">${k}</span>
+        <button type="button" class="cxh-pd-body" data-plan-sess="${esc(st.sess.id || st.sess.name)}" aria-label="${esc(`${name}: ${st.sess.name}${tag ? ', ' + tag.toLowerCase() : ''}. Ver sesión`)}">
+          <span class="cxh-pd-tx"><span class="cxh-pd-name">${esc(st.sess.name)}</span>${tag ? `<small>${esc(tag)} · ~${minutesOf(st.sess.exercises)} min</small>` : `<small>~${minutesOf(st.sess.exercises)} min</small>`}</span>${pain}
+          <span class="cxh-pd-st is-${st.kind}">${icon}</span></button></li>`;
+    }).join('');
+    el.innerHTML = head + `<section class="cxh-sec"><div class="cxh-sec-h"><h3 class="cxh-h">${esc(wkTitle)}</h3>
+        <span class="cxh-wknav">${planWeek ? '<button type="button" class="cxh-wknow" data-cxh-act="week-now">Hoy</button>' : ''}<button type="button" class="cxh-ib" data-cxh-act="week-prev" aria-label="Semana anterior">${IC.left}</button><button type="button" class="cxh-ib" data-cxh-act="week-next" aria-label="Semana siguiente">${IC.chev}</button></span></div>
+        <ul class="cxh-pdays">${rows}</ul></section>
+      ${weeks ? `<section class="cxh-sec"><h3 class="cxh-h">Programa</h3><div class="cxh-box">${weeks}</div></section>` : ''}
+      <div class="cxh-actions"><button type="button" class="cxh-cta cxh-cta--soft" data-cxh-act="edit">${IC.pencil}<span>Editar plan</span></button>
+        <button type="button" class="cxh-cta2" data-cxh-act="tests">Tests de nivel</button>${window.KRUX_MULTIPLAN ? '<button type="button" class="cxh-cta2" data-cxh-act="plans">Mis planes</button>' : ''}</div>`;
+    hydrate(el);
   }
 
-  // ── Ejercicios ──────────────────────────────────────────────────────
-  function renderEx() {
-    const el = $('cxh-p-ejercicios'); if (!el) return;
-    const cat = catalog();
-    if (!cat) { el.innerHTML = '<div class="cxh-empty"><p>El catálogo de ejercicios no está disponible ahora mismo.</p></div>'; return; }
-    el.innerHTML = `<label class="cxh-search">${IC.search}<input type="search" id="cxh-q" placeholder="Buscar ejercicio" value="${esc(exQ)}" autocomplete="off" aria-label="Buscar ejercicio"></label>
-      <div class="cxh-chips" role="group" aria-label="Categorías"><button type="button" class="cxh-chip${exCat ? '' : ' is-on'}" data-cxh-cat="" aria-pressed="${!exCat}">Todos</button>${cat.categories.filter(c => !c.hidden).map(c => `<button type="button" class="cxh-chip${exCat === c.id ? ' is-on' : ''}" data-cxh-cat="${esc(c.id)}" aria-pressed="${exCat === c.id}">${esc(catShort(c))}</button>`).join('')}</div>
-      <div id="cxh-ex-list" class="cxh-ex-list"></div>
-      <button type="button" class="cxh-btn cxh-btn--ghost" data-cxh-act="library">Abrir biblioteca completa</button>`;
-    renderExList();
+  // ── PROGRESO ────────────────────────────────────────────────────────
+  const fmtKg = n => String(Math.round(n * 10) / 10).replace('.', ',');
+  // Máxima carga registrada por sesión y ejercicio (lastre positivo); solo ejercicios con peso
+  function loadSeries() {
+    const by = {};
+    log().slice().sort((a, b) => a.dateKey.localeCompare(b.dateKey)).forEach(e => (e.exercises || []).forEach(x => {
+      const w = Math.max(0, ...(x.sets || []).map(s => Number(s.weight) || 0));
+      if (w > 0) (by[x.name] = by[x.name] || []).push({ k: e.dateKey, w });
+    }));
+    return by;
   }
-  // Foto del catálogo (solo si la ficha tiene una registrada y verificada); sin foto queda la imagen de la categoría
-  function exImgStyle(id) {
-    const L = window.KruxLibrary, u = L && L.thumbFor ? L.thumbFor(id) : '';
-    return u ? ` style="--ex-img:url('${esc(u)}')"` : '';
+  function lineChart(points) {
+    const W = 320, H = 150, pl = 34, pr = 10, pt = 12, pb = 26;
+    const vals = points.map(p => p.w), lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * 0.15 || 2;
+    const y0 = Math.max(0, lo - pad), y1 = hi + pad, n = points.length;
+    const X = i => pl + (n === 1 ? (W - pl - pr) / 2 : i / (n - 1) * (W - pl - pr)), Y = v => pt + (1 - (v - y0) / (y1 - y0)) * (H - pt - pb);
+    const ticks = [y0, (y0 + y1) / 2, y1];
+    const line = points.map((p, i) => `${X(i).toFixed(1)},${Y(p.w).toFixed(1)}`).join(' ');
+    const area = `M${X(0).toFixed(1)},${H - pb} L${line.replace(/ /g, ' L')} L${X(n - 1).toFixed(1)},${H - pb} Z`;
+    const labels = [0, Math.floor((n - 1) / 2), n - 1].filter((v, i, a) => a.indexOf(v) === i);
+    return `<svg class="cxh-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`Carga máxima por sesión: ${points.map(p => `${shortDate(p.k)} ${fmtKg(p.w)} kg`).join(', ')}`)}">
+      ${ticks.map(t => `<line x1="${pl}" x2="${W - pr}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}" class="cxh-chart-grid"/><text x="${pl - 6}" y="${(Y(t) + 4).toFixed(1)}" text-anchor="end" class="cxh-chart-ax">${fmtKg(t)}</text>`).join('')}
+      <path d="${area}" class="cxh-chart-area"/><polyline points="${line}" class="cxh-chart-line"/>
+      ${points.map((p, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(p.w).toFixed(1)}" r="4" class="cxh-chart-pt"><title>${esc(`${shortDate(p.k)}: ${fmtKg(p.w)} kg`)}</title></circle>`).join('')}
+      ${labels.map(i => `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="${n === 1 ? 'middle' : i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}" class="cxh-chart-ax">${esc(shortDate(points[i].k))}</text>`).join('')}</svg>`;
   }
-  function renderExList() {
-    const box = $('cxh-ex-list'), cat = catalog(), X = window.KruxExercises; if (!box || !cat) return;
-    const q = X && X.normalize ? X.normalize(exQ) : exQ.toLowerCase();
-    const list = cat.exercises.filter(ex => ex.status === 'published' && (!exCat || ex.categoryIds.includes(exCat)) && (!q || (X && X.normalize ? X.normalize(ex.name + ' ' + (ex.shortDescription || '')) : ex.name.toLowerCase()).includes(q)));
-    box.innerHTML = list.length ? list.map(ex => {
-      const it = X && X.planItemFromExercise ? X.planItemFromExercise(ex) : null, c = cat.catById.get(ex.primaryCategoryId);
-      return `<button type="button" class="cx-ex cxh-ex" data-guide="${esc(ex.id)}" aria-label="${esc(`${ex.name}. Ver instrucciones`)}">
-        <span class="cx-ex-art cx-art--${esc(ex.primaryCategoryId)}" ${exImgStyle(ex.id)} aria-hidden="true">${catIcon(ex.primaryCategoryId, 24)}</span>
-        <span class="cx-ex-body"><b>${esc(ex.name)}</b><span class="cx-ex-spec">${esc([c ? catShort(c) : '', X && X.LEVEL_LABELS[ex.technicalLevel] || ''].filter(Boolean).join(' · '))}</span>${it ? `<small>${esc(work(it))}</small>` : ''}</span>
-        <span class="cxh-chev">${IC.chev}</span></button>`;
-    }).join('') : '<p class="cxh-note">No hay ejercicios con ese filtro.</p>';
-  }
+  const delta = (now, before) => { if (!before) return ''; const d = Math.round((now - before) / before * 100); return d ? `<em class="${d > 0 ? 'is-up' : 'is-down'}">${d > 0 ? '+' : ''}${d} %</em>` : ''; };
 
-  // ── Progresión: solo con el historial real ──────────────────────────
-  function renderProg() {
-    const el = $('cxh-p-progresion'); if (!el) return;
+  function renderProgreso() {
+    const el = $('cxh-p-progreso'); if (!el) return;
+    if (loading()) { el.innerHTML = '<div class="cxh-box cxh-skel-box" aria-busy="true"><span class="cxh-skel cxh-skel--t"></span><span class="cxh-skel cxh-skel--s"></span></div>'; return; }
     const L = log();
     if (!L.length) {
-      el.innerHTML = `<div class="cxh-empty"><span class="cxh-empty-ic">${IC.chart}</span><h2>Aún no hay datos de progreso</h2><p>Cuando registres tus primeros entrenamientos verás aquí tus sesiones, tu regularidad y cómo evolucionan tus cargas.</p>
-        <button type="button" class="cxh-btn" data-cxh-act="sesion">Ir a mi sesión</button></div>`;
+      el.innerHTML = `<div class="cxh-empty"><span class="cxh-empty-ic">${IC.trend}</span><h2>Aún no hay datos</h2><p>Cuando registres sesiones verás aquí tu constancia, tus cargas y tu historial.</p>
+        <button type="button" class="cxh-cta" data-cxh-act="go-hoy">Ir a hoy</button></div>${testsRow()}`;
+      loadTests();
       return;
     }
-    const monday = mondayOf(new Date());
-    const weekN = k => Math.floor((monday - mondayOf(parseKey(k))) / (7 * dayMs));            // 0 = esta semana
-    const N = 8, perWeek = Array(N).fill(0);
-    L.forEach(e => { const w = weekN(e.dateKey); if (w >= 0 && w < N) perWeek[N - 1 - w]++; });
-    const active = perWeek.filter(n => n > 0).length, maxW = Math.max(1, ...perWeek);
-    const secs = L.reduce((n, e) => n + (e.durationSec || 0), 0);
-    const rp = L.flatMap(e => (e.exercises || []).flatMap(x => (x.sets || []).map(s => Number(s.rpe)).filter(n => n > 0)));
-    const stats = [[L.length, L.length === 1 ? 'sesión registrada' : 'sesiones registradas'], [perWeek[N - 1], 'esta semana'], [secs >= 60 ? Math.round(secs / 60) : null, 'minutos entrenados'], [rp.length ? (rp.reduce((a, b) => a + b, 0) / rp.length).toFixed(1) : null, 'RPE medio']].filter(x => x[0] != null);
-    // Cargas: ejercicios con peso registrado en al menos dos sesiones (máximo por sesión)
-    const by = {};
-    L.slice().sort((a, b) => a.dateKey.localeCompare(b.dateKey)).forEach(e => (e.exercises || []).forEach(x => {
-      const w = Math.max(0, ...(x.sets || []).map(s => Number(s.weight) || 0));
-      if (w > 0) (by[x.name] = by[x.name] || []).push(w);
-    }));
-    const loads = Object.keys(by).filter(n => by[n].length >= 2).sort((a, b) => by[b].length - by[a].length).slice(0, 3);
-    const spark = vals => { const lo = Math.min(...vals), hi = Math.max(...vals), r = hi - lo || 1; return `<svg viewBox="0 0 100 28" preserveAspectRatio="none" class="cxh-spark" aria-hidden="true"><polyline points="${vals.map((v, i) => `${vals.length === 1 ? 50 : Math.round(i / (vals.length - 1) * 100)},${Math.round(24 - (v - lo) / r * 20)}`).join(' ')}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`; };
-    // Dónde se ha puesto el trabajo (últimos 30 días, series por categoría)
-    const cat = catalog(), sets = {}; let tot = 0;
-    L.filter(e => (midnight(new Date()) - parseKey(e.dateKey)) / dayMs <= 30).forEach(e => (e.exercises || []).forEach(x => {
-      const ex = exOf(x), n = (x.sets || []).length; if (!ex || !n) return; sets[ex.primaryCategoryId] = (sets[ex.primaryCategoryId] || 0) + n; tot += n;
-    }));
-    const dist = Object.keys(sets).sort((a, b) => sets[b] - sets[a]).slice(0, 5);
-    const st = coach(), goalId = st && st.profile && st.profile.goalPrimary, PR = window.KruxProfile;
-    const goalName = goalId && PR ? PR.labelOf(PR.GOALS, goalId) : '';
-    el.innerHTML = `<ul class="cxh-stats">${stats.map(s => `<li><b>${esc(s[0])}</b><span>${esc(s[1])}</span></li>`).join('')}</ul>
-      <section class="cxh-card"><h3 class="cxh-h">Regularidad</h3><p class="cxh-note">${plural(active, 'semana', 'semanas')} con entrenamiento de las últimas ${N}.</p>
-        <div class="cxh-bars" role="img" aria-label="Sesiones por semana, de la más antigua a la actual: ${perWeek.join(', ')}">${perWeek.map((n, i) => `<div class="cxh-bar${i === N - 1 ? ' is-now' : ''}"><i style="height:${Math.round(n / maxW * 100)}%"></i><span>${n}</span></div>`).join('')}</div></section>
-      ${loads.length ? `<section class="cxh-card"><h3 class="cxh-h">Evolución de cargas</h3><ul class="cxh-loads">${loads.map(n => { const v = by[n], d = v[v.length - 1] - v[0]; return `<li><span class="cxh-load-tx"><b>${esc(n)}</b><small>${v[0]} → ${v[v.length - 1]} kg${d ? ` · ${d > 0 ? '+' : ''}${d} kg` : ''}</small></span>${spark(v)}</li>`; }).join('')}</ul></section>` : ''}
-      ${dist.length ? `<section class="cxh-card"><h3 class="cxh-h">Dónde has puesto el trabajo</h3><p class="cxh-note">Series de los últimos 30 días por tipo de ejercicio${goalName ? ` · tu objetivo principal: ${esc(goalName.toLowerCase())}` : ''}.</p>
-        <ul class="cxh-dist">${dist.map(id => { const c = cat && cat.catById.get(id); return `<li><span class="cxh-dist-n">${esc(c ? catShort(c) : id)}</span><i><b style="width:${Math.round(sets[id] / tot * 100)}%"></b></i><span class="cxh-dist-v">${sets[id]}</span></li>`; }).join('')}</ul></section>` : ''}`;
+    const today = new Date(), from = keyOf(addDays(today, -RANGE + 1)), prevFrom = keyOf(addDays(today, -2 * RANGE + 1));
+    const cur = L.filter(e => e.dateKey >= from), prev = L.filter(e => e.dateKey >= prevFrom && e.dateKey < from);
+    const mins = a => Math.round(a.reduce((n, e) => n + (e.durationSec || 0), 0) / 60);
+    const hrs = m => (m >= 60 ? `${String(Math.round(m / 6) / 10).replace('.', ',')} h` : `${m} min`);
+    // Constancia: sesiones hechas frente a las previstas por el plan activo en estas 4 semanas (solo si hay plan)
+    const p = plan(); let plannedN = 0, doneN = 0;
+    if (p) for (let i = 0; i < RANGE; i++) { const d = addDays(today, -i), st = dayState(p, d); if (st.sess && st.kind !== 'today' && st.kind !== 'pending') { plannedN++; if (st.kind === 'done' || st.kind === 'partial') doneN++; } }
+    const tiles = [[cur.length, 'Sesiones', delta(cur.length, prev.length)], [hrs(mins(cur)), 'Entrenando', delta(mins(cur), mins(prev))]];
+    if (plannedN) tiles.push([`${Math.round(doneN / plannedN * 100)} %`, 'Constancia', '']);
+    const loads = loadSeries(), names = Object.keys(loads).filter(n => loads[n].length >= 2).sort((a, b) => loads[b].length - loads[a].length);
+    if (!names.includes(loadExName)) loadExName = names[0] || '';
+    const pts = loadExName ? loads[loadExName].slice(-12) : [];
+    const chg = pts.length ? pts[pts.length - 1].w - pts[0].w : 0;
+    const loadCard = names.length ? `<section class="cxh-sec"><h3 class="cxh-h">Evolución de cargas</h3><div class="cxh-box">
+        <div class="cxh-chart-h">${names.length > 1 ? `<label class="cxh-select"><span class="sr-only">Ejercicio</span><select id="cxh-load-pick">${names.map(n => `<option value="${esc(n)}"${n === loadExName ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : `<b>${esc(loadExName)}</b>`}
+        ${chg ? `<span class="cxh-pill${chg < 0 ? ' is-down' : ''}">${chg > 0 ? '+' : ''}${fmtKg(chg)} kg</span>` : ''}</div>${lineChart(pts)}</div></section>`
+      : `<section class="cxh-sec"><h3 class="cxh-h">Evolución de cargas</h3><p class="cxh-note cxh-box">Registra el lastre de un ejercicio en dos sesiones y verás aquí cómo evoluciona.</p></section>`;
+    // Regularidad: sesiones por semana de las últimas 8
+    const N = 8, monday = mondayOf(today), perWeek = Array(N).fill(0);
+    L.forEach(e => { const w = Math.floor((monday - mondayOf(parseKey(e.dateKey))) / (7 * dayMs)); if (w >= 0 && w < N) perWeek[N - 1 - w]++; });
+    const maxW = Math.max(1, ...perWeek);
+    const bars = `<section class="cxh-sec"><h3 class="cxh-h">Frecuencia semanal</h3><div class="cxh-box"><div class="cxh-bars" role="img" aria-label="Sesiones por semana, de la más antigua a la actual: ${perWeek.join(', ')}">${perWeek.map((n, i) => `<div class="cxh-bar${i === N - 1 ? ' is-now' : ''}"><span>${n || ''}</span><i style="height:${Math.round(n / maxW * 100)}%"></i><small>${i === N - 1 ? 'Esta' : `−${N - 1 - i}`}</small></div>`).join('')}</div></div></section>`;
+    el.innerHTML = `<div class="cxh-sec-h"><h3 class="cxh-h">Resumen</h3><span class="cxh-sec-aside">4 semanas</span></div>
+      <ul class="cxh-tiles">${tiles.map(t => `<li><b>${esc(t[0])}</b><span>${esc(t[1])}</span>${t[2]}</li>`).join('')}</ul>
+      ${loadCard}${bars}${testsRow()}${historyCard(L)}`;
+    loadTests();
+  }
+
+  function testsRow() {
+    const list = tests && tests.list ? tests.list : [];
+    const last = list.map(t => t.dateKey).filter(Boolean).sort().pop();
+    const sub = !tests ? 'Fuerza de dedos, tracción, flexibilidad y cabeza' : last ? `Último: ${shortDate(last)} · ${plural(new Set(list.filter(t => t.dateKey === last).map(t => t.kind)).size, 'prueba', 'pruebas')}` : 'Aún no has hecho ninguno';
+    const latest = {};
+    list.forEach(t => { if (!latest[t.kind] || t.dateKey > latest[t.kind].dateKey) latest[t.kind] = t; });
+    const val = t => (t.kind === 'hang-time' ? `${t.seconds} s · ${t.edgeMm} mm` : t.kind === 'max-load' ? `${t.loadKg > 0 ? '+' : ''}${fmtKg(t.loadKg)} kg · ${t.edgeMm} mm` : t.kind === 'pullups' ? plural(t.reps, 'rep.', 'reps.') : t.kind === 'leg-split' ? `${t.spreadCm} cm` : t.kind === 'foot-raise' ? `${t.footCm} cm` : '');
+    const chips = Object.keys(latest).filter(k => TEST_NAME[k]).map(k => `<li><span>${esc(TEST_NAME[k])}</span><b>${esc(val(latest[k]))}</b></li>`).join('');
+    return `<section class="cxh-sec"><button type="button" class="cxh-row" data-cxh-act="tests"><span class="cxh-row-ic">${IC.flask}</span><span class="cxh-row-tx"><b>Tests</b><small>${esc(sub)}</small></span><span class="cxh-chev">${IC.chev}</span></button>
+      ${chips ? `<ul class="cxh-tests">${chips}</ul>` : ''}</section>`;
+  }
+  function loadTests() {
+    if (testsAsked || !window.KruxCoach || !window.KruxCoach.testResults || !signedIn()) return;
+    testsAsked = true;
+    window.KruxCoach.testResults().then(r => { tests = r; if (tab === 'progreso') renderProgreso(); }).catch(() => { testsAsked = false; });
+  }
+
+  function historyCard(L) {
+    const items = L.slice().sort((a, b) => b.dateKey.localeCompare(a.dateKey) || (b.startedAt || 0) - (a.startedAt || 0)).slice(0, 20);
+    const FEEL = { beast: 'Muy fuerte', great: 'Bien', ok: 'Normal', bad: 'Cansado' };
+    const row = e => {
+      const s = entryState(e), tags = [];
+      if (s.partial) tags.push('<span class="cxh-tag is-warn">Incompleta</span>');
+      if (s.pain) tags.push(`<span class="cxh-tag is-pain">${IC.alert}Molestias</span>`);
+      if (!e.planId && !e.planSessionId) tags.push('<span class="cxh-tag">Libre</span>');
+      if (e.syncState === 'pending' || e.logPending) tags.push('<span class="cxh-tag">Sin sincronizar</span>');
+      const meta = [`${Math.max(1, Math.round((e.durationSec || 0) / 60))} min`, plural(doneSets(e), 'serie', 'series'), e.rpe ? `RPE ${e.rpe}` : '', FEEL[e.feel] || ''].filter(Boolean).join(' · ');
+      const exs = (e.exercises || []).filter(x => (x.sets || []).length).map(x => {
+        const w = Math.max(0, ...(x.sets || []).map(z => Number(z.weight) || 0));
+        return `<li><span>${esc(x.name)}</span><b>${(x.sets || []).length}${x.target && x.target.sets ? `/${x.target.sets}` : ''}${w ? ` · ${fmtKg(w)} kg` : ''}</b></li>`;
+      }).join('');
+      return `<li><details class="cxh-hist"><summary><span class="cxh-hist-d"><b>${parseKey(e.dateKey).getDate()}</b><small>${MONTHS[parseKey(e.dateKey).getMonth()]}</small></span>
+        <span class="cxh-hist-tx"><b>${esc(e.sessionName || 'Sesión')}</b><small>${esc(meta)}</small>${tags.length ? `<span class="cxh-tags">${tags.join('')}</span>` : ''}</span><span class="cxh-chev">${IC.chev}</span></summary>
+        <div class="cxh-hist-body">${exs ? `<ul class="cxh-hist-ex">${exs}</ul>` : '<p class="cxh-note">Sin series registradas.</p>'}${e.notes ? `<p class="cxh-hist-notes">${esc(e.notes)}</p>` : ''}</div></details></li>`;
+    };
+    return `<section class="cxh-sec"><div class="cxh-sec-h"><h3 class="cxh-h">Historial de sesiones</h3><span class="cxh-sec-aside">${plural(L.length, 'sesión', 'sesiones')}</span></div>
+      <ul class="cxh-hist-list">${items.map(row).join('')}</ul></section>`;
   }
 
   function refresh() {
     if (!mount()) return;
-    renderPlanCard(); renderMental(); renderFocus();
-    if (tab === 'plan') renderPlanTab();
-    else if (tab === 'ejercicios') renderEx();
-    else if (tab === 'progresion') renderProg();
+    if (tab === 'hoy') renderHoy();
+    else if (tab === 'plan') renderPlan();
+    else renderProgreso();
   }
 
   function init() {
     const v = view(); if (!v) return;
     refresh();
-    ['krux:train-refresh', 'krux-train-sync', 'krux:coach-change'].forEach(ev => (ev === 'krux-train-sync' ? window : document).addEventListener(ev, refresh));
+    const onData = () => { ready = true; refresh(); };
+    document.addEventListener('krux:train-refresh', onData);
+    document.addEventListener('krux:coach-change', refresh);
+    window.addEventListener('krux-train-sync', onData);
+    window.addEventListener('online', refresh); window.addEventListener('offline', refresh);
+    setTimeout(refresh, LOAD_FALLBACK_MS + 100);
     new MutationObserver(() => { if (v.classList.contains('active')) refresh(); }).observe(v, { attributes: true, attributeFilter: ['class'] });
     window.KruxHub = { setTab, refresh, tab: () => tab };
   }

@@ -966,67 +966,71 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       note('r_quedaRegistrada', sdocs.some(d => d.sessionName === rec0.session.name && !d.planId), JSON.stringify(sdocs.map(d => [d.sessionName, d.planId || null])));
       await w(600);
       note('r_laTarjetaUsaElNuevoHistorial', !window.KruxTrainSession.isRunning() && /sesión registrada|sesiones registradas/.test(rcard.textContent) && !rcard.textContent.includes('Aún no tienes sesiones'), rcard.textContent.slice(-140));
-      // ═══ Entrena en cuatro apartados: Sesión · Plan · Ejercicios · Progresión (solo presentación, con datos reales) ═══
+      // ═══ Entrena en tres apartados: Hoy · Plan · Progreso (solo presentación, con datos reales) + sesión libre ═══
       { const H = window.KruxHub, tv = document.getElementById('train-view'), tabs = [...document.querySelectorAll('#cxh-tabs [data-cxh-tab]')];
-        const cat = window.KruxLibrary.catalog(), X = window.KruxExercises, pc = () => document.getElementById('cxh-plan-card').textContent.replace(/\s+/g, ' ');
+        const cat = window.KruxLibrary.catalog(), X = window.KruxExercises, ht = () => document.getElementById('cxh-p-hoy').textContent.replace(/\s+/g, ' ');
         const refresh = () => { document.dispatchEvent(new CustomEvent('krux:train-refresh')); return w(150); };
-        note('h_cuatroApartados', tabs.map(b => b.textContent).join('|') === 'Sesión|Plan|Ejercicios|Progresión' && H.tab() === 'sesion' && tv.dataset.cxh === 'sesion' && getComputedStyle(tv.querySelector('.train-hero')).display === 'none');
-        note('h_sinPlanLoDice', pc().includes('Sin plan activo'), pc());
+        note('h_tresApartados', tabs.map(b => b.textContent.trim()).join('|') === 'Hoy|Plan|Progreso' && H.tab() === 'hoy' && tv.dataset.cxh === 'hoy' && getComputedStyle(tv.querySelector('.train-hero')).display === 'none' && getComputedStyle(tv.querySelector('.train-footer')).display === 'none');
+        note('h_sinPlanLoDice', ht().includes('Crea tu primer plan') || ht().includes('Elige un plan'), ht().slice(0, 160));
+        note('h_sesionLibreSiempre', !!document.querySelector('#cxh-p-hoy [data-cxh-act="free"]'));
         const key = d => trDateKey(d), ago = n => { const d = new Date(); d.setDate(d.getDate() - n); return d; };
         const item = id => X.planItemFromExercise(cat.byId.get(id));
         const pubs = cat.exercises.filter(e => e.status === 'published');
         const byCat = c => pubs.filter(e => e.primaryCategoryId === c)[0];
         const e1 = byCat('dedos'), e2 = byCat('traccion'), e3 = byCat('core');
-        window.kruxActivePlan = { id: 'p1', name: 'Progresión 5+', weeks: 8, startDate: key(ago(28)), sessions: [
-          { id: 's1', day: 'L', name: 'Fuerza', exercises: [item(e1.id), item(e2.id)] }, { id: 's2', day: 'X', name: 'Core', exercises: [item(e3.id)] }] };
+        const DL = ['L', 'M', 'X', 'J', 'V', 'S', 'D'], todayL = DL[(new Date().getDay() + 6) % 7], otherL = DL[(DL.indexOf(todayL) + 2) % 7];
+        window.kruxActivePlan = { id: 'p1', name: 'Progresión 5+', goal: 'fuerza', weeks: 8, startDate: key(ago(28)), sessions: [
+          { id: 's1', day: todayL, name: 'Fuerza', exercises: [item(e1.id), item(e2.id)] }, { id: 's2', day: otherL, name: 'Core', exercises: [item(e3.id)] }] };
         await refresh();
-        note('h_tarjetaPlanActivo', pc().includes('Progresión 5+') && pc().includes('2 sesiones / semana') && /~\d+ min \/ sesión/.test(pc()) && pc().includes('Semana 5 de 8') && document.querySelector('#cxh-plan-card [role="progressbar"]').getAttribute('aria-valuenow') === '63', pc());
-        note('h_enfoqueConDatosReales', document.querySelectorAll('#cxh-focus .cxh-focus-tile').length === 3 && !document.getElementById('cxh-focus').hidden, document.getElementById('cxh-focus').textContent);
-        note('h_mentalOpcionalSinActivar', document.getElementById('cxh-mental').textContent.includes('Añadir entrenamiento mental') && !document.getElementById('cxh-mental').textContent.includes('Confianza, concentración y gestión del miedo'));
-        await shot('20-sesion');
+        note('h_hoyConLaSesionQueToca', ht().includes('Fuerza') && ht().includes('2 ejercicios') && !!document.querySelector('#cxh-p-hoy [data-cxh-act="start"]') && ht().includes('Esta semana'), ht().slice(0, 200));
+        { const orig = window.openActiveSession; let started = null; window.openActiveSession = () => { started = JSON.parse(JSON.stringify(window.kruxTrainData)); };
+          await click('#cxh-p-hoy [data-cxh-act="start"]', 300); window.openActiveSession = orig;
+          note('h_empezarUsaElFlujoDelPlan', !!started && started.planId === 'p1' && started.planSessionId === 's1' && started.exercises.length === 2, JSON.stringify(started && { p: started.planId, s: started.planSessionId })); }
+        note('h_mentalOpcionalSinActivar', ht().includes('Añadir entrenamiento mental'));
+        await shot('20-hoy');
         // Plan
         await click('[data-cxh-tab="plan"]', 400);
         const pt = () => document.getElementById('cxh-p-plan').textContent.replace(/\s+/g, ' ');
-        note('h_planSemanal', H.tab() === 'plan' && getComputedStyle(document.getElementById('cxh-p-plan')).display !== 'none' && getComputedStyle(document.getElementById('cxh-p-sesion') || document.getElementById('train-footer') || document.body).display !== undefined
-          && pt().includes('8 semanas') && pt().includes('Semana 5 de 8') && document.querySelectorAll('#cxh-p-plan .cxh-weeks li').length === 8 && document.querySelectorAll('#cxh-p-plan .cxh-sess').length === 2 && document.querySelectorAll('#cxh-p-plan .cxh-day.is-rest').length === 5 && pt().includes('Lunes') && pt().includes(e1.name === '' ? '' : 'Fuerza'), pt().slice(0, 240));
-        note('h_planOcultaLoDeSesion', getComputedStyle(document.querySelector('#train-view .train-footer')).display === 'none' && getComputedStyle(document.getElementById('cxh-plan-card')).display === 'none');
+        note('h_planSemanal', H.tab() === 'plan' && getComputedStyle(document.getElementById('cxh-p-plan')).display !== 'none' && getComputedStyle(document.getElementById('cxh-p-hoy')).display === 'none'
+          && pt().includes('Progresión 5+') && pt().includes('Semana 5 de 8') && document.querySelectorAll('#cxh-p-plan .cxh-weeks li').length === 8 && document.querySelectorAll('#cxh-p-plan button.cxh-pd-body').length === 2 && document.querySelectorAll('#cxh-p-plan .cxh-pd.is-rest').length === 5, pt().slice(0, 240));
+        note('h_planMarcaHoy', !!document.querySelector('#cxh-p-plan .cxh-pd.is-today.is-today [data-plan-sess="s1"]'));
         await shot('21-plan');
         await click('[data-plan-sess="s1"]', 700);
         { const dt = () => modal().textContent.replace(/\s+/g, ' ');
-          note('h_fichaDeSesionDelPlan', modal().classList.contains('pe-open') && title() === 'Fuerza' && dt().includes('Estructura de la sesión') && dt().includes('Tu plan · lunes'), title());
+          note('h_fichaDeSesionDelPlan', modal().classList.contains('pe-open') && title() === 'Fuerza' && dt().includes('Estructura de la sesión'), title());
           await click('[data-cx-tab="ejercicios"]', 400);
           note('h_fichaConEjerciciosDelPlan', dt().includes(e1.name) && dt().includes(trFmtWork(item(e1.id))) && dt().includes(e2.name), dt().slice(0, 200));
           await click('[data-cx-tab="consejos"]', 300);
           note('h_fichaConsejosSinInventar', !dt().includes('Por qué te lo recomendamos') && !dt().includes('Limitaciones'));
           const orig = window.openActiveSession; let started = null; window.openActiveSession = () => { started = JSON.parse(JSON.stringify(window.kruxTrainData)); };
           await click('.cx-d-start', 500); window.openActiveSession = orig;
-          note('h_comenzarUsaElFlujoDelPlan', !!started && started.planId === 'p1' && started.planSessionId === 's1' && started.name === 'Fuerza' && started.exercises.length === 2 && !modal().classList.contains('pe-open'), JSON.stringify(started && { p: started.planId, s: started.planSessionId })); }
-        // Ejercicios
-        await click('[data-cxh-tab="ejercicios"]', 400);
-        const exItems = () => [...document.querySelectorAll('#cxh-ex-list .cxh-ex')];
-        note('h_bibliotecaVisual', document.querySelectorAll('#cxh-p-ejercicios .cxh-chip').length === cat.categories.filter(c => !c.hidden).length + 1 && exItems().length === pubs.length && exItems().every(x => x.dataset.guide && x.querySelector('.cx-ex-art')), exItems().length + '/' + pubs.length);
-        await click('[data-cxh-cat="dedos"]', 300);
-        note('h_filtroPorCategoria', exItems().length === pubs.filter(e => e.categoryIds.includes('dedos')).length && exItems().length > 0);
-        await click('[data-cxh-cat=""]', 300);
-        { const q = document.getElementById('cxh-q'); q.value = 'plancha'; q.dispatchEvent(new Event('input', { bubbles: true })); await w(200);
-          note('h_busqueda', exItems().length >= 1 && exItems().every(x => /plancha/i.test(x.textContent)), exItems().length + ''); }
-        await click(exItems()[0], 600);
-        note('h_abreInstrucciones', window.KruxGuide.isOpen()); window.KruxGuide.close(); await w(400);
-        await shot('22-ejercicios');
-        // Progresión: con el historial real y vacía
-        await click('[data-cxh-tab="progresion"]', 400);
-        const gt = () => document.getElementById('cxh-p-progresion').textContent.replace(/\s+/g, ' ');
-        note('h_progresionConHistorialReal', /\d+(sesión registrada|sesiones registradas)/.test(gt()) && document.querySelectorAll('#cxh-p-progresion .cxh-bar').length === 8 && gt().includes('Regularidad') && !gt().includes('Aún no hay datos'), gt().slice(0, 200));
-        await shot('23-progresion');
+          note('h_comenzarDesdeLaFicha', !!started && started.planId === 'p1' && started.planSessionId === 's1' && started.name === 'Fuerza' && !modal().classList.contains('pe-open'), JSON.stringify(started && { p: started.planId, s: started.planSessionId })); }
+        // Progreso: con el historial real y vacío
+        await click('[data-cxh-tab="progreso"]', 500);
+        const gt = () => document.getElementById('cxh-p-progreso').textContent.replace(/\s+/g, ' ');
+        note('h_progresoConHistorialReal', gt().includes('Sesiones') && gt().includes('Historial de sesiones') && document.querySelectorAll('#cxh-p-progreso .cxh-bar').length === 8 && !gt().includes('Aún no hay datos'), gt().slice(0, 200));
+        await shot('23-progreso');
         { const keep = window.kruxTrainLog; window.kruxTrainLog = []; await refresh();
-          note('h_progresionVaciaEsInvitacion', gt().includes('Aún no hay datos de progreso') && !!document.querySelector('#cxh-p-progresion [data-cxh-act="sesion"]'));
+          note('h_progresoVacioEsInvitacion', gt().includes('Aún no hay datos') && !!document.querySelector('#cxh-p-progreso [data-cxh-act="go-hoy"]'));
           window.kruxTrainLog = keep; await refresh(); }
-        // Entrenamiento mental: invitación discreta desde Entrena
-        await click('[data-cxh-tab="sesion"]', 300);
-        await click('#cxh-mental [data-cxh-act="mental-on"]', 700);
+        // Sesión libre: elegir de la biblioteca, ajustar y empezar sin plan
+        await click('[data-cxh-tab="hoy"]', 300);
+        Object.keys(localStorage).filter(k => k.startsWith('krux.free.v1')).forEach(k => localStorage.removeItem(k));
+        await click('#cxh-p-hoy [data-cxh-act="free"]', 600);
+        note('h_libreAbre', !document.getElementById('free-session-modal').classList.contains('hidden') && !!document.querySelector('#free-session-modal [data-fs="add"]'));
+        await click('#free-session-modal [data-fs="add"]', 900);
+        await click(document.querySelector('#ex-library-modal [data-add]'), 300);
+        window.KruxLibrary.close(); await w(500);
+        note('h_libreConEjercicio', document.querySelectorAll('#free-session-modal .fs-item').length === 1);
+        { const orig = window.openActiveSession; let started = null; window.openActiveSession = () => { started = JSON.parse(JSON.stringify(window.kruxTrainData)); };
+          await click('#free-session-modal [data-fs="start"]', 500); window.openActiveSession = orig;
+          note('h_libreSinPlan', !!started && !started.planId && started.exercises.length === 1 && started.name === 'Sesión libre', JSON.stringify(started && { p: started.planId, n: started.exercises.length }));
+          note('h_libreNoTocaElDia', window.kruxTrainData && window.kruxTrainData.name !== 'Sesión libre'); }
+        // Entrenamiento mental: invitación discreta desde Hoy
+        await click('#cxh-p-hoy [data-cxh-act="mental-on"]', 700);
         note('h_activarMentalDespues', modal().classList.contains('pe-open') && title().includes('Evaluación mental') && modal().textContent.includes('pregunta') === false || modal().textContent.includes('Pregunta 1 de 8'), title());
         await click('[data-cx="back"]', 500);
-        window.kruxActivePlan = null; await refresh(); H.setTab('sesion'); }
+        window.kruxActivePlan = null; await refresh(); H.setTab('hoy'); }
       window.kruxTrainLog = window.kruxTrainLog.filter(e => !e._painTest);
       await click('#train-foryou [data-cx="profile"]', 700);
       // cambiar a «ambas» obliga a indicar los grados de bloque de cada entorno (y el objetivo en roca)
