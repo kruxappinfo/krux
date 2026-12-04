@@ -18563,6 +18563,9 @@ const KruxTrainStore = (() => {
     return out;
   }
 
+  // Dolor marcado (zona y ejercicio): el de «Me duele» durante la sesión y el que se añade en el resumen final. Máximo 5.
+  const painPayload = list => (Array.isArray(list) ? list : []).slice(0, 5).map(p => ({ zone: str(p.zone, 20), name: str(p.name, 80), ...(p.exerciseId ? { exerciseId: str(p.exerciseId, 80) } : {}) }));
+
   function sessionPayload(rec) {
     return {
       dateKey: str(rec.dateKey, 10),
@@ -18575,6 +18578,8 @@ const KruxTrainStore = (() => {
       exercises: rec.exercises.slice(0, 30).map(e => ({
         name: str(e.name, 80),
         ...(e.exerciseId ? { exerciseId: str(e.exerciseId, 80), exerciseContentVersion: Math.max(1, int(e.exerciseContentVersion) || 1) } : {}),
+        // Ejercicio cambiado por otro durante la sesión: el nombre del que estaba en el plan
+        ...(e.swappedFrom ? { swappedFrom: str(e.swappedFrom, 80) } : {}),
         target: exercisePayload({ name: e.name, ...e.target }),
         sets: e.sets.slice(0, 50).map(st => ({
           n: int(st.n), workSec: int(st.workSec), reps: int(st.reps), weight: Math.max(0, Number(st.weight) || 0), rpe: Math.min(10, int(st.rpe)), time: str(st.time, 5),
@@ -18582,9 +18587,7 @@ const KruxTrainStore = (() => {
         }))
       })),
       // Dolor marcado con «Me duele» (R16): zona y ejercicio. Lo usa el recomendador para proteger la zona unos días.
-      ...(Array.isArray(rec.pain) && rec.pain.length ? {
-        pain: rec.pain.slice(0, 5).map(p => ({ zone: str(p.zone, 20), name: str(p.name, 80), ...(p.exerciseId ? { exerciseId: str(p.exerciseId, 80) } : {}) }))
-      } : {})
+      ...(Array.isArray(rec.pain) && rec.pain.length ? { pain: painPayload(rec.pain) } : {})
     };
   }
 
@@ -19187,7 +19190,9 @@ const KruxTrainStore = (() => {
     }
   }
 
-  const normalizeLog = fields => ({ feel: str(fields.feel, 10), rpe: Math.min(10, int(fields.rpe)), notes: str(fields.notes, 1000), tags: (fields.tags || []).slice(0, 10).map(t => str(t, 40)) });
+  // pain solo viaja si hay molestias: así un registro sin dolor nunca pisa el de la sesión
+  const normalizeLog = fields => ({ feel: str(fields.feel, 10), rpe: Math.min(10, int(fields.rpe)), notes: str(fields.notes, 1000), tags: (fields.tags || []).slice(0, 10).map(t => str(t, 40)),
+    ...(Array.isArray(fields.pain) && fields.pain.length ? { pain: painPayload(fields.pain) } : {}) });
   const markLogVerified = (rec, log) => Object.defineProperty(rec, '_logVerified', { value: JSON.stringify(normalizeLog(log)), enumerable: false, writable: true, configurable: true });
 
   // Registro final (sensación, esfuerzo, notas y etiquetas). SIN red y de forma síncrona: se guarda en la cola en el mismo
@@ -19228,12 +19233,7 @@ const KruxTrainStore = (() => {
     }
     if (!rec.id) return false;
     try {
-      await ack(userRef().collection('training_sessions').doc(rec.id).update({
-        feel: str(fields.feel, 10),
-        rpe: Math.min(10, int(fields.rpe)),
-        notes: str(fields.notes, 1000),
-        tags: (fields.tags || []).slice(0, 10).map(t => str(t, 40))
-      }));
+      await ack(userRef().collection('training_sessions').doc(rec.id).update(normalizeLog(fields)));
       return true;
     } catch (error) {
       reportError('No se ha podido guardar el registro', error);
@@ -20518,6 +20518,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     else if (m === 'ready') intervalId = setInterval(tickReady, 1000);
     else if (m === 'between' && autoMode) autoTimer = setTimeout(() => { if (mode === 'between') nextExercise(); }, 5000);
     announce('Entrenamiento reanudado');
+    syncSwapBtn();
     $('session-pause-btn')?.focus({ preventScroll: true });
   }
 
@@ -20563,6 +20564,59 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     // Terminar: la capa de pausa queda debajo por si se cancela la confirmación
     $('session-pause')?.classList.remove('hidden');
     requestFinish();
+  }
+
+  // ── Cambiar el ejercicio por otro ───────────────────────────────────
+  // Solo el ejercicio en curso y solo antes de empezarlo (sin series hechas y con el cronómetro parado), para no perder lo registrado.
+  // El cambio afecta a ESTA sesión: el plan no se toca. Conserva el hueco (bloque, series y esfuerzo objetivo) y toma de la ficha nueva
+  // sus valores de partida. En el registro queda el nombre del ejercicio original (swappedFrom) para el historial.
+  // «ready» es la cuenta atrás de «Prepárate» (con manos libres entra sola): aún no se ha empezado el ejercicio
+  const canSwap = () => !!run && !paused && (mode === 'idle' || mode === 'ready') && !!record && curSets().length === 0;
+  function syncSwapBtn() {
+    const b = $('session-swap-btn');
+    if (b) b.hidden = !canSwap();
+  }
+
+  function applySwap(item) {
+    const old = EXERCISES()[exIdx];
+    const fresh = JSON.parse(JSON.stringify(item));
+    fresh.block = old.block;
+    if (old.sets > 0) fresh.sets = old.sets;
+    if (old.rpeTarget > 0) fresh.rpeTarget = old.rpeTarget;
+    run.exercises[exIdx] = fresh;
+    const prev = record.exercises[exIdx];
+    record.exercises[exIdx] = {
+      name: fresh.name,
+      exerciseId: fresh.exerciseId || null,
+      exerciseContentVersion: fresh.exerciseContentVersion || null,
+      swappedFrom: prev.swappedFrom || old.name,
+      target: {
+        sets: fresh.sets, workSec: fresh.workSec, reps: fresh.reps, weight: fresh.weight, restSec: fresh.restSec, rpeTarget: fresh.rpeTarget,
+        assistanceKg: fresh.assistanceKg, distanceM: fresh.distanceM, tempo: fresh.tempo, recoverySec: fresh.recoverySec, notes: fresh.notes
+      },
+      sets: []
+    };
+    renderExercise();
+    // renderExercise arranca la cuenta atrás y la voz del ejercicio nuevo; la sesión sigue en pausa hasta cerrar la biblioteca
+    clearInterval(intervalId); clearAuto();
+    try { speechSynthesis.cancel(); } catch (_) { /* sin voz */ }
+    if (paused) paused.mode = mode;
+    if (typeof showToast === 'function') showToast('Ejercicio cambiado', 'info', { detail: `${fresh.name} en lugar de ${old.name}. Tu plan no cambia.` });
+  }
+
+  function openSwap() {
+    if (!canSwap()) return;
+    const lib = window.KruxLibrary;
+    if (!lib || !lib.open) { if (typeof showToast === 'function') showToast('La biblioteca no está disponible ahora mismo', 'info'); return; }
+    const ex = EXERCISES()[exIdx];
+    // Se congela la sesión mientras se elige; al cerrar la biblioteca (con o sin cambio) se retoma
+    pauseSession();
+    $('session-pause')?.classList.add('hidden');
+    lib.open({
+      mode: 'pick', single: true, title: `En lugar de ${ex.name}`,
+      onPick: item => { applySwap(item); return true; },
+      onClose: () => resumeSession()
+    });
   }
 
   function close() {
@@ -20796,6 +20850,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     $('session-btn-set').disabled = m === 'between';
     // En series por repeticiones el botón principal ya es «Serie hecha»: la pastilla no lo repite
     $('session-btn-set').hidden = m === 'idle' && !(ex.workSec > 0);
+    syncSwapBtn();
 
     if (m === 'idle') {
       $('session-timer-label').textContent = 'Preparado';
@@ -21042,6 +21097,10 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
 
     let logFeel = null, logRpe = null;
     const logTags = new Set();
+    // Molestias: las marcadas durante la sesión («Me duele») quedan fijas; aquí se pueden añadir otras zonas al terminar (máx. 5 en total)
+    const painDuring = new Set((record.pain || []).map(p => p.zone));
+    const painExtra = new Set();
+    const PAIN_MAX = 5;
     const PRESET_TAGS = ['Poleas tensas', 'Buena adherencia', 'Sin dolor', 'Hombro cargado', 'Mucho calor', 'Bien descansado', 'Sin energía'];
     const FEELS = [['beast', 'Muy fuerte'], ['great', 'Bien'], ['ok', 'Normal'], ['bad', 'Cansado']];
 
@@ -21063,6 +21122,20 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
       }).join('');
     }
 
+    function buildPain() {
+      const row = document.getElementById('plog-pain-row');
+      if (!row) return;
+      const full = painDuring.size + painExtra.size >= PAIN_MAX;
+      row.innerHTML = PAIN_ZONES.map(([id, label]) => {
+        const during = painDuring.has(id), on = during || painExtra.has(id);
+        return `<button type="button" class="plog-tag plog-pain-zone${on ? ' is-selected' : ''}" data-pain-end="${id}" aria-pressed="${on}"${during || (!on && full) ? ' disabled' : ''}>${label}</button>`;
+      }).join('');
+      const hint = document.getElementById('plog-pain-hint');
+      if (hint) hint.textContent = painDuring.size || painExtra.size
+        ? 'Lo tendremos en cuenta unos días en tus propuestas. Si no se pasa, consulta a un profesional sanitario.'
+        : 'Si no has notado nada, no marques ninguna.';
+    }
+
     function buildTags() {
       const row = document.getElementById('plog-tags-row');
       row.innerHTML = PRESET_TAGS.map(t => `<button type="button" class="plog-tag${logTags.has(t) ? ' is-selected' : ''}" aria-pressed="${logTags.has(t)}">${t}</button>`).join('');
@@ -21072,6 +21145,8 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
       const notes = (document.getElementById('plog-notes') || {}).value || '';
       const feelLabel = (FEELS.find(f => f[0] === logFeel) || [])[1] || '';
       Object.assign(record, { feel: logFeel, rpe: logRpe, notes, tags: [...logTags] });
+      // Las zonas añadidas al terminar se suman al dolor de la sesión; sin ninguna, record.pain no cambia
+      if (painExtra.size) record.pain = (record.pain || []).concat([...painExtra].map(zone => ({ zone, name: 'Al terminar la sesión', exerciseId: null }))).slice(0, PAIN_MAX);
       // El registro final queda en la cola del dispositivo ya, antes de cualquier operación de red (con planes múltiples)
       if (!record.demo && KruxTrainStore.persistLog) KruxTrainStore.persistLog(record, record);
       // Guardado confirmado por el servidor; si falla, se puede reintentar sin duplicar la sesión
@@ -21136,6 +21211,11 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
           <textarea class="plog-notes" id="plog-notes" rows="3" maxlength="1000" placeholder="Sensaciones, molestias, contexto… (opcional)"></textarea>
           <div class="plog-tags-row" id="plog-tags-row"></div>
         </div>
+        <div class="plog-sec">
+          <h3 class="plog-sec-label" id="plog-pain-lbl">¿Te ha dolido algo?</h3>
+          <div class="plog-tags-row plog-pain-row" id="plog-pain-row" role="group" aria-labelledby="plog-pain-lbl"></div>
+          <p class="plog-pain-hint" id="plog-pain-hint"></p>
+        </div>
       </div>
       <div class="plog-footer">
         <button type="button" class="plog-save-btn" id="plog-save-btn" disabled>Guardar sesión</button>
@@ -21145,6 +21225,12 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     buildFeel();
     buildRpe();
     buildTags();
+    buildPain();
+    document.getElementById('plog-pain-row').addEventListener('click', e => {
+      const b = e.target.closest('[data-pain-end]'); if (!b || b.disabled) return;
+      const z = b.dataset.painEnd; painExtra.has(z) ? painExtra.delete(z) : painExtra.add(z); buildPain();
+      document.querySelector(`#plog-pain-row [data-pain-end="${z}"]`)?.focus({ preventScroll: true });
+    });
     document.getElementById('plog-feel-row').addEventListener('click', e => {
       const b = e.target.closest('[data-feel]'); if (!b) return;
       logFeel = b.dataset.feel; buildFeel(); updateSaveBtn();
@@ -21184,6 +21270,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
         case 'session-pause-finish': requestFinish(); break;
         case 'session-pause-exit': requestClose(); break;
         case 'session-pain-btn': openPain(); break;
+        case 'session-swap-btn': openSwap(); break;
         case 'session-pain-skip': closePain('skip'); break;
         case 'session-pain-finish': closePain('finish'); break;
         case 'session-pain-cancel': closePain('cancel'); break;

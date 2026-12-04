@@ -188,6 +188,7 @@
       single: !!o.single,
       title: o.title || '',
       onPick: o.onPick || null,
+      onClose: o.onClose || null,     // se llama al cerrar la biblioteca, con o sin elección (p. ej. para retomar la sesión en pausa)
       query: '',
       categoryId: o.categoryId || null,
       favoritesOnly: false,
@@ -210,11 +211,13 @@
   }
 
   function closeLibrary() {
+    const onClose = lib && lib.onClose;
     closeSheet(true);
     const modal = libModal();
     modal.classList.remove('pe-open');
     setTimeout(() => modal.classList.add('hidden'), 280);
     lib = null;
+    if (onClose) { try { onClose(); } catch (e) { console.error('Biblioteca: al cerrar', e); } }
   }
 
   function renderLibrary() {
