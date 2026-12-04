@@ -161,6 +161,12 @@ const expectOp = async (label, fn, shouldPass) => {
   await expectOp('tests: dominadas con canto', () => tests(A).add(TP({ edgeMm: 20 })), false);
   await expectOp('tests: dominadas absurdas', () => tests(A).add(TP({ reps: 300 })), false);
   await expectOp('tests: crear pie alto', () => tests(A).add(TF()), true);
+  const TS = over => clean(Object.assign({ schemaVersion: 1, kind: 'leg-split', dateKey: '2026-12-04', source: 'manual', spreadCm: 110, heightCm: 175, createdAt: FV.serverTimestamp() }, over || {}));
+  await expectOp('tests: crear apertura de piernas', () => tests(A).add(TS()), true);
+  await expectOp('tests: apertura sin estatura', () => tests(A).add(TS({ heightCm: undefined })), false);
+  await expectOp('tests: apertura con pie alto mezclado', () => tests(A).add(TS({ footCm: 90 })), false);
+  await expectOp('tests: apertura absurda', () => tests(A).add(TS({ spreadCm: 400 })), false);
+  await expectOp('tests: apertura de 5 cm', () => tests(A).add(TS({ spreadCm: 5 })), false);
   await expectOp('tests: pie alto sin estatura', () => tests(A).add(TF({ heightCm: undefined })), false);
   await expectOp('tests: pie alto con segundos mezclados', () => tests(A).add(TF({ seconds: 5 })), false);
   await expectOp('tests: estatura absurda', () => tests(A).add(TF({ heightCm: 400 })), false);

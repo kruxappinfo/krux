@@ -360,7 +360,8 @@ service cloud.firestore {
       }
       // Un documento por test hecho (o escrito a mano). No se editan: se borran y se repiten.
       match /training_tests/{testId} {
-        // Tipos: tiempo colgado y lastre máximo (dedos, con canto), dominadas (tracción) y pie alto en pared (flexibilidad). Ver train-tests.js.
+        // Tipos: tiempo colgado y lastre máximo (dedos, con canto), dominadas (tracción) y apertura de piernas (flexibilidad; 'foot-raise' es el antiguo
+        // pie alto en pared). Ver train-tests.js.
         function edgeOk(d) { return d.edgeMm is int && d.edgeMm >= 6 && d.edgeMm <= 40; }
         function validTest(d) {
           return d.keys().hasAll(['schemaVersion', 'kind', 'dateKey', 'source', 'createdAt'])
@@ -377,6 +378,9 @@ service cloud.firestore {
                    && d.reps is int && d.reps >= 0 && d.reps <= 100)
                 || (d.kind == 'foot-raise' && d.keys().hasOnly(['schemaVersion', 'kind', 'dateKey', 'source', 'createdAt', 'footCm', 'heightCm'])
                    && d.footCm is number && d.footCm >= 10 && d.footCm <= 250
+                   && d.heightCm is number && d.heightCm >= 100 && d.heightCm <= 230)
+                || (d.kind == 'leg-split' && d.keys().hasOnly(['schemaVersion', 'kind', 'dateKey', 'source', 'createdAt', 'spreadCm', 'heightCm'])
+                   && d.spreadCm is number && d.spreadCm >= 20 && d.spreadCm <= 250
                    && d.heightCm is number && d.heightCm >= 100 && d.heightCm <= 230));
         }
         allow read, delete: if isOwner(userId);

@@ -611,13 +611,13 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       note('t1_menu', !!document.getElementById('train-gear-tests'));
       await openFromMenu();
       note('t1_abreDirecto', modal().classList.contains('pe-open') && title() === 'Tus tests' && !document.querySelector('[data-tk-pain]'), title());
-      note('t1_cincoTests', ['Test 1 · Tiempo colgado', 'Test 2 · Lastre máximo', 'Test 3 · Dominadas', 'Test 4 · Pie alto en pared', 'Test 5 · Cabeza'].every(t => modal().textContent.includes(t)));
-      note('t1_lastreBloqueadoSinTiempo', dis('[data-tk-run="load"]') && dis('[data-tk-manual="load"]'));
+      note('t1_cincoTests', ['1 · Colgado', '2 · Lastre', '3 · Dominadas', '4 · Piernas abiertas', '5 · Cabeza'].every(t => modal().textContent.includes(t)));
+      note('t1_lastreSiempreDisponible', !dis('[data-tk-run="load"]') && !dis('[data-tk-manual="load"]'));
       note('t1_resultadoBloqueado', dis('[data-cx="tk-result"]'));
       await shot('t1-tests');
       // cronómetro del test 1 (sin guardar)
       await click('[data-tk-run="hang"]', 500);
-      note('t1_hangPantalla', title() === 'Test 1 · Tiempo colgado' && !!document.querySelector('[data-tk-edge="10"].is-on'));
+      note('t1_hangPantalla', title() === 'Colgado' && !!document.querySelector('[data-tk-edge="20"].is-on'));
       await click('[data-cx="tk-start"]', 1300);
       const running = document.getElementById('tk-clock').textContent;
       await click('[data-cx="tk-stop"]', 400);
@@ -631,11 +631,10 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       await type('#tk-seconds', '30');
       await click('[data-cx="tk-save-hang"]', 1500);
       const t1docs = (await ud(u1).collection('training_tests').get({ source: 'server' })).docs.map(d => d.data());
-      note('t1_tiempoGuardado', t1docs.length === 1 && t1docs[0].kind === 'hang-time' && t1docs[0].seconds === 30 && t1docs[0].edgeMm === 10 && t1docs[0].source === 'manual', JSON.stringify(t1docs));
-      note('t1_lastreDesbloqueado', !dis('[data-tk-run="load"]'));
-      // test 2 con intento cronometrado
+      note('t1_tiempoGuardado', t1docs.length === 1 && t1docs[0].kind === 'hang-time' && t1docs[0].seconds === 30 && t1docs[0].edgeMm === 20 && t1docs[0].source === 'manual', JSON.stringify(t1docs));
+            // test 2 con intento cronometrado
       await click('[data-tk-run="load"]', 500);
-      note('t1_loadPantalla', title() === 'Test 2 · Lastre máximo' && dis('[data-cx="tk-save-load"]'));
+      note('t1_loadPantalla', title() === 'Lastre' && dis('[data-cx="tk-save-load"]') && modal().textContent.includes('en negativo'));
       await type('#tk-body', '70'); await type('#tk-kg', '10');
       await click('[data-cx="tk-attempt"]', 400);
       note('t1_cuentaAtras', !!document.getElementById('tk-clock') && parseFloat(document.getElementById('tk-clock').textContent) <= 5);
@@ -647,7 +646,7 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       note('t1_lastreGuardado', t2docs.length === 1 && t2docs[0].loadKg === 10 && t2docs[0].bodyKg === 70 && t2docs[0].source === 'test', JSON.stringify(t2docs));
       // test 3: dominadas
       await click('[data-tk-run="pull"]', 500);
-      note('t3_pullPantalla', title() === 'Test 3 · Dominadas' && dis('[data-cx="tk-save-pull"]') && modal().textContent.includes('barbilla'));
+      note('t3_pullPantalla', title() === 'Dominadas' && dis('[data-cx="tk-save-pull"]') && modal().textContent.includes('barbilla'));
       await shot('t1-dominadas');
       await type('#tk-reps', '3.5');
       note('t3_decimalNo', dis('[data-cx="tk-save-pull"]'));
@@ -657,36 +656,36 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       note('t3_dominadasGuardadas', pdocs.length === 1 && pdocs[0].reps === 4 && Object.keys(pdocs[0]).sort().join() === 'createdAt,dateKey,kind,reps,schemaVersion,source', JSON.stringify(pdocs));
       // test 4: pie alto (a mano)
       await click('[data-tk-manual="flex"]', 500);
-      note('t4_flexPantalla', title() === 'Test 4 · Pie alto en pared' && dis('[data-cx="tk-save-flex"]'));
-      await type('#tk-foot', '80'); await type('#tk-height', '175');
+      note('t4_flexPantalla', title() === 'Piernas abiertas' && dis('[data-cx="tk-save-flex"]'));
+      await type('#tk-spread', '80'); await type('#tk-height', '175');
       note('t4_porcentaje', document.getElementById('tk-flex-pct').textContent.includes('46 %') && !dis('[data-cx="tk-save-flex"]'), document.getElementById('tk-flex-pct').textContent);
       await shot('t1-pie-alto');
       await click('[data-cx="tk-save-flex"]', 1500);
-      const fdocs = (await ud(u1).collection('training_tests').get({ source: 'server' })).docs.map(d => d.data()).filter(d => d.kind === 'foot-raise');
-      note('t4_pieAltoGuardado', fdocs.length === 1 && fdocs[0].footCm === 80 && fdocs[0].heightCm === 175 && fdocs[0].source === 'manual', JSON.stringify(fdocs));
+      const fdocs = (await ud(u1).collection('training_tests').get({ source: 'server' })).docs.map(d => d.data()).filter(d => d.kind === 'leg-split');
+      note('t4_aperturaGuardada', fdocs.length === 1 && fdocs[0].spreadCm === 80 && fdocs[0].heightCm === 175 && fdocs[0].source === 'manual', JSON.stringify(fdocs));
       // test 5: cabeza (evaluación mental de 8 preguntas) y vuelta a los tests
       await click('[data-cx="tk-mental"]', 500);
       note('t5_abre', title() === 'Test psicológico' && modal().textContent.includes('Pregunta 1 de 8'), title());
       for (const v of [5, 4, 4, 3, 2, 2, 2, 2]) await click(`[data-ans="${v}"]`, 300);
       note('t5_fin', modal().textContent.includes('Volver a mis tests'));
       await click('[data-cx="to-tests"]', 600);
-      note('t5_vuelveATests', title() === 'Tus tests' && modal().textContent.includes('8 de 8 preguntas respondidas'));
+      note('t5_vuelveATests', title() === 'Tus tests' && modal().textContent.includes('8/8'));
       const md = await ud(u1).collection('mental_profile').doc('current').get({ source: 'server' });
       note('t5_guardado', md.exists && Object.keys(md.data().answers).length === 8 && md.data().answers.commit === 4, md.exists ? JSON.stringify(md.data().answers) : 'no');
       // resultado
       await click('[data-cx="tk-result"]', 600);
       const txt = modal().textContent;
-      note('t1_resultado', title() === 'Tu resultado' && txt.includes('Te falta sobre todo fuerza') && txt.includes('Suspensiones máximas') && txt.includes('quita unos 6 kg'), txt.slice(0, 300));
-      note('t1_resultadoTraccionFlex', txt.includes('4 · tracción baja') && txt.includes('80 cm · 46 % · baja'), txt.slice(0, 500));
+      note('t1_resultado', title() === 'Tu resultado' && txt.includes('Te falta fuerza de dedos') && txt.includes('Suspensiones máximas') && txt.includes('quitando unos 6 kg'), txt.slice(0, 300));
+      note('t1_resultadoTraccionFlex', txt.includes('4 · baja') && txt.includes('46 % · baja'), txt.slice(0, 500));
       note('t1_resultadoCabeza', txt.includes('Miedo a caer') && txt.includes('A trabajar') && txt.includes('Concentración') && txt.includes('Punto fuerte'));
-      note('t1_cambiaPlan', txt.includes('Cómo cambia tu plan') && txt.includes('trabajará la tracción') && txt.includes('día de flexibilidad entra siempre') && txt.includes('caídas progresivas'));
+      note('t1_cambiaPlan', txt.includes('En tu plan') && txt.includes('será de tracción') && txt.includes('flexibilidad entra siempre') && txt.includes('Caídas progresivas'));
       await shot('t1-resultado');
       const f = C.fingersForPlan();
       note('t1_planDedos', f && f.mode === 'method' && f.exerciseId === 'max-hang' && f.items.length === 1 && f.items[0].sets === 2, JSON.stringify(f && { m: f.mode, e: f.exerciseId }));
       await click('[data-cx="tk-done"]', 500);
       note('t1_cierra', !modal().classList.contains('pe-open'));
       await openFromMenu();
-      note('t1_recuerda', modal().textContent.includes('30 s en 10 mm') && modal().textContent.includes('+10 kg') && modal().textContent.includes('4 dominadas') && modal().textContent.includes('80 cm'));
+      note('t1_recuerda', modal().textContent.includes('30 s · 20 mm') && modal().textContent.includes('+10 kg') && modal().textContent.includes('46 % de tu estatura'));
       await click('[data-cx="tk-later"]', 500);
 
       // ═══ T2: poca experiencia ya no bloquea ═══
@@ -1066,7 +1065,7 @@ window.addEventListener('error', e => { console.log('ERR', e.message); });
       const m1 = (await mdoc(u1)).data();
       note('c4_respuestasGuardadas', JSON.stringify(m1.answers) === JSON.stringify({ fear: 4, commit: 2, confidence: 'unknown', routine: 'skip', pressure: 3, nerves: 1, focus: 2, frustration: 5 }), JSON.stringify(m1));
       note('c4_sinPuntuacion', !('score' in m1) && Object.keys(m1).sort().join() === 'answers,schemaVersion,updatedAt');
-      note('c4_mensajeFinal', title().includes('guardado') && modal().textContent.includes('no sustituye'), title());
+      note('c4_mensajeFinal', title().includes('guardado') && modal().textContent.includes('No sustituye'), title());
       await shot('14-mental-final');
       await click('[data-cx="to-hub"]', 500);
       note('c4_hubCuenta', modal().textContent.includes('8 de 8'));

@@ -1068,7 +1068,8 @@
                 <ul class="xl-why">${whyList(s.exercises)}</ul></details></li>`;
           }).join('')}</ul>
         </div>
-        <div class="xl-alert xl-alert--soft" role="note"><ul class="cx-plan-notes">${p.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
+        ${p.notes.length ? `<div class="xl-alert xl-alert--soft" role="note"><ul class="cx-plan-notes">${p.notes.slice(0, 2).map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+          ${p.notes.length > 2 ? `<details class="tk-more"><summary>Más notas (${p.notes.length - 2})</summary><ul class="cx-plan-notes">${p.notes.slice(2).map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}</div>` : ''}`;
     return shell({
       title: 'Tu plan', sub: 'Propuesta del asistente', close: true, backLabel: 'Cerrar', body,
       footer: `<div class="cx-footer-stack">${p && p.sessions.length ? '<button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="plan-save"><span>Revisar y guardar</span></button>' : ''}
@@ -1156,8 +1157,8 @@
     const onb = view.from === 'onboard';
     return shell({
       title: 'Gracias, ya está guardado', close: true, backLabel: 'Cerrar',
-      body: `<div class="pe-card"><p class="xl-text">Usaremos tus respuestas para sugerirte prácticas de entrenamiento mental y, si el miedo a caer sale como algo a trabajar, caídas progresivas en tu plan. No generan ninguna puntuación global ni etiqueta sobre ti.</p>
-        <p class="pe-hint">Puedes cambiarlas, repetirlas o borrarlas cuando quieras desde tu perfil. Esto es contenido educativo y deportivo: no sustituye la ayuda de un profesional si la necesitas.</p></div>`,
+      body: `<div class="pe-card"><p class="xl-text">Las usaremos para sugerirte prácticas mentales y, si el miedo a caer es lo que más trabajar, caídas progresivas en tu plan.</p>
+        <p class="pe-hint">Puedes cambiarlas o borrarlas desde tu perfil. No sustituye a un profesional.</p></div>`,
       footer: `<button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="${onb ? 'prepare' : view.from === 'hub' ? 'to-hub' : view.from === 'tests' ? 'to-tests' : 'to-recs'}"><span>${onb ? 'Crear mi plan' : view.from === 'hub' ? 'Hecho' : view.from === 'tests' ? 'Volver a mis tests' : 'Ver mis recomendaciones'}</span></button>`
     });
   }
@@ -1273,31 +1274,25 @@
   function tkTestsScreen() {
     const l = tkLatest();
     const fmtDate = d => d ? d.split('-').reverse().join('/') : '';
-    const canLoad = KT.canLoadTest(l.hang);
     const answered = PR.mentalAnswered(mental), nq = PR.MENTAL_QUESTIONS.length;
-    const card = (n, title, what, txt, kind, done, enabled) => `<div class="pe-card"><h3 class="pe-label">Test ${n} · ${title}</h3>
-        <p class="xl-text">${what}</p><p class="xl-text xl-text--muted">${esc(txt)}</p>
-        <div class="cx-card-actions"><button type="button" class="cx-btn cx-btn--primary" data-tk-run="${kind}"${enabled ? '' : ' disabled'}>${done ? 'Repetir' : 'Hacer el test'}</button>
-          <button type="button" class="cx-btn cx-btn--secondary" data-tk-manual="${kind}"${enabled ? '' : ' disabled'}>Ya sé mi resultado</button></div></div>`;
-    const hangTxt = l.hang ? `${l.hang.seconds} s en ${l.hang.edgeMm} mm · ${fmtDate(l.hang.dateKey)}` : 'Pendiente';
-    const loadTxt = l.load ? `${l.load.loadKg > 0 ? '+' : ''}${l.load.loadKg} kg (peso ${l.load.bodyKg} kg) · ${fmtDate(l.load.dateKey)}` : (canLoad ? 'Pendiente' : `Primero aguanta al menos ${KT.MIN_HANG_FOR_LOAD_S} s en el test 1`);
-    const pullTxt = l.pull ? `${l.pull.reps} ${l.pull.reps === 1 ? 'dominada' : 'dominadas'} · ${fmtDate(l.pull.dateKey)}` : 'Pendiente';
-    const flexTxt = l.flex ? `${l.flex.footCm} cm (${Math.round(KT.flexPct(l.flex))} % de tu estatura) · ${fmtDate(l.flex.dateKey)}` : 'Pendiente';
+    // Una tarjeta por test: nombre, qué mide en una línea, tu último resultado y una sola acción principal
+    const card = (n, title, what, val, kind, done) => `<div class="pe-card tk-card"><div class="tk-card-top"><h3 class="pe-label">${n} · ${title}</h3>${val ? `<span class="tk-val">${esc(val)}</span>` : '<span class="tk-val is-empty">Pendiente</span>'}</div>
+        <p class="xl-text xl-text--muted">${what}</p>
+        <div class="cx-card-actions"><button type="button" class="cx-btn cx-btn--primary" data-tk-run="${kind}">${done ? 'Repetir' : 'Hacer'}</button>
+          <button type="button" class="cx-btn cx-btn--ghost" data-tk-manual="${kind}">Ya sé el resultado</button></div></div>`;
     const any = l.hang || l.load || l.pull || l.flex || answered;
     return shell({
-      title: 'Tus tests', sub: l.due ? 'Toca repetirlos' : 'Tu plan sale de aquí', backLabel: view.from === 'assistant' ? 'Paso anterior' : 'Cerrar', close: view.from !== 'assistant',
-      body: `${l.due ? `<div class="xl-alert xl-alert--soft" role="note"><p class="xl-text">Tus últimos tests tienen más de ${KT.RETEST_WEEKS} semanas. Repítelos para ajustar el plan; lo ideal es en la semana de descarga.</p></div>` : ''}
-        ${card(1, 'Tiempo colgado', 'Cuánto aguantas a peso corporal en una regleta. Mide tu resistencia de dedos.', hangTxt, 'hang', l.hang, true)}
-        ${card(2, 'Lastre máximo', `Cuánto peso puedes añadir aguantando 5 s en regleta de ${KT.LOAD_EDGE} mm. Mide tu fuerza de dedos.`, loadTxt, 'load', l.load, canLoad)}
-        ${card(3, 'Dominadas', 'Cuántas dominadas completas haces seguidas. Mide tu fuerza de tracción.', pullTxt, 'pull', l.pull, true)}
-        ${card(4, 'Pie alto en pared', 'Hasta dónde subes el pie en la pared. Mide la movilidad de cadera que usas en pasos altos.', flexTxt, 'flex', l.flex, true)}
-        <div class="pe-card"><h3 class="pe-label">Test 5 · Cabeza</h3>
-          <p class="xl-text">${nq} preguntas sobre miedo a caer, confianza, nervios y concentración. No es un diagnóstico: sirve para saber qué practicar.</p>
-          <p class="xl-text xl-text--muted">${answered ? `${answered} de ${nq} preguntas respondidas` : 'Pendiente'}</p>
-          <div class="cx-card-actions"><button type="button" class="cx-btn cx-btn--primary" data-cx="tk-mental">${answered ? 'Repetir' : 'Hacer el test'}</button></div></div>
-        <p class="pe-hint">No hace falta hacerlos todos el mismo día. Los de dedos y dominadas, descansado y con un calentamiento completo. Para al instante si algo te duele.</p>`,
+      title: 'Tus tests', sub: l.due ? 'Toca repetirlos' : '', backLabel: view.from === 'assistant' ? 'Paso anterior' : 'Cerrar', close: view.from !== 'assistant',
+      body: `${l.due ? `<div class="xl-alert xl-alert--soft" role="note"><p class="xl-text">Tienen más de ${KT.RETEST_WEEKS} semanas: repítelos.</p></div>` : ''}
+        ${card(1, 'Colgado', 'Cuánto aguantas colgado de una regleta.', l.hang ? `${l.hang.seconds} s · ${l.hang.edgeMm} mm` : '', 'hang', l.hang)}
+        ${card(2, 'Lastre', `Cuánto peso añades (o quitas) aguantando 5 s en ${KT.LOAD_EDGE} mm.`, l.load ? `${l.load.loadKg > 0 ? '+' : ''}${l.load.loadKg} kg` : '', 'load', l.load)}
+        ${card(3, 'Dominadas', 'Cuántas haces seguidas.', l.pull ? String(l.pull.reps) : '', 'pull', l.pull)}
+        ${card(4, 'Piernas abiertas', 'Cuánto abres las piernas sentado.', l.flex ? `${Math.round(KT.flexPct(l.flex))} % de tu estatura` : '', 'flex', l.flex)}
+        <div class="pe-card tk-card"><div class="tk-card-top"><h3 class="pe-label">5 · Cabeza</h3>${answered ? `<span class="tk-val">${answered}/${nq}</span>` : '<span class="tk-val is-empty">Pendiente</span>'}</div>
+          <p class="xl-text xl-text--muted">${nq} preguntas rápidas. No es un diagnóstico.</p>
+          <div class="cx-card-actions"><button type="button" class="cx-btn cx-btn--primary" data-cx="tk-mental">${answered ? 'Repetir' : 'Hacer'}</button></div></div>`,
       footer: `<div class="cx-footer-stack"><button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="tk-result"${any ? '' : ' disabled'}><span>Ver mi resultado</span></button>
-        <button type="button" class="cx-btn cx-btn--ghost" data-cx="tk-later">${view.from === 'assistant' ? 'Hacerlos más tarde y seguir' : 'Hacerlos más tarde'}</button></div>`
+        <button type="button" class="cx-btn cx-btn--ghost" data-cx="tk-later">${view.from === 'assistant' ? 'Más tarde y seguir' : 'Más tarde'}</button></div>`
     });
   }
 
@@ -1306,20 +1301,18 @@
     const d = view.draft;
     const manual = view.manual;
     const edges = KT.HANG_EDGES.map(e => `<button type="button" class="xl-chip xl-chip--lg${d.edgeMm === e ? ' is-on' : ''}" aria-pressed="${d.edgeMm === e}" data-tk-edge="${e}">${e} mm</button>`).join('');
-    const warm = ['Calentamiento general: 5–10 min de movilidad y escalada fácil.', '3–5 suspensiones de 10–15 s en cantos cada vez más pequeños, con 2 min de pausa. Sin llegar al fallo.', 'Descansa 10 min antes del test.'];
-    const rules = ['Agarre en semiarqueo, manos encima del canto y brazos estirados.', 'Sin balancearte. Termina al caerte o al cambiar de postura (encoger hombros, flexionar codos, recolocar dedos).'];
     const ok = d.seconds > 0 && d.seconds <= 600;
     return shell({
-      title: 'Test 1 · Tiempo colgado', sub: manual ? 'Escribe tu resultado' : 'Paso a paso', backLabel: 'Volver',
+      title: 'Colgado', sub: manual ? 'Escribe tu resultado' : '', backLabel: 'Volver',
       body: `<div class="pe-card"><h3 class="pe-label">Regleta</h3><div class="xl-fchips" role="group" aria-label="Tamaño de la regleta">${edges}</div>
-          <p class="pe-hint">Si puedes, usa la de 10 mm: es la que permite compararte con las referencias.</p></div>
-        ${manual ? '' : `<div class="pe-card"><h3 class="pe-label">Antes</h3><ol class="tk-steps">${warm.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
-          <h3 class="pe-label">Durante</h3><ul class="tk-steps">${rules.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+          <p class="pe-hint">Empieza por 20 mm. Si aguantas más de 30 s, prueba una menor.</p></div>
+        ${manual ? '' : `<div class="pe-card"><p class="xl-text">Cuélgate con los brazos estirados y sin balancearte. Acaba cuando te sueltes o cambies la postura.</p>
+          <details class="tk-more"><summary>Calentamiento antes del test</summary><ol class="tk-steps"><li>5–10 min de movilidad y escalada fácil.</li><li>3–5 suspensiones de 10–15 s, cada vez en un canto menor, con 2 min de pausa.</li><li>Descansa 10 min.</li></ol></details></div>
         <div class="pe-card tk-clock-card"><output class="tk-clock" id="tk-clock" aria-live="off">${fmtClock(view.run ? 0 : (d.seconds || 0))}</output>
-          <button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="${view.run ? 'tk-stop' : 'tk-start'}"><span>${view.run ? 'Me he soltado' : 'Empezar (al colgarte)'}</span></button></div>`}
+          <button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="${view.run ? 'tk-stop' : 'tk-start'}"><span>${view.run ? 'Me he soltado' : 'Empezar al colgarte'}</span></button></div>`}
         <div class="pe-card"><label class="cx-field"><span class="pe-label">Segundos aguantados</span>
           <input type="number" inputmode="decimal" min="1" max="600" step="0.1" class="cx-input" id="tk-seconds" value="${d.seconds || ''}"></label></div>`,
-      footer: `<button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="tk-save-hang"${ok ? '' : ' disabled'}><span>Guardar resultado</span></button>`
+      footer: `<button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="tk-save-hang"${ok ? '' : ' disabled'}><span>Guardar</span></button>`
     });
   }
 
@@ -1331,8 +1324,9 @@
     const okBody = d.bodyKg >= 25 && d.bodyKg <= 250;
     const ok = okBody && d.loadKg != null && d.loadKg >= -60 && d.loadKg <= 150;
     const done = a.list.length >= 5;
-    const warm = ['Calentamiento general y 1–3 suspensiones cómodas de 10–20 s con 2 min de pausa.', `1–2 suspensiones más en ${KT.LOAD_EDGE} mm y 10 min de descanso.`, 'Primer intento con un peso que aguantarías 15–20 s, pero solo 5 s.'];
-    const rules = ['Máximo 5 intentos, 5 min de pausa entre ellos.', 'Sube el lastre en pasos de 5–10 kg y afina al final con 1–2 kg.', 'El intento vale si aguantas 5 s sin cambiar la postura. Lastre negativo = con goma o polea.'];
+    const help = 'Si aún no aguantas 5 s con tu peso, usa una goma o polea que te quite peso y escribe el lastre en negativo (por ejemplo −10). Es un resultado válido.';
+    const warm = ['Calienta con 1–3 suspensiones cómodas y descansa 10 min.', 'Primer intento con un peso que aguantarías 15–20 s, pero solo 5 s.'];
+    const rules = ['Máximo 5 intentos, con 5 min de pausa.', 'Sube de 5 en 5 kg y afina al final.', 'Vale si aguantas 5 s sin cambiar la postura.'];
     let attempt = '';
     if (!manual) {
       const rows = a.list.map((x, i) => `<li><span>Intento ${i + 1}</span><b>${x.kg > 0 ? '+' : ''}${x.kg} kg · ${x.ok ? 'válido' : 'no válido'}</b></li>`).join('');
@@ -1346,55 +1340,51 @@
           <input type="number" inputmode="decimal" step="0.5" min="-60" max="150" class="cx-input" id="tk-kg" value="${a.next != null ? a.next : ''}"></label>
           <button type="button" class="pe-save-btn pe-save-btn--wide tk-go" data-cx="tk-attempt"${a.next == null ? ' disabled' : ''}><span>${a.phase === 'rest' ? 'Saltar descanso y colgarme' : 'Colgarme 5 s'}</span></button>`;
       }
-      attempt = `<div class="pe-card"><h3 class="pe-label">Antes</h3><ol class="tk-steps">${warm.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
-          <h3 class="pe-label">Reglas</h3><ul class="tk-steps">${rules.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+      attempt = `<div class="pe-card"><p class="xl-text">${esc(help)}</p>
+          <details class="tk-more"><summary>Cómo se hace</summary><ol class="tk-steps">${warm.map(t => `<li>${esc(t)}</li>`).join('')}</ol><ul class="tk-steps">${rules.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details></div>
         <div class="pe-card tk-clock-card">${ctrl}${rows ? `<ul class="cx-rows">${rows}</ul>` : ''}
           ${best != null ? `<p class="xl-text"><b>Mejor intento válido: ${best > 0 ? '+' : ''}${best} kg</b></p>` : ''}</div>`;
     }
     return shell({
-      title: 'Test 2 · Lastre máximo', sub: manual ? 'Escribe tu resultado' : `Regleta de ${KT.LOAD_EDGE} mm · 5 s`, backLabel: 'Volver',
+      title: 'Lastre', sub: manual ? 'Escribe tu resultado' : `Regleta de ${KT.LOAD_EDGE} mm · 5 s`, backLabel: 'Volver',
       body: `<div class="pe-card"><label class="cx-field"><span class="pe-label">Tu peso hoy (kg)</span>
           <input type="number" inputmode="decimal" min="25" max="250" step="0.5" class="cx-input" id="tk-body" value="${d.bodyKg || ''}"></label>
-          <p class="pe-hint">Sirve para comparar el lastre con tu peso. Solo lo ves tú.</p></div>
-        ${manual ? `<div class="pe-card"><label class="cx-field"><span class="pe-label">Lastre máximo aguantando 5 s en ${KT.LOAD_EDGE} mm (kg)</span>
+          <p class="pe-hint">Solo lo ves tú.</p></div>
+        ${manual ? `<div class="pe-card"><label class="cx-field"><span class="pe-label">Lastre aguantando 5 s en ${KT.LOAD_EDGE} mm (kg)</span>
           <input type="number" inputmode="decimal" step="0.5" min="-60" max="150" class="cx-input" id="tk-manual-kg" value="${d.loadKg != null ? d.loadKg : ''}"></label>
-          <p class="pe-hint">Negativo si usaste goma o polea para quitar peso.</p></div>` : attempt}`,
-      footer: `<button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="tk-save-load"${ok ? '' : ' disabled'}><span>Guardar resultado</span></button>`
+          <p class="pe-hint">Negativo si usaste goma o polea.</p></div>` : attempt}`,
+      footer: `<button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="tk-save-load"${ok ? '' : ' disabled'}><span>Guardar</span></button>`
     });
   }
 
   function tkPullScreen() {
     const d = view.draft, manual = view.manual;
-    const warm = ['5 min de movilidad de hombros y escápulas.', '2 series cortas de 3–4 dominadas fáciles (o con goma), con 2 min de pausa.', 'Descansa 3–5 min antes del test.'];
-    const rules = ['Agarre prono (palmas hacia delante), a la anchura de los hombros.', 'Cada repetición empieza con los brazos estirados y acaba con la barbilla por encima de la barra.', 'Sin balanceo ni patadas. Terminas cuando no completes una o te quedes más de 2 s parado abajo.'];
     const ok = Number.isInteger(d.reps) && d.reps >= 0 && d.reps <= 100;
     return shell({
-      title: 'Test 3 · Dominadas', sub: manual ? 'Escribe tu resultado' : 'Paso a paso', backLabel: 'Volver',
-      body: `${manual ? '' : `<div class="pe-card"><h3 class="pe-label">Antes</h3><ol class="tk-steps">${warm.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
-          <h3 class="pe-label">Durante</h3><ul class="tk-steps">${rules.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`}
-        <div class="pe-card"><label class="cx-field"><span class="pe-label">Dominadas completas seguidas</span>
+      title: 'Dominadas', sub: manual ? 'Escribe tu resultado' : '', backLabel: 'Volver',
+      body: `${manual ? '' : `<div class="pe-card"><p class="xl-text">Agarre con las palmas hacia delante. Cada una: brazos estirados abajo y barbilla sobre la barra, sin balanceo. Acaba cuando no completes una.</p>
+          <details class="tk-more"><summary>Calentamiento antes del test</summary><ol class="tk-steps"><li>5 min de movilidad de hombros.</li><li>2 series de 3–4 dominadas fáciles (o con goma).</li><li>Descansa 3–5 min.</li></ol></details></div>`}
+        <div class="pe-card"><label class="cx-field"><span class="pe-label">Dominadas seguidas</span>
           <input type="number" inputmode="numeric" min="0" max="100" step="1" class="cx-input" id="tk-reps" value="${d.reps != null ? d.reps : ''}"></label>
-          <p class="pe-hint">Si aún no te sale ninguna, escribe 0: el plan empezará con dominadas asistidas.</p></div>`,
-      footer: `<button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="tk-save-pull"${ok ? '' : ' disabled'}><span>Guardar resultado</span></button>`
+          <p class="pe-hint">Si no te sale ninguna, escribe 0.</p></div>`,
+      footer: `<button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="tk-save-pull"${ok ? '' : ' disabled'}><span>Guardar</span></button>`
     });
   }
 
-  const flexOk = d => d.footCm >= 10 && d.footCm <= 250 && d.heightCm >= 100 && d.heightCm <= 230;
-  const flexPctTxt = d => (flexOk(d) ? `${Math.round((d.footCm / d.heightCm) * 100)} % de tu estatura` : '');
+  const flexOk = d => d.spreadCm >= 20 && d.spreadCm <= 250 && d.heightCm >= 100 && d.heightCm <= 230;
+  const flexPctTxt = d => (flexOk(d) ? `${Math.round((d.spreadCm / d.heightCm) * 100)} % de tu estatura` : '');
   function tkFlexScreen() {
     const d = view.draft, manual = view.manual;
-    const steps = ['De cara a la pared, con las manos apoyadas a la altura del pecho.', 'El pie de apoyo, a un palmo de la pared (unos 20 cm).', 'Sube el otro pie por la pared todo lo que puedas, sin despegar el talón de apoyo ni separar la cadera de la pared.', 'Marca dónde queda la punta del pie y mide desde el suelo. Dos intentos con cada pierna.'];
     return shell({
-      title: 'Test 4 · Pie alto en pared', sub: manual ? 'Escribe tu resultado' : 'Paso a paso', backLabel: 'Volver',
-      body: `${manual ? '' : `<div class="pe-card"><h3 class="pe-label">Cómo se hace</h3><ol class="tk-steps">${steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
-          <p class="pe-hint">Anota la pierna que peor sube: es la que más te limita. Para si notas un pinchazo en la cadera o la ingle.</p></div>`}
-        <div class="pe-card"><label class="cx-field"><span class="pe-label">Altura del pie (cm)</span>
-          <input type="number" inputmode="numeric" min="10" max="250" step="1" class="cx-input" id="tk-foot" value="${d.footCm || ''}"></label>
+      title: 'Piernas abiertas', sub: manual ? 'Escribe tu resultado' : '', backLabel: 'Volver',
+      body: `${manual ? '' : `<div class="pe-card"><p class="xl-text">Siéntate en el suelo con la espalda recta y abre las piernas todo lo que puedas, sin forzar. Mide la distancia entre los talones.</p>
+          <details class="tk-more"><summary>Antes de hacerlo</summary><ol class="tk-steps"><li>Calienta 5 min (cadera y piernas).</li><li>Abre despacio y para si notas un pinchazo en la ingle o la cadera.</li></ol></details></div>`}
+        <div class="pe-card"><label class="cx-field"><span class="pe-label">Distancia entre talones (cm)</span>
+          <input type="number" inputmode="numeric" min="20" max="250" step="1" class="cx-input" id="tk-spread" value="${d.spreadCm || ''}"></label>
           <label class="cx-field"><span class="pe-label">Tu estatura (cm)</span>
           <input type="number" inputmode="numeric" min="100" max="230" step="1" class="cx-input" id="tk-height" value="${d.heightCm || ''}"></label>
-          <p class="xl-text" id="tk-flex-pct" aria-live="polite">${flexPctTxt(d)}</p>
-          <p class="pe-hint">La estatura sirve para compararte contigo mismo aunque cambie la pared. Solo la ves tú.</p></div>`,
-      footer: `<button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="tk-save-flex"${flexOk(d) ? '' : ' disabled'}><span>Guardar resultado</span></button>`
+          <p class="xl-text" id="tk-flex-pct" aria-live="polite">${flexPctTxt(d)}</p></div>`,
+      footer: `<button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="tk-save-flex"${flexOk(d) ? '' : ' disabled'}><span>Guardar</span></button>`
     });
   }
 
@@ -1403,7 +1393,7 @@
     const l = tkLatest();
     if (kind === 'hang') view = Object.assign({}, view, { type: 'tk-hang', manual, run: false, draft: { edgeMm: (l.hang && l.hang.edgeMm) || KT.HANG_EDGE_DEFAULT, seconds: null } });
     else if (kind === 'pull') view = Object.assign({}, view, { type: 'tk-pull', manual, draft: { reps: null } });
-    else if (kind === 'flex') view = Object.assign({}, view, { type: 'tk-flex', manual, draft: { footCm: null, heightCm: l.flex ? l.flex.heightCm : null } });
+    else if (kind === 'flex') view = Object.assign({}, view, { type: 'tk-flex', manual, draft: { spreadCm: null, heightCm: l.flex ? l.flex.heightCm : null } });
     else view = Object.assign({}, view, { type: 'tk-load', manual, att: null, draft: { bodyKg: l.load ? l.load.bodyKg : null, loadKg: null } });
     render();
   }
@@ -1446,7 +1436,7 @@
     const base = { dateKey: todayKey(), source: view.manual ? 'manual' : 'test' };
     const r = kind === 'hang' ? Object.assign(base, { kind: 'hang-time', edgeMm: d.edgeMm, seconds: d.seconds })
       : kind === 'pull' ? Object.assign(base, { kind: 'pullups', reps: d.reps })
-      : kind === 'flex' ? Object.assign(base, { kind: 'foot-raise', footCm: d.footCm, heightCm: d.heightCm })
+      : kind === 'flex' ? Object.assign(base, { kind: 'leg-split', spreadCm: d.spreadCm, heightCm: d.heightCm })
       : Object.assign(base, { kind: 'max-load', edgeMm: KT.LOAD_EDGE, loadKg: d.loadKg, bodyKg: d.bodyKg });
     if (!KT.validResult(r)) return;
     const doc = KT.toDoc(r);
@@ -1470,35 +1460,36 @@
     const m = b.mode === 'method' && KMD ? KMD.get(b.methodId) : null;
     const s = b.start || {};
     const cfg = !m ? '' : b.methodId === 'int'
-      ? `${s.sets} rondas de ${s.reps} suspensiones de ${s.hangS} s con ${s.restRepS} s de pausa · ${Math.round(s.restSetS / 60)} min entre rondas`
-      : `${s.sets} series de ${s.hangS} s en regleta de ${s.edgeMm} mm · ${Math.round(s.restSetS / 60)} min de pausa · termina con ${s.marginS} s de margen`;
+      ? `${s.sets} rondas de ${s.reps} × ${s.hangS} s · pausa ${s.restRepS} s`
+      : `${s.sets} × ${s.hangS} s en ${s.edgeMm} mm · pausa ${Math.round(s.restSetS / 60)} min`;
     const pct = KT.loadPct(l.load);
     const pull = KT.pullLevel(l), flex = KT.flexLevel(l);
     const areas = PR.mentalAreas(mental).filter(a => a.state);
     const fear = areas.find(a => a.id === 'miedo' && a.state === 'trabajar');
     const otherMind = areas.filter(a => a.id !== 'miedo' && a.state === 'trabajar');
+    // Qué cambia en el plan: una línea cada cosa
     const effects = [];
-    if (pull === 'baja') effects.push('Tracción baja: uno de tus días fuertes trabajará la tracción.');
-    else if (pull) effects.push(`Tracción ${LV_TXT[pull].toLowerCase()}: se mantiene con el bloque físico de cada día fuerte.`);
-    if (flex === 'baja') effects.push('Flexibilidad baja: el día de flexibilidad entra siempre en tu semana, centrado en la cadera.');
-    if (fear) effects.push('Miedo a caer: un día fuerte incluirá caídas progresivas en el bloque de escalada.');
-    if (otherMind.length) effects.push(`${otherMind.map(a => a.name).join(', ')}: te propondremos prácticas de entrenamiento mental.`);
-    const fingerRows = `${l.hang ? `<li><span>Tiempo colgado</span><b>${l.hang.seconds} s en ${l.hang.edgeMm} mm</b></li>` : ''}
-          ${l.load ? `<li><span>Lastre máximo</span><b>${l.load.loadKg > 0 ? '+' : ''}${l.load.loadKg} kg (${Math.round(pct)} % de tu peso)</b></li>` : ''}
-          ${l.hang || l.load ? `<li><span>Nivel de dedos</span><b>${LV[lv]}</b></li>` : ''}`;
-    const otherRows = `${l.pull ? `<li><span>Dominadas</span><b>${l.pull.reps} · tracción ${LV_TXT[pull].toLowerCase()}</b></li>` : ''}
-          ${l.flex ? `<li><span>Pie alto</span><b>${l.flex.footCm} cm · ${Math.round(KT.flexPct(l.flex))} % · ${LV_TXT[flex].toLowerCase()}</b></li>` : ''}`;
+    if (pull === 'baja') effects.push('Un día fuerte será de tracción.');
+    if (flex === 'baja') effects.push('El día de flexibilidad entra siempre.');
+    if (fear) effects.push('Caídas progresivas en un día fuerte.');
+    if (otherMind.length) effects.push(`Práctica mental: ${otherMind.map(a => a.name.toLowerCase()).join(', ')}.`);
+    const rows = [
+      l.hang ? ['Colgado', `${l.hang.seconds} s · ${l.hang.edgeMm} mm`] : null,
+      l.load ? ['Lastre', `${l.load.loadKg > 0 ? '+' : ''}${l.load.loadKg} kg (${Math.round(pct)} % de tu peso)`] : null,
+      l.hang || l.load ? ['Dedos', LV[lv]] : null,
+      l.pull ? ['Dominadas', `${l.pull.reps} · ${LV_TXT[pull].toLowerCase()}`] : null,
+      l.flex ? ['Piernas abiertas', `${Math.round(KT.flexPct(l.flex))} % · ${LV_TXT[flex].toLowerCase()}`] : null
+    ].filter(Boolean);
     return shell({
-      title: 'Tu resultado', sub: 'Tests de nivel', backLabel: 'Volver',
-      body: `${fingerRows.trim() || otherRows.trim() ? `<div class="pe-card"><ul class="cx-rows">${fingerRows}${otherRows}</ul></div>` : ''}
-        ${dx.need ? `<div class="pe-card"><h3 class="pe-label">Qué te falta más en los dedos</h3><p class="xl-text">${esc(KT.NEED_TEXT[dx.need])}</p></div>` : ''}
+      title: 'Tu resultado', sub: '', backLabel: 'Volver',
+      body: `${rows.length ? `<div class="pe-card"><ul class="cx-rows">${rows.map(([k, v]) => `<li><span>${esc(k)}</span><b>${esc(v)}</b></li>`).join('')}</ul></div>` : ''}
+        ${dx.need ? `<div class="pe-card"><p class="xl-text">${esc(KT.NEED_TEXT[dx.need])}</p></div>` : ''}
         ${m ? `<div class="pe-card"><h3 class="pe-label">Tu bloque de dedos · ${b.weeks} semanas</h3>
-          <p class="xl-text"><b>${esc(m.name)}</b>, 2 días por semana.</p><p class="xl-text">${esc(cfg)}</p>
-          <ul class="cx-plan-notes">${b.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
-        ${areas.length ? `<div class="pe-card"><h3 class="pe-label">Cabeza</h3><ul class="cx-rows">${areas.map(a => `<li><span>${esc(a.name)}</span><b>${AREA_TXT[a.state]}</b></li>`).join('')}</ul>
-          <p class="pe-hint">No es un diagnóstico ni sustituye a un profesional: dice qué te conviene practicar.</p></div>` : ''}
-        ${effects.length ? `<div class="pe-card"><h3 class="pe-label">Cómo cambia tu plan</h3><ul class="cx-plan-notes">${effects.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
-        <p class="pe-hint">Las referencias son orientativas y vienen de entrenadores y estudios con pocos escaladores. Escuchar tus sensaciones va antes que cualquier número.</p>`,
+          <p class="xl-text"><b>${esc(m.name)}</b> · ${esc(cfg)}</p>
+          ${b.notes.length ? `<details class="tk-more"><summary>Más detalles</summary><ul class="cx-plan-notes">${b.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}</div>` : ''}
+        ${areas.length ? `<div class="pe-card"><h3 class="pe-label">Cabeza</h3><ul class="cx-rows">${areas.map(a => `<li><span>${esc(a.name)}</span><b>${AREA_TXT[a.state]}</b></li>`).join('')}</ul></div>` : ''}
+        ${effects.length ? `<div class="pe-card"><h3 class="pe-label">En tu plan</h3><ul class="cx-plan-notes">${effects.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+        <p class="pe-hint">Cifras orientativas. Primero, tus sensaciones.</p>`,
       footer: `<div class="cx-footer-stack"><button type="button" class="pe-save-btn pe-save-btn--wide" data-cx="tk-done"><span>${view.from === 'assistant' ? 'Crear mi plan' : 'Hecho'}</span></button>
         <button type="button" class="cx-btn cx-btn--ghost" data-cx="tk-back-tests">Repetir o corregir un test</button></div>`
     });
@@ -1553,8 +1544,8 @@
       const b = btn('[data-cx="tk-save-pull"]'); if (b) b.disabled = !(r != null && r >= 0 && r <= 100);
       return true;
     }
-    if (id === 'tk-foot' || id === 'tk-height') {
-      if (id === 'tk-foot') view.draft.footCm = val; else view.draft.heightCm = val;
+    if (id === 'tk-spread' || id === 'tk-height') {
+      if (id === 'tk-spread') view.draft.spreadCm = val; else view.draft.heightCm = val;
       const b = btn('[data-cx="tk-save-flex"]'); if (b) b.disabled = !flexOk(view.draft);
       const o = modal().querySelector('#tk-flex-pct'); if (o) o.textContent = flexPctTxt(view.draft);
       return true;

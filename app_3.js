@@ -21858,18 +21858,19 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
             return `
             <div class="pe-ex-row">
               <button type="button" class="pe-ex-open" data-si="${si}" data-ei="${ei}" aria-label="Editar ${trEsc(ex.name)}">
-                <span class="pe-ex-icon">${ficha && window.KruxLibrary ? window.KruxLibrary.categoryIcon(ficha.primaryCategoryId, 20) : (ex.workSec > 0 ? SVG.timer : SVG.reps)}</span>
+                <span class="pe-ex-icon">${window.KruxLibrary && window.KruxLibrary.exArt && (ficha || ex.exerciseId)
+                  ? window.KruxLibrary.exArt(ex, { size: 20, cls: 'pe-ex-art' })
+                  : (ficha && window.KruxLibrary ? window.KruxLibrary.categoryIcon(ficha.primaryCategoryId, 20) : (ex.workSec > 0 ? SVG.timer : SVG.reps))}</span>
                 <span class="pe-ex-info">
                   <span class="pe-ex-name">${trEsc(ex.name)}</span>
-                  <span class="pe-ex-detail">${trEsc(typeof buildExDetail === 'function' ? buildExDetail(ex) : '')}</span>
+                  <span class="pe-ex-detail">${trEsc([typeof buildExDetail === 'function' ? buildExDetail(ex) : '', sessEditMode || !ex.rpeTarget ? '' : `RPE ${ex.rpeTarget}`].filter(Boolean).join(' · '))}</span>
                 </span>
-                ${sessEditMode ? '' : rpeTag(ex.rpeTarget)}
               </button>
               ${sessEditMode ? `
                 <button type="button" class="pe-icon-btn pe-ex-up" data-si="${si}" data-ei="${ei}" aria-label="Subir ${trEsc(ex.name)}"${ei === 0 ? ' disabled' : ''}>${SVG.up}</button>
                 <button type="button" class="pe-icon-btn pe-ex-down" data-si="${si}" data-ei="${ei}" aria-label="Bajar ${trEsc(ex.name)}"${ei === exCount - 1 ? ' disabled' : ''}>${SVG.down}</button>` : ''}
+              ${window.KruxGuide && window.KruxGuide.idFor(ex) ? window.KruxGuide.button(window.KruxGuide.idFor(ex), 'xg-btn--icon pe-ex-guide') : ''}
               <button type="button" class="pe-icon-btn pe-ex-del" data-si="${si}" data-ei="${ei}" aria-label="Quitar ${trEsc(ex.name)}">${SVG.close}</button>
-              ${window.KruxGuide && window.KruxGuide.idFor(ex) ? `<div class="pe-ex-guide">${window.KruxGuide.button(window.KruxGuide.idFor(ex))}</div>` : ''}
             </div>`;
           }).join('')}
           <button type="button" class="pe-add-ex-btn" data-si="${si}">${SVG.plus}<span>Añadir ejercicio</span></button>
@@ -21907,6 +21908,8 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
           ${exHTML}
         </article>`;
     }).join('');
+    // Fotos de los ejercicios (con el icono de la categoría mientras cargan o si no hay)
+    if (window.KruxLibrary && window.KruxLibrary.hydrateArt) window.KruxLibrary.hydrateArt(list);
   }
 
   async function savePlan() {

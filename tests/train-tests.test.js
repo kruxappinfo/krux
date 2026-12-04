@@ -36,7 +36,8 @@ describe('comprobación previa', () => {
 
 describe('tests de tracción y flexibilidad (R13, R14)', () => {
   const pull = reps => ({ kind: 'pullups', dateKey: TODAY, source: 'test', reps });
-  const flex = (footCm, heightCm) => ({ kind: 'foot-raise', dateKey: TODAY, source: 'manual', footCm, heightCm });
+  const flex = (footCm, heightCm) => ({ kind: 'foot-raise', dateKey: TODAY, source: 'manual', footCm, heightCm });   // antiguo
+  const split = (spreadCm, heightCm) => ({ kind: 'leg-split', dateKey: TODAY, source: 'manual', spreadCm, heightCm });
   it('valida con las mismas restricciones que las reglas', () => {
     expect(T.validResult(pull(0))).toBe(true);
     expect(T.validResult(pull(7.5))).toBe(false);
@@ -46,6 +47,11 @@ describe('tests de tracción y flexibilidad (R13, R14)', () => {
     expect(T.validResult({ ...flex(90, 175), seconds: 3 })).toBe(false);
     expect(T.validResult({ ...hang(20), edgeMm: undefined })).toBe(false);
     expect(T.toDoc(flex(90.4, 175.2))).toEqual({ schemaVersion: 1, kind: 'foot-raise', dateKey: TODAY, source: 'manual', footCm: 90, heightCm: 175 });
+    expect(T.validResult(split(110, 175))).toBe(true);
+    expect(T.validResult(split(5, 175))).toBe(false);
+    expect(T.validResult({ ...split(110, 175), footCm: 90 })).toBe(false);
+    expect(T.validResult({ ...flex(90, 175), spreadCm: 90 })).toBe(false);
+    expect(T.toDoc(split(110.4, 175.2))).toEqual({ schemaVersion: 1, kind: 'leg-split', dateKey: TODAY, source: 'manual', spreadCm: 110, heightCm: 175 });
     expect(T.toDoc(pull(9))).toEqual({ schemaVersion: 1, kind: 'pullups', dateKey: TODAY, source: 'test', reps: 9 });
   });
   it('niveles con cortes propios y resumen para el plan', () => {
@@ -56,6 +62,11 @@ describe('tests de tracción y flexibilidad (R13, R14)', () => {
     expect(lv([flex(80, 175)]).flex).toBe('baja');
     expect(lv([flex(90, 175)]).flex).toBe('media');
     expect(lv([flex(115, 175)]).flex).toBe('alta');
+    expect(lv([split(90, 175)]).flex).toBe('baja');
+    expect(lv([split(110, 175)]).flex).toBe('media');
+    expect(lv([split(140, 175)]).flex).toBe('alta');
+    // el resultado más reciente de flexibilidad manda, sea del test antiguo o del nuevo
+    expect(lv([{ ...flex(80, 175), dateKey: '2026-11-01' }, split(140, 175)]).flex).toBe('alta');
     expect(lv([pull(8)])).toMatchObject({ fingerLevel: null, flex: null });
     expect(lv([hang(30), load(35, 70)]).fingerLevel).toBe(3);
     expect(lv([hang(30)]).fingerLevel).toBe(1);
@@ -118,7 +129,7 @@ describe('bloque de dedos', () => {
     const b = T.fingerBlock({ ...okScreen, results: [hang(30), load(10)] });
     expect(b).toMatchObject({ mode: 'method', methodId: 'max', exerciseId: 'max-hang', weeks: 8, level: 'inicial' });
     expect(b.loadKg).toBe(-6);              // (70 + 10) × 0,8 − 70
-    expect(b.notes.join(' ')).toMatch(/quita unos 6 kg/);
+    expect(b.notes.join(' ')).toMatch(/quitando unos 6 kg/);
   });
   it('falta resistencia con fuerza alta → intermitentes 7:3 y aviso de pérdida de fuerza', () => {
     const b = T.fingerBlock({ ...okScreen, results: [hang(30), load(35)] });
@@ -152,7 +163,7 @@ describe('plan del asistente con el bloque de dedos', () => {
   it('«none» quita todo el trabajo de dedos', () => {
     const p = plan({ mode: 'none', text: 'menor de edad.' });
     expect(fingerIds(p)).toEqual([]);
-    expect(p.notes[0]).toMatch(/No incluimos suspensiones/);
+    expect(p.notes.join(' ')).toMatch(/No incluimos suspensiones/);
   });
   it('«method» pone el método de los tests en 2 sesiones y nada más de dedos', () => {
     const b = T.fingerBlock({ ...okScreen, results: [hang(30), load(10)] });
@@ -167,6 +178,6 @@ describe('plan del asistente con el bloque de dedos', () => {
     const b = T.fingerBlock({ ...okScreen, results: [hang(30), load(10)] });
     const p = R.recommendPlan({ catalog, X, profile, limits: null, equipment: ['barra'], practices: [], fingers: { ...b, items: T.planItems(b) } });
     expect(fingerIds(p)).not.toContain('max-hang');   // en barra puede quedar la suspensión pasiva, que no carga cantos
-    expect(p.notes[0]).toMatch(/multipresa/);
+    expect(p.notes.join(' ')).toMatch(/multipresa/);
   });
 });

@@ -391,7 +391,7 @@ describe('semana completa: días fuertes, de apoyo y ciclos 4+1', () => {
     const p = plan();
     expect(p.weeks).toBe(5);
     expect(PL.hasCycles(p)).toBe(true);
-    expect(p.notes.join(' ')).toMatch(/1 semana de descarga/);
+    expect(p.notes.join(' ')).toMatch(/1 de descarga/);
     const saved = PL.normalizeContent(p);
     expect(saved.sessions.map(s => s.kind)).toEqual(p.sessions.map(s => s.kind));
     expect(saved.sessions.flatMap(s => s.exercises).every(e => e.block)).toBe(true);
@@ -436,8 +436,8 @@ describe('el plan usa los tests (fase 3: R13, R14, R15)', () => {
     const base = plan({ profile: prof({ goalPrimary: 'resistencia', daysPerWeek: 4 }) });
     const low = plan({ profile: prof({ goalPrimary: 'resistencia', daysPerWeek: 4 }), assessment: { pull: 'baja' } });
     expect(strong(low).some(s => s.focus === 'traccion')).toBe(true);
-    expect(low.notes.join(' ')).toMatch(/test de dominadas/);
-    expect(base.notes.join(' ')).not.toMatch(/test de dominadas/);
+    expect(low.notes.join(' ')).toMatch(/Dominadas bajas/);
+    expect(base.notes.join(' ')).not.toMatch(/Dominadas bajas/);
   });
   it('flexibilidad baja: el día de flexibilidad entra aunque haya gimnasio', () => {
     const gym = prof({ equipment: ['multipresa', 'gimnasio', 'bandas', 'pesas'], daysPerWeek: 6 });
@@ -446,7 +446,7 @@ describe('el plan usa los tests (fase 3: R13, R14, R15)', () => {
     expect(strong(base)).toHaveLength(3);
     expect(base.sessions.some(s => s.kind === 'flexibilidad')).toBe(false);
     expect(low.sessions.some(s => s.kind === 'flexibilidad')).toBe(true);
-    expect(low.notes.join(' ')).toMatch(/pie alto/);
+    expect(low.notes.join(' ')).toMatch(/Piernas abiertas bajo/);
   });
   it('miedo a caer: caídas progresivas al principio del bloque de escalada de un día fuerte, sin alargar la sesión', () => {
     const base = plan();
@@ -458,7 +458,7 @@ describe('el plan usa los tests (fase 3: R13, R14, R15)', () => {
     expect(firstWall.exerciseId).toBe('caidas-progresivas');
     const before = base.sessions.find(x => x.day === s.day);
     expect(s.exercises.length).toBeLessThanOrEqual(before.exercises.length + 1);
-    expect(p.notes.join(' ')).toMatch(/miedo a caer/);
+    expect(p.notes.join(' ')).toMatch(/Miedo a caer/);
   });
   it('el nivel lo sube el test de dedos aunque el grado sea bajo, y la experiencia solo cuenta sin grado ni test', () => {
     const low = prof({ grades: { sport: { usualFrom: '5c', max: '6a', target: '6b' }, boulder: { usualFrom: '5A', max: '5C', target: '6A' } } });
