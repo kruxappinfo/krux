@@ -65,10 +65,9 @@
   // { birthMonth, experience, painNow (true/false/null), limits, today } → { ok, age, blockers[] }
   function screen(o) {
     const c = o || {};
+    // La edad ya no bloquea (decisión del usuario, 2026-12-04): se conserva ageFrom por si se vuelve a usar.
     const age = ageFrom(c.birthMonth, c.today);
     const blockers = [];
-    if (age == null) blockers.push('falta-edad');
-    else if (age < MIN_AGE) blockers.push('menor');
     if (!c.experience) blockers.push('falta-experiencia');
     else if (!EXPERIENCE_OK.includes(c.experience)) blockers.push('poca-experiencia');
     if (c.painNow === true) blockers.push('molestias');

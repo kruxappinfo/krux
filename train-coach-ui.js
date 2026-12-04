@@ -213,7 +213,7 @@
     try {
       return RC.recommend({
         catalog: cat, X, profile, mental, limits, history: window.kruxTrainLog || [], today: todayKey(), equipment: PR.catalogEquipment(profile),
-        practices: PR.practices(profile).map(pr => { const g = PR.gradesFor(profile, pr.env, pr.scale) || {}; return { key: pr.key, label: pr.label, env: pr.env, scale: pr.scale, usual: g.usualFrom, max: g.max }; }),
+        scales: PR.SCALES, practices: PR.practices(profile).map(pr => { const g = PR.gradesFor(profile, pr.env, pr.scale) || {}; return { key: pr.key, label: pr.label, env: pr.env, scale: pr.scale, usual: g.usualFrom, max: g.max }; }),
         mentalItems: md ? md.exercises.map(e => ({ id: e.id, title: e.title, minutes: e.durationMin, categoryId: e.categoryId })) : []
       });
     } catch (e) { console.error('Recomendador:', e); return null; }
@@ -859,7 +859,13 @@
   // FICHA DE UN ENTRENAMIENTO (Resumen · Ejercicios · Consejos)
   // ============================================
   // Bloques de la sesión según sus ejercicios: la movilidad del principio es el calentamiento y la del final, la vuelta a la calma
+  // Sesiones por bloques (KruxRecommender: campo block de cada ejercicio) → sus cuatro partes. Sesiones sin block (planes
+  // antiguos o hechos a mano): se deduce el calentamiento y la vuelta a la calma por los ejercicios de movilidad de los extremos.
+  const BLOCK_PARTS = [['calentamiento', 'warm', 'Calentamiento'], ['fisico', 'main', 'Bloque físico'], ['escalada', 'wall', 'Bloque de escalada'], ['calma', 'cool', 'Vuelta a la calma']];
   function sessionBlocks(exs) {
+    if (exs.length && exs.every(e => BLOCK_PARTS.some(p => p[0] === e.block))) {
+      return BLOCK_PARTS.map(([id, key, name]) => ({ key, name, items: exs.filter(e => e.block === id) })).filter(x => x.items.length);
+    }
     const cat = libCat();
     const catEx = it => { const g = window.KruxGuide ? window.KruxGuide.idFor(it) : null; return cat && g ? cat.byId.get(g) : null; };
     const mob = it => { const ex = catEx(it); return !!ex && ex.categoryIds.includes('movilidad'); };
@@ -874,9 +880,10 @@
   const BLOCK_ICON = {
     warm: svg('<circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2 1.5M9.5 3h5M12 3v3.5"/>', 22),
     main: svg('<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>', 22),
+    wall: svg('<path d="m3 20 6-11 4 6 3-4 5 9z"/>', 22),
     cool: svg('<circle cx="13" cy="4.5" r="1.8"/><path d="M7 21l3-6 3 2v4M10 15l1-5 4 3 3-1M11 10l-3 1-2 3"/>', 22)
   };
-  const minutesOf = items => { const X = window.KruxExercises; return X && X.estimateMinutes ? X.estimateMinutes(items) : 0; };
+  const minutesOf = items => { const X = window.KruxExercises; return X && X.estimateMinutes ? X.estimateMinutes(items, libCat()) : 0; };
   const workOf = ex => (typeof trFmtWork === 'function' ? trFmtWork(ex) : `${ex.sets} series`);
   const durOf = sec => (typeof trFmtDuration === 'function' ? trFmtDuration(sec) : `${sec} s`);
 
@@ -952,13 +959,13 @@
       const eq = i.equipment.length ? i.equipment.join(', ') : 'Sin material';
       const facts = [['Duración', `~${i.minutes} min`], i.level ? ['Dificultad', i.level] : null, i.demand ? ['Exigencia', i.demand] : null, practice ? ['Modalidad', practice] : null, ['Material', eq.charAt(0).toUpperCase() + eq.slice(1)]].filter(Boolean);
       const cat = libCat(), fc = cat && cat.catById ? cat.catById.get(i.focus) : null;
-      const main = blocks.find(b => b.key === 'main');
+      const main = blocks.find(b => b.key === 'main') || blocks.find(b => b.key === 'wall');
       body = `<div class="cx-d-card cx-d-goal"><span class="cx-d-goal-ic">${svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>', 26)}</span>
           <div><b>Objetivo</b><p>${esc(i.objective)}${fc && fc.description ? ` · ${esc(fc.description)}` : ''}${i.soft ? ' · sesión suave para recuperar' : ''}</p></div></div>
         <ul class="cx-d-facts">${facts.map(f => `<li><span>${esc(f[0])}</span><b>${esc(f[1])}</b></li>`).join('')}</ul>
         <section class="cx-d-card"><h3 class="cx-d-h">Estructura de la sesión</h3>
           <ul class="cx-blocks">${blocks.map(b => `<li class="cx-block cx-block--${b.key}"><span class="cx-block-ic">${BLOCK_ICON[b.key]}</span><b>${esc(b.name)}</b><span>~${minutesOf(b.items)} min</span></li>`).join('')}</ul></section>
-        ${main ? `<section class="cx-d-card"><h3 class="cx-d-h">Ejercicios principales</h3><div class="cx-ex-list">${main.items.map(exCard).join('')}</div></section>` : ''}`;
+        ${main ? `<section class="cx-d-card"><h3 class="cx-d-h">${main.key === 'main' && blocks.some(b => b.key === 'wall') ? 'Bloque físico' : 'Ejercicios principales'}</h3><div class="cx-ex-list">${main.items.map(exCard).join('')}</div></section>` : ''}`;
     } else if (tab === 'ejercicios') {
       body = blocks.map(b => `<section class="cx-d-sec"><h3 class="cx-d-h">${esc(b.name)} <span>· ~${minutesOf(b.items)} min</span></h3><div class="cx-ex-list">${b.items.map(exCard).join('')}</div></section>`).join('')
         + '<p class="cx-d-foot">Pulsa un ejercicio para ver cómo se hace. La prescripción es la base del catálogo: subir la carga es decisión tuya.</p>';
@@ -1042,7 +1049,7 @@
     try {
       return RC.recommendPlan({
         catalog: cat, X, profile, limits, equipment: PR.catalogEquipment(profile), fingers: fingersForPlan(),
-        practices: PR.practices(profile).map(pr => { const g = PR.gradesFor(profile, pr.env, pr.scale) || {}; return { key: pr.key, label: pr.label, env: pr.env, scale: pr.scale, usual: g.usualFrom, max: g.max }; })
+        scales: PR.SCALES, practices: PR.practices(profile).map(pr => { const g = PR.gradesFor(profile, pr.env, pr.scale) || {}; return { key: pr.key, label: pr.label, env: pr.env, scale: pr.scale, usual: g.usualFrom, max: g.max }; })
       });
     } catch (e) { console.error('Plan del asistente:', e); return null; }
   }
@@ -1050,7 +1057,10 @@
     const p = view.draft = view.draft || planDraft();
     const DAYS = [['L', 'Lunes'], ['M', 'Martes'], ['X', 'Miércoles'], ['J', 'Jueves'], ['V', 'Viernes'], ['S', 'Sábado'], ['D', 'Domingo']];
     const X = window.KruxExercises;
-    const mins = items => (X ? X.estimateMinutes(items) : 0);
+    const mins = items => (X ? X.estimateMinutes(items, libCat()) : 0);
+    const BLOCK_NAME = { calentamiento: 'Calentamiento', fisico: 'Bloque físico', escalada: 'Bloque de escalada', calma: 'Vuelta a la calma' };
+    // Ejercicios de una sesión con un subtítulo al empezar cada bloque (sesiones por bloques)
+    const whyList = exs => exs.map((it, k) => `${it.block && BLOCK_NAME[it.block] && (k === 0 || exs[k - 1].block !== it.block) ? `<li class="xl-why-block">${esc(BLOCK_NAME[it.block])} · ≈ ${mins(exs.filter(e => e.block === it.block))} min</li>` : ''}<li><b>${esc(it.name)}</b><small>${esc(it.why || '')}${it.notes ? ` · ${esc(it.notes)}` : ''}</small></li>`).join('');
     const body = !p ? '<div class="pe-card"><p class="xl-text">No hemos podido preparar el plan ahora mismo. Tu perfil ya está guardado: inténtalo de nuevo en un momento.</p></div>'
       : `<div class="pe-card">
           <h3 class="xl-prop-name">${esc(p.name)}</h3>
@@ -1060,7 +1070,7 @@
             if (!s) return `<li class="xl-week-row is-rest"><span class="xl-week-day">${d}</span><span class="xl-week-name">Descanso o escalada</span></li>`;
             return `<li class="xl-week-row"><span class="xl-week-day is-on" title="${name}">${d}</span>
               <details class="xl-week-session"><summary><span class="xl-week-name">${esc(s.name)}</span><span class="xl-week-meta">${s.exercises.length} ${s.exercises.length === 1 ? 'ejercicio' : 'ejercicios'} · ≈ ${mins(s.exercises)} min</span></summary>
-                <ul class="xl-why">${s.exercises.map(it => `<li><b>${esc(it.name)}</b><small>${esc(it.why || '')}</small></li>`).join('')}</ul></details></li>`;
+                <ul class="xl-why">${whyList(s.exercises)}</ul></details></li>`;
           }).join('')}</ul>
         </div>
         <div class="xl-alert xl-alert--soft" role="note"><ul class="cx-plan-notes">${p.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
@@ -1237,7 +1247,7 @@
   // ============================================
   // TESTS DE NIVEL (antes del plan) — modelo en train-tests.js
   // ============================================
-  // Flujo: comprobación previa (edad, molestias; la experiencia sale del perfil) → test de tiempo colgado → test de lastre (si el
+  // Flujo: comprobación previa (molestias; la experiencia sale del perfil; sin edad desde 2026-12-04) → test de tiempo colgado → test de lastre (si el
   // primero llega al mínimo) → resultado (nivel, qué falta y bloque de dedos) → plan. Se puede escribir un resultado que ya se conoce.
   // Datos: users/{uid}/training_check/current y users/{uid}/training_tests (solo el propietario; ver firestore.rules).
   const KT = window.KruxTests;
@@ -1289,23 +1299,13 @@
     } else closeModal();
   }
 
-  const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   function tkCheckScreen() {
-    const [y, mo] = String(view.bm || '').split('-');
-    const nowY = +todayKey().slice(0, 4);
-    const years = Array.from({ length: 90 }, (_, i) => nowY - 5 - i);
     const exp = profile && profile.experience ? PR.labelOf(PR.EXPERIENCE, profile.experience) : 'Sin indicar';
     const pain = v => `<button type="button" class="xl-chip xl-chip--lg${painNow === v ? ' is-on' : ''}" aria-pressed="${painNow === v}" data-tk-pain="${v ? 1 : 0}">${v ? 'Sí, tengo molestias' : 'No, ninguna'}</button>`;
-    const ok = view.bm && KT.validBirthMonth(view.bm, todayKey()) && painNow != null;
+    const ok = painNow != null;
     return shell({
       title: 'Antes de los tests', sub: 'Comprobación rápida', backLabel: view.from === 'assistant' ? 'Paso anterior' : 'Cerrar', close: view.from !== 'assistant',
-      body: `<div class="pe-card"><p class="xl-text">Antes de proponerte trabajo de dedos medimos tu nivel. Primero, tres datos para saber si las suspensiones son adecuadas para ti.</p></div>
-        <div class="pe-card"><h3 class="pe-label">¿Cuándo naciste?</h3>
-          <div class="tk-row">
-            <label class="cx-field"><span class="pe-label">Mes</span><select class="cx-select" id="tk-bm-month"><option value="">Mes</option>${MONTHS.map((n, i) => { const v = String(i + 1).padStart(2, '0'); return `<option value="${v}"${mo === v ? ' selected' : ''}>${n}</option>`; }).join('')}</select></label>
-            <label class="cx-field"><span class="pe-label">Año</span><select class="cx-select" id="tk-bm-year"><option value="">Año</option>${years.map(v => `<option value="${v}"${+y === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-          </div>
-          <p class="pe-hint">Solo guardamos el mes y el año, y solo los ves tú.</p></div>
+      body: `<div class="pe-card"><p class="xl-text">Antes de proponerte trabajo de dedos medimos tu nivel. Primero, una comprobación rápida.</p></div>
         <div class="pe-card"><h3 class="pe-label">¿Tienes ahora molestias en los dedos?</h3>
           <div class="xl-fchips" role="group" aria-label="Molestias en los dedos">${pain(false)}${pain(true)}</div></div>
         <div class="pe-card"><ul class="cx-rows"><li><span>Tiempo escalando</span><b>${esc(exp)}</b></li></ul></div>`,
@@ -1313,15 +1313,7 @@
     });
   }
   async function tkCheckNext() {
-    const bm = view.bm;
-    if (!KT.validBirthMonth(bm, todayKey()) || painNow == null) return;
-    if (!check || check.birthMonth !== bm) {
-      check = { birthMonth: bm };
-      if (uid && !offline()) {
-        try { await withTimeout(col('training_check').set({ schemaVersion: 1, birthMonth: bm, updatedAt: firebase.firestore.FieldValue.serverTimestamp() })); }
-        catch (_) { toast('No se pudo guardar tu fecha de nacimiento', 'error', { detail: 'La usamos solo ahora; se volverá a preguntar.' }); }
-      }
-    }
+    if (painNow == null) return;
     const sc = tkScreen();
     view = Object.assign({}, view, { type: sc.ok ? 'tk-tests' : 'tk-blocked', blockers: sc.blockers });
     render();
@@ -1554,14 +1546,8 @@
     if (id === 'tk-kg') { view.att.next = val; const b = btn('[data-cx="tk-attempt"]'); if (b) b.disabled = val == null || val < -60 || val > 150; return true; }
     return false;
   }
-  function onTestsChange(e) {
-    if (e.target.id !== 'tk-bm-month' && e.target.id !== 'tk-bm-year') return false;
-    const mo = $('tk-bm-month').value, y = $('tk-bm-year').value;
-    view.bm = mo && y ? `${y}-${mo}` : null;
-    const b = modal().querySelector('[data-cx="tk-check-next"]');
-    if (b) b.disabled = !(view.bm && KT.validBirthMonth(view.bm, todayKey()) && painNow != null);
-    return true;
-  }
+  // La comprobación ya no pregunta la fecha de nacimiento (2026-12-04): no hay selects que escuchar
+  function onTestsChange() { return false; }
 
   // ============================================
   // EVENTOS DEL MODAL

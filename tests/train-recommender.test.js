@@ -122,10 +122,15 @@ describe('historial y recuperación', () => {
     const again = rec({ history: [entry('2026-10-30', 5, { exercises: ex })] }).items[0].session.exercises.map(e => e.name);
     expect(again.filter(n => !first.includes(n)).length).toBeGreaterThan(0);
   });
-  it('nunca sube la carga: la prescripción no supera la del catálogo', () => {
+  it('nunca sube la intensidad: lastre, RPE y series de dedos no superan las del catálogo (el volumen solo rellena el tiempo)', () => {
     rec({ history: [entry('2026-10-25', 3), entry('2026-10-22', 3), entry('2026-10-20', 3)] }).items.filter(i => i.kind === 'session').forEach(i => i.session.exercises.forEach(it => {
-      const base = X.planItemFromExercise(exOf(it.name));
-      expect(it.sets).toBeLessThanOrEqual(base.sets); expect(it.weight).toBeLessThanOrEqual(base.weight);
+      const ex = exOf(it.name), base = X.planItemFromExercise(ex);
+      const maxSets = (ex.prescriptionSchema.find(p => p.param === 'sets') || {}).max || base.sets;
+      expect(it.weight).toBeLessThanOrEqual(base.weight);
+      expect(it.rpeTarget).toBeLessThanOrEqual(base.rpeTarget);
+      expect(it.sets).toBeLessThanOrEqual(maxSets);
+      if (X.inLogicCategory(ex, 'dedos')) expect(it.sets, it.name).toBeLessThanOrEqual(base.sets);
+      else if (it.block === 'fisico') expect(it.sets, it.name).toBeLessThanOrEqual(base.sets + 1);
     }));
   });
   it('sesiones cómodas recientes: solo se sugiere, no se aplica', () => {
@@ -211,7 +216,8 @@ describe('plan semanal del asistente', () => {
   it('enfoques distintos según el objetivo y sin repetir ejercicios entre sesiones', () => {
     const p = plan();
     expect(new Set(p.sessions.map(s => s.focus)).size).toBe(p.sessions.length);
-    const all = p.sessions.flatMap(s => s.exercises.map(e => e.exerciseId));
+    // El calentamiento y la vuelta a la calma se repiten en todas las sesiones; el trabajo, no
+    const all = p.sessions.flatMap(s => s.exercises.filter(e => e.block === 'fisico' || e.block === 'escalada').map(e => e.exerciseId));
     expect(new Set(all).size).toBe(all.length);
     p.sessions.forEach(s => s.exercises.forEach(e => { expect(e.why).toBeTruthy(); expect(e._ex).toBeUndefined(); }));
   });
@@ -232,5 +238,71 @@ describe('plan semanal del asistente', () => {
     expect(p.name.length).toBeLessThanOrEqual(60);
     expect(p.weeks).toBeGreaterThan(0);
     expect(p.minutes).toBe(60);
+  });
+});
+
+describe('sesión por bloques (calentamiento → físico → escalada → vuelta a la calma)', () => {
+  const plan = (o = {}) => {
+    const profile = o.profile || prof();
+    const practices = P.practices(profile).map(pr => { const g = P.gradesFor(profile, pr.env, pr.scale) || {}; return { key: pr.key, label: pr.label, env: pr.env, scale: pr.scale, usual: g.usualFrom, max: g.max }; });
+    return R.recommendPlan({ catalog, X, profile, limits: o.limits || null, practices, equipment: P.catalogEquipment(profile), scales: P.SCALES, fingers: o.fingers });
+  };
+  const ORDER = R.BLOCKS;
+  it('las partes van siempre en orden y cada ejercicio dice a cuál pertenece', () => {
+    ['grado', 'fuerza', 'resistencia', 'tecnica', 'competicion', 'forma'].forEach(goalPrimary => [45, 60, 90, 120].forEach(minutesPerSession => {
+      plan({ profile: prof({ goalPrimary, minutesPerSession }) }).sessions.forEach(s => {
+        const idx = s.exercises.map(e => ORDER.indexOf(e.block));
+        idx.forEach(i => expect(i, `${goalPrimary}/${minutesPerSession}`).toBeGreaterThanOrEqual(0));
+        idx.slice(1).forEach((v, i) => expect(v).toBeGreaterThanOrEqual(idx[i]));
+        expect(s.exercises[0].exerciseId).toBe('calentamiento-articular');
+        expect(s.exercises[s.exercises.length - 1].exerciseId).toBe('vuelta-calma');
+      });
+    }));
+  });
+  it('con rocódromo la sesión llena el tiempo que la persona tiene (±10 min), también en técnica', () => {
+    ['grado', 'fuerza', 'resistencia', 'tecnica', 'competicion'].forEach(goalPrimary => [60, 90, 120].forEach(minutesPerSession => {
+      plan({ profile: prof({ goalPrimary, minutesPerSession }) }).sessions.forEach(s => {
+        const m = X.estimateMinutes(s.exercises, catalog);
+        expect(Math.abs(m - minutesPerSession), `${goalPrimary}/${minutesPerSession}: ${s.name} ${m} min`).toBeLessThanOrEqual(10);
+        expect(s.exercises.some(e => e.block === 'escalada')).toBe(true);
+      });
+    }));
+  });
+  it('en el bloque físico, si hay dedos, van primero (R3)', () => {
+    plan({ profile: prof({ goalPrimary: 'fuerza', minutesPerSession: 90 }) }).sessions.forEach(s => {
+      const phys = s.exercises.filter(e => e.block === 'fisico');
+      const firstOther = phys.findIndex(e => !X.inLogicCategory(catalog.byId.get(e.exerciseId), 'dedos'));
+      const lastFinger = phys.map(e => X.inLogicCategory(catalog.byId.get(e.exerciseId), 'dedos')).lastIndexOf(true);
+      if (lastFinger >= 0) expect(lastFinger).toBeLessThan(firstOther < 0 ? Infinity : firstOther);
+    });
+  });
+  it('la pirámide de grados usa los grados de la persona y la regla de bajar si falla', () => {
+    const s = plan({ profile: prof({ goalPrimary: 'fuerza', minutesPerSession: 90, modality: 'bloque', environment: 'rocodromo' }) }).sessions;
+    const pyr = s.flatMap(x => x.exercises).find(e => e.exerciseId === 'piramide-bloque');
+    expect(pyr).toBeTruthy();
+    expect(pyr.notes).toMatch(/6A → 6A\+|5\+ → 6A/);
+    expect(pyr.notes).toMatch(/baja un grado y encadena dos/);
+  });
+  it('sin rocódromo no hay bloque de escalada: el tiempo es de gimnasio', () => {
+    plan({ profile: prof({ environment: 'roca', minutesPerSession: 90 }) }).sessions.forEach(s => {
+      expect(s.exercises.some(e => e.block === 'escalada')).toBe(false);
+      s.exercises.forEach(e => expect(catalog.byId.get(e.exerciseId).equipment.required).not.toContain('rocodromo'));
+    });
+  });
+  it('el bloque de dedos de los tests entra en el bloque físico, después del calentamiento', () => {
+    const fingers = { mode: 'method', exerciseId: 'max-hang', items: [{ name: 'Max hang · 15 mm', sets: 4, workSec: 10, restSec: 180, weight: 10 }], why: 'Máximas · según tus tests', notes: [] };
+    plan({ profile: prof({ goalPrimary: 'fuerza', minutesPerSession: 90 }), fingers }).sessions.slice(0, 2).forEach(s => {
+      const i = s.exercises.findIndex(e => e.name === 'Max hang · 15 mm');
+      expect(i).toBeGreaterThan(0);
+      expect(s.exercises[i].block).toBe('fisico');
+      expect(s.exercises.slice(0, i).every(e => e.block === 'calentamiento')).toBe(true);
+    });
+  });
+  it('el presupuesto reparte el tiempo como en las clases: 15 de calentamiento y la mitad del resto para el físico (máx. 40)', () => {
+    expect(R.sessionBudget(90, 'fuerza', true)).toEqual({ warm: 15, physical: 35, wall: 35, cool: 5 });
+    expect(R.sessionBudget(60, 'fuerza', true)).toEqual({ warm: 10, physical: 25, wall: 20, cool: 5 });
+    expect(R.sessionBudget(120, 'fuerza', true)).toEqual({ warm: 15, physical: 40, wall: 55, cool: 10 });
+    expect(R.sessionBudget(90, 'tecnica', true).physical).toBe(15);
+    expect(R.sessionBudget(90, 'fuerza', false)).toMatchObject({ wall: 0, physical: 70 });
   });
 });

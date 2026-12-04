@@ -155,6 +155,181 @@
     return { items, excluded: excluded.size };
   }
 
+  // ── Sesión por bloques (fichas R1–R6 de la base de entrenamiento) ───
+  // Calentamiento (general y específico) → bloque físico (los dedos siempre primero, después potencia, tracción, core y
+  // antagonistas, a 3 series aprox.) → bloque de escalada en pared → vuelta a la calma. La sesión llena el tiempo que la persona
+  // tiene: el bloque de escalada es el que se estira o se encoge. Sin rocódromo, el tiempo de pared pasa al bloque físico.
+  const BLOCKS = ['calentamiento', 'fisico', 'escalada', 'calma'];
+  const WARM_GENERAL = 'calentamiento-articular', WARM_SPECIFIC = 'calentamiento-especifico', COOL_DOWN = 'vuelta-calma';
+  const SPECIFIC_WARM_MIN = 5;      // W1, W9: rampa de dedos antes de cargar
+  const PHYS_MAX_MIN = 40;          // R2: media hora o 40 min de bloque físico como mucho
+  const PHYS_TECH_MIN = 15;         // R2: en técnica, físico corto y el resto en la pared
+  const MIN_WALL_REST_MIN = 30;     // con menos de 30 min para físico + pared no se hace bloque de escalada
+  const PHYS_MAX_ITEMS = 5;         // R2: suspensiones + 3-4 ejercicios
+  const PHYS_MAX_ITEMS_NO_WALL = 7; // sin pared, todo el tiempo es bloque físico (gimnasio)
+  const WALL_MAX_ITEMS = 3;
+  const WALL_DRILL_MAX_MIN = 35;    // ningún ejercicio de pared ocupa más de 35 min: con más tiempo entra otro
+  const PHYS_EXTRA_SETS = 1;        // al rellenar, cada ejercicio sube como mucho una serie sobre la de su ficha (nunca los de dedos)
+  const FILL_SLACK_SEC = 150;       // margen para dar por lleno un bloque
+  // Orden de ejecución del bloque físico por enfoque: de lo más exigente para el sistema nervioso a lo más suave (S10, R3)
+  const PHYS_SLOTS = {
+    dedos:       ['dedos', 'dedos', 'traccion', 'core', 'antagonistas'],
+    traccion:    ['dedos', 'traccion', 'traccion', 'core', 'antagonistas'],
+    potencia:    ['dedos', 'potencia', 'traccion', 'core', 'antagonistas'],
+    resistencia: ['dedos', 'traccion', 'core', 'antagonistas'],
+    general:     ['dedos', 'general', 'general', 'core', 'antagonistas'],
+    piernas:     ['piernas', 'piernas', 'core', 'antagonistas'],
+    tecnica:     ['core', 'antagonistas', 'piernas']
+  };
+  const FOCUS_ABILITY = { dedos: 'fuerza-maxima', traccion: 'fuerza-maxima', general: 'fuerza-maxima', potencia: 'potencia', resistencia: 'resistencia', piernas: 'fuerza-maxima', tecnica: 'tecnica' };
+  // Ejercicios del bloque de escalada por tipo de sesión, en orden de preferencia (R4, R5)
+  const WALL_DRILLS = {
+    fuerza:      ['piramide-bloque', 'piramide-vias', 'trabajo-proyecto', 'movimientos-contacto'],
+    potencia:    ['piramide-bloque', 'dino', 'movimientos-contacto', 'piramide-vias', 'trabajo-proyecto'],
+    resistencia: ['vueltas-encadenadas', 'circuito-4x4', 'intervalos-pared', 'piramide-vias', 'arc', 'travesias-continuas'],
+    tecnica:     ['escalada-silenciosa', 'cambios-centro-gravedad', 'equilibrio-pared', 'repeticion-secciones', 'practica-reposos', 'piramide-bloque'],
+    piernas:     ['precision-pies', 'cambios-apoyo', 'escalada-silenciosa', 'piramide-bloque']
+  };
+  const WALL_OF = { dedos: 'fuerza', traccion: 'fuerza', general: 'fuerza', potencia: 'potencia', resistencia: 'resistencia', tecnica: 'tecnica', piernas: 'piernas' };
+  // Escalones de la pirámide respecto al grado de la persona: sube de −2 a +1 y baja (R4)
+  const PYRAMID_STEPS = [-2, -1, 0, 1, 0, -1, -2, -1];
+  const ceil5 = n => Math.ceil(n / 5) * 5;
+  const isWallEx = ex => arr(ex.equipment && ex.equipment.required).includes('rocodromo');
+
+  function sessionBudget(minutes, focusKey, hasWall) {
+    const warm = minutes < 40 ? 5 : minutes >= 75 ? 15 : 10;
+    const cool = minutes >= 110 ? 10 : 5;
+    const rest = Math.max(10, minutes - warm - cool);
+    if (!hasWall || rest < MIN_WALL_REST_MIN) return { warm, physical: rest, wall: 0, cool };
+    const physical = Math.min(focusKey === 'tecnica' ? PHYS_TECH_MIN : PHYS_MAX_MIN, ceil5(rest / 2));
+    return { warm, physical, wall: rest - physical, cool };
+  }
+
+  // Ajusta las series (y, en los continuos, la duración) para acercarse a targetSec sin salirse de los límites de la ficha
+  function fitItem(it, ex, targetSec, catalog, X) {
+    const schema = arr(ex.prescriptionSchema);
+    const sets = schema.find(p => p.param === 'sets') || {};
+    const work = schema.find(p => X.PARAMS[p.param] && X.PARAMS[p.param].key === 'workSec');
+    const lo = sets.min || 1, hi = Math.max(lo, sets.max || it.sets);
+    const one = X.estimateSeconds([{ ...it, sets: 1 }], catalog) + (it.restSec || 0);
+    const want = Math.round((targetSec + (it.restSec || 0)) / Math.max(1, one));
+    it.sets = Math.min(hi, Math.max(lo, want));
+    // La duración de cada serie solo se toca si las series no bastan (continuos largos o muy cortos)
+    if (it.workSec > 0 && work && (want > hi || want < lo)) {
+      const per = (targetSec - (it.sets - 1) * (it.restSec || 0)) / it.sets;
+      const step = work.step || 60;
+      it.workSec = Math.min(work.max || it.workSec, Math.max(work.min || step, Math.floor(per / step) * step));
+    }
+    return it;
+  }
+
+  function gradeShift(scales, scale, grade, d) {
+    const L = scales && scales[scale];
+    const i = L ? L.indexOf(grade) : -1;
+    return i < 0 ? null : L[Math.min(L.length - 1, Math.max(0, i + d))];
+  }
+  // Nota del ejercicio de pared con los grados concretos de la persona (si se conocen)
+  function wallNote(ex, it, practice, scales) {
+    const usual = practice && practice.usual && practice.usual !== 'unknown' ? practice.usual : null;
+    const g = d => (usual ? gradeShift(scales, practice.scale, usual, d) : null);
+    const rel = d => (d === 0 ? 'tu grado' : d < 0 ? `${-d} ${d === -1 ? 'grado' : 'grados'} menos` : `${d} ${d === 1 ? 'grado' : 'grados'} más`);
+    const what = ex.id === 'piramide-vias' ? 'vía' : 'bloque';
+    if (/^piramide-/.test(ex.id)) {
+      const steps = PYRAMID_STEPS.slice(0, it.sets).map(d => g(d) || rel(d));
+      return `Escalones: ${steps.join(' → ')}. Si fallas un ${what}, baja un grado y encadena dos de ese grado antes de volver a subir.`;
+    }
+    if (ex.id === 'vueltas-encadenadas') return `Una vía de ${g(-2) || 'dos grados menos que el tuyo'} o ${g(-1) || 'uno menos'}. Al bajar, vuelve a subirla enseguida; después descansa.`;
+    if (ex.id === 'circuito-4x4') return `Cuatro bloques de ${g(-2) || 'dos grados menos que el tuyo'} a ${g(-1) || 'uno menos'}, seguidos, sin descanso entre ellos.`;
+    return '';
+  }
+
+  function buildBlockSession(focusKey, ctx) {
+    const { catalog, X, level, minutes, equipment, modality, hist, zones, cap, practice, scales } = ctx;
+    const excluded = new Set();
+    const ok = (ex, o) => {
+      if (!X.autoSelectable(ex)) return false;
+      if (ex.safety.minLevel > level || ex.technicalLevel > Math.min(3, level + 1) || (!o.anyDemand && ex.physicalDemand > cap)) return false;
+      if (!X.equipmentOk(ex, equipment)) return false;
+      if (zones.length && blockedZones(ex, zones).length) { excluded.add(ex.id); return false; }
+      return true;
+    };
+    const hasWall = arr(equipment).includes('rocodromo');
+    const budget = sessionBudget(minutes, focusKey, hasWall);
+    const picked = new Set();
+    const make = (ex, block) => { picked.add(ex.id); const it = X.planItemFromExercise(ex); it._ex = ex; it.block = block; return it; };
+    const secs = items => X.estimateSeconds(items.map(({ _ex, ...r }) => r), catalog);
+    const ab = FOCUS_ABILITY[focusKey];
+    const score = ex => {
+      let s = ex.abilities.includes(ab) ? 2 : 0;
+      if (modality === 'bloque' || modality === 'deportiva') s += ex.climbingDisciplines.includes(modality) ? 2 : (ex.climbingDisciplines.includes('general') ? 1 : -2);
+      s -= Math.abs(ex.technicalLevel - level);
+      if (hist.recentIds.has(ex.id)) s -= 3;
+      return s;
+    };
+    const best = pool => pool.map(ex => ({ ex, s: score(ex) })).sort((a, b) => b.s - a.s || a.ex.id.localeCompare(b.ex.id)).map(x => x.ex);
+
+    // Bloque físico
+    const physical = [];
+    const physPool = catalog.exercises.filter(ex => !isWallEx(ex) && !ex.categoryIds.includes('movilidad') && ok(ex, {}));
+    const slots = PHYS_SLOTS[focusKey] || PHYS_SLOTS.general;
+    const physTarget = budget.physical * 60;
+    const maxItems = budget.wall > 0 ? PHYS_MAX_ITEMS : PHYS_MAX_ITEMS_NO_WALL;
+    for (let pass = 0; pass < 2 && physical.length < maxItems; pass++) {
+      for (const cat of slots) {
+        if (pass && cat === 'dedos') continue;            // un solo ejercicio de dedos de más: la segunda vuelta no suma dedos
+        if (physical.length >= maxItems || secs(physical) >= physTarget - FILL_SLACK_SEC) break;
+        const ex = best(physPool.filter(e => !picked.has(e.id) && X.inLogicCategory(e, cat)))[0];
+        if (!ex) continue;
+        const it = make(ex, 'fisico');
+        if (physical.length && secs(physical.concat(it)) > physTarget + FILL_SLACK_SEC) { picked.delete(ex.id); continue; }
+        physical.push(it);
+      }
+    }
+    // Si sobra, cada ejercicio (salvo los de dedos) puede sumar una serie; lo que siga sobrando pasa al bloque de escalada
+    const baseSets = new Map(physical.map(it => [it, it.sets]));
+    for (let guard = 0; guard < 20 && physical.length && secs(physical) < physTarget - FILL_SLACK_SEC; guard++) {
+      const grow = physical.find(it => {
+        if (X.inLogicCategory(it._ex, 'dedos')) return false;
+        const max = (arr(it._ex.prescriptionSchema).find(p => p.param === 'sets') || {}).max || it.sets;
+        return it.sets < Math.min(max, baseSets.get(it) + PHYS_EXTRA_SETS)
+          && secs(physical) + X.estimateSeconds([{ ...it, _ex: undefined, sets: 1 }], catalog) + (it.restSec || 0) <= physTarget + FILL_SLACK_SEC;
+      });
+      if (!grow) break;
+      grow.sets += 1;
+    }
+    while (physical.length > 1 && secs(physical) > physTarget + FILL_SLACK_SEC) { const out = physical.pop(); picked.delete(out.exerciseId); }
+
+    // Bloque de escalada
+    const wall = [];
+    if (budget.wall > 0) {
+      const ids = WALL_DRILLS[WALL_OF[focusKey]] || WALL_DRILLS.fuerza;
+      let pool = ids.map(id => catalog.byId.get(id)).filter(ex => ex && !picked.has(ex.id) && ok(ex, {}));
+      if (modality === 'bloque' || modality === 'deportiva') pool = pool.filter(ex => ex.climbingDisciplines.includes(modality)).concat(pool.filter(ex => !ex.climbingDisciplines.includes(modality)));
+      let left = budget.wall * 60 + Math.max(0, physTarget - secs(physical));
+      for (const ex of pool) {
+        if (wall.length >= WALL_MAX_ITEMS || left < 5 * 60) break;
+        const it = fitItem(make(ex, 'escalada'), ex, Math.min(left, WALL_DRILL_MAX_MIN * 60), catalog, X);
+        const note = wallNote(ex, it, practice, scales);
+        if (note) it.notes = note.slice(0, X.MAX_PLAN_NOTES);
+        wall.push(it);
+        left -= secs([it]);
+      }
+    }
+
+    // Calentamiento y vuelta a la calma
+    const warm = [];
+    const general = catalog.byId.get(WARM_GENERAL), specific = catalog.byId.get(WARM_SPECIFIC), cool = catalog.byId.get(COOL_DOWN);
+    const intense = wall.length || physical.some(it => ['dedos', 'potencia'].some(c => X.inLogicCategory(it._ex, c)));
+    const useSpecific = !!(specific && intense && budget.warm >= 10 && ok(specific, {}));
+    if (general && ok(general, {})) { const it = make(general, 'calentamiento'); it.sets = 1; it.workSec = (budget.warm - (useSpecific ? SPECIFIC_WARM_MIN : 0)) * 60; warm.push(it); }
+    if (useSpecific) { const it = make(specific, 'calentamiento'); it.sets = 1; it.workSec = SPECIFIC_WARM_MIN * 60; warm.push(it); }
+    const calm = [];
+    if (cool && ok(cool, {})) { const it = make(cool, 'calma'); it.sets = 1; it.workSec = budget.cool * 60; calm.push(it); }
+
+    const work = physical.concat(wall);
+    return { items: work.length ? warm.concat(work, calm) : [], excluded: excluded.size, budget };
+  }
+
   // ── Recomendaciones ─────────────────────────────────────────────────
   function recommend(o) {
     const { catalog, X } = o;
@@ -198,7 +373,7 @@
       const gl = pr ? gradeLevel(pr.scale, pr.usual) : null;
       const sctx = pr ? { ...ctx, level: gl ? Math.min(expLevel, gl) : expLevel, modality: pr.scale === 'boulder' ? 'bloque' : 'deportiva' } : ctx;
       if (pr) sctx.cap = soft ? 1 : (sctx.level === 1 ? 2 : 3);
-      const b = buildSession(c.focus, sctx);
+      const b = c.key === 'recuperacion' ? buildSession(c.focus, sctx) : buildBlockSession(c.key, { ...sctx, practice: pr, scales: o.scales });
       excludedTotal = Math.max(excludedTotal, b.excluded);
       const onFocus = c.key === 'recuperacion' || b.items.some(it => X.inLogicCategory(it._ex, c.key));   // al menos un ejercicio del enfoque (no solo calentamiento)
       if (b.items.length < 2 || !onFocus) continue;
@@ -256,15 +431,17 @@
       if (!focus || (i < prefs.length && sessions.some(s => s.focus === key))) continue;
       const pr = practices.length ? practices[sessions.length % practices.length] : null;
       const sctx = pr ? { ...ctx, modality: pr.scale === 'boulder' ? 'bloque' : 'deportiva' } : ctx;
-      const b = buildSession(focus, sctx);
+      const b = buildBlockSession(key, { ...sctx, practice: pr, scales: o.scales });
       excluded = Math.max(excluded, b.excluded);
-      if (b.items.length < 2 || !b.items.some(it => X.inLogicCategory(it._ex, key))) continue;
+      if (b.items.length < 2 || !b.items.some(it => it.block !== 'calentamiento' && it.block !== 'calma' && X.inLogicCategory(it._ex, key))) continue;
       const exercises = b.items.map(({ _ex, ...it }) => {
-        used.add(_ex.id);
+        if (it.block === 'fisico' || it.block === 'escalada') used.add(_ex.id);
         const eq = arr(_ex.equipment.required).filter(id => id !== 'peso-corporal').map(id => (catalog.eqById.get(id) || { name: id }).name.toLowerCase());
         const cat = catalog.catById.get(X.logicPrimaryCategory(_ex));
-        const role = X.inLogicCategory(_ex, key) ? OBJECTIVE[key]
-          : X.inLogicCategory(_ex, 'movilidad') ? (_ex.trainingContexts.includes('calentamiento') ? 'Calentamiento' : 'Movilidad y vuelta a la calma')
+        const role = it.block === 'calentamiento' ? 'Calentamiento'
+          : it.block === 'calma' ? 'Vuelta a la calma'
+          : it.block === 'escalada' ? `Bloque de escalada · ${OBJECTIVE[key].toLowerCase()}`
+          : X.inLogicCategory(_ex, key) ? OBJECTIVE[key]
           : `Complemento (${(cat ? cat.planName || cat.name : 'general').toLowerCase()})`;
         return { ...it, why: `${role}${pr ? ` · pensado para ${pr.label.toLowerCase()}` : ''} · ${eq.length ? 'usa ' + eq.join(' y ') : 'sin material'}` };
       });
@@ -319,8 +496,9 @@
     targets.forEach(s => {
       // Después del calentamiento: los dedos se trabajan descansados, al principio de la parte principal
       let at = 0;
-      while (at < s.exercises.length && /^Calentamiento/.test(s.exercises[at].why || '')) at++;
-      s.exercises.splice(at, 0, ...items.map(it => ({ ...it })));
+      while (at < s.exercises.length && (s.exercises[at].block === 'calentamiento' || /^Calentamiento/.test(s.exercises[at].why || ''))) at++;
+      const blocked = s.exercises.some(e => e.block);
+      s.exercises.splice(at, 0, ...items.map(it => (blocked ? { ...it, block: 'fisico' } : { ...it })));
     });
     return (fingers.notes || []).slice();
   }
@@ -328,7 +506,7 @@
   function sessionCard(c, items, k) {
     const { X, catalog, profile, limits, zones, other, soft, softWhy, hist, planned } = k;
     const exs = items.map(it => it._ex);
-    const minutes = X.estimateMinutes(items.map(({ _ex, ...rest }) => rest));
+    const minutes = X.estimateMinutes(items.map(({ _ex, ...rest }) => rest), catalog);
     const lvl = Math.max(...exs.map(e => e.technicalLevel));
     const dem = Math.max(...exs.map(e => e.physicalDemand));
     const eqIds = [...new Set(exs.flatMap(e => arr(e.equipment.required)))].filter(id => id !== 'peso-corporal');
@@ -379,5 +557,5 @@
     };
   }
 
-  return { LEVEL_OF_EXPERIENCE, PREFERENCE, trainPerWeek, gradeLevel, LOAD_RULES, OBJECTIVE, loadsZone, blockedZones, analyzeHistory, recommend, recommendPlan };
+  return { LEVEL_OF_EXPERIENCE, PREFERENCE, trainPerWeek, gradeLevel, LOAD_RULES, OBJECTIVE, BLOCKS, loadsZone, blockedZones, analyzeHistory, sessionBudget, recommend, recommendPlan };
 }));

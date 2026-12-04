@@ -27,14 +27,14 @@ describe('comprobación previa', () => {
   it('adulto con experiencia y sin molestias puede hacer los tests', () => {
     expect(T.screen(okScreen)).toMatchObject({ ok: true, age: 36, blockers: [] });
   });
-  it('bloquea menores, poca experiencia, molestias, limitaciones y datos que faltan', () => {
-    expect(T.screen({ ...okScreen, birthMonth: '2010-01' }).blockers).toContain('menor');
+  it('bloquea poca experiencia, molestias, limitaciones y datos que faltan; la edad ya no bloquea', () => {
+    expect(T.screen({ ...okScreen, birthMonth: '2010-01' }).blockers).toEqual([]);
+    expect(T.screen({ ...okScreen, birthMonth: null }).blockers).toEqual([]);
     expect(T.screen({ ...okScreen, experience: '1-2' }).blockers).toContain('poca-experiencia');
     expect(T.screen({ ...okScreen, painNow: true }).blockers).toContain('molestias');
     expect(T.screen({ ...okScreen, painNow: null }).blockers).toContain('falta-molestias');
     expect(T.screen({ ...okScreen, limits: { items: ['dedos'] } }).blockers).toContain('limitacion');
-    expect(T.screen({ ...okScreen, birthMonth: null }).blockers).toContain('falta-edad');
-    for (const b of ['menor', 'poca-experiencia', 'molestias', 'limitacion']) expect(T.blockerText(b).length).toBeGreaterThan(20);
+    for (const b of ['poca-experiencia', 'molestias', 'limitacion']) expect(T.blockerText(b).length).toBeGreaterThan(20);
   });
 });
 
@@ -85,7 +85,7 @@ describe('diagnóstico y nivel', () => {
 
 describe('bloque de dedos', () => {
   it('si la comprobación falla no hay suspensiones', () => {
-    expect(T.fingerBlock({ ...okScreen, birthMonth: '2012-01', results: [hang(40)] })).toMatchObject({ mode: 'none' });
+    expect(T.fingerBlock({ ...okScreen, painNow: true, results: [hang(40)] })).toMatchObject({ mode: 'none' });
   });
   it('sin tests queda pendiente', () => {
     expect(T.fingerBlock({ ...okScreen, results: [] }).mode).toBe('pending');

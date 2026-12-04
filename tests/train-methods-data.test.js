@@ -66,15 +66,14 @@ describe('KruxMethods — datos', () => {
 });
 
 describe('KruxMethods — seguridad', () => {
-  it('menores de 18 nunca pueden hacer ningún método', () => {
-    for (const m of M.METHODS) {
-      const r = M.eligibility(m, { ...adult, age: 17 });
-      expect(r.ok, m.id).toBe(false);
-      expect(r.blockers).toContain('menor');
+  it('la edad ya no bloquea ningún método (decisión del usuario, 2026-12-04)', () => {
+    for (const age of [17, null]) {
+      const r = M.eligibility('max', { ...adult, age });
+      expect(r.blockers).not.toContain('menor');
+      expect(r.blockers).not.toContain('falta-edad');
     }
   });
-  it('sin edad o sin experiencia se bloquea y se pide el dato', () => {
-    expect(M.eligibility('max', { ...adult, age: null }).blockers).toContain('falta-edad');
+  it('sin experiencia se bloquea y se pide el dato', () => {
     expect(M.eligibility('max', { ...adult, experience: null }).blockers).toContain('falta-experiencia');
   });
   it('menos de 2 años de experiencia bloquea', () => {

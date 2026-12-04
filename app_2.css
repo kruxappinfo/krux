@@ -29217,11 +29217,11 @@ html.cw-lock, html.cw-lock body { overflow: hidden; }
 .cx-d-facts b { font-size: 0.9375rem; color: var(--tr-ink); overflow-wrap: anywhere; }
 .cx-blocks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .cx-block { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 14px; border-radius: 14px; box-shadow: 0 0 0 1px var(--tr-line); }
-.cx-block--main { background: var(--tr-green-wash); box-shadow: none; }
+.cx-block--main, .cx-block--wall { background: var(--tr-green-wash); box-shadow: none; }
 .cx-block-ic { display: grid; color: var(--tr-ink-2); }
-.cx-block--main .cx-block-ic { color: var(--tr-green); }
+.cx-block--main .cx-block-ic, .cx-block--wall .cx-block-ic { color: var(--tr-green); }
 .cx-block b { flex: 1; font-size: 0.9375rem; font-weight: 600; color: var(--tr-ink); }
-.cx-block--main b { font-weight: 800; }
+.cx-block--main b, .cx-block--wall b { font-weight: 800; }
 .cx-block > span:last-child { font-size: 0.875rem; color: var(--tr-ink-2); font-variant-numeric: tabular-nums; }
 .cx-d-sec .cx-d-h { margin: 6px 4px 10px; }
 .cx-ex-list { display: flex; flex-direction: column; gap: 8px; }

@@ -27,6 +27,8 @@
   const LEGACY_PLAN_ID = 'legacy-active';       // id fijo: la migración nunca duplica
   const DAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
   const TEMPO_RE = /^\d{1,2}(-\d{1,2}){1,3}$/;
+  // Parte de la sesión a la que pertenece un ejercicio (sesiones por bloques del asistente); opcional
+  const BLOCKS = ['calentamiento', 'fisico', 'escalada', 'calma'];
 
   const int = v => Math.max(0, Math.round(Number(v) || 0));
   const str = (v, max) => String(v == null ? '' : v).slice(0, max);
@@ -64,6 +66,7 @@
     if (Number(e.distanceM) > 0) out.distanceM = Math.min(5000, int(e.distanceM));
     if (Number(e.recoverySec) > 0) out.recoverySec = Math.min(1800, int(e.recoverySec));
     if (typeof e.tempo === 'string' && TEMPO_RE.test(e.tempo)) out.tempo = e.tempo;
+    if (BLOCKS.includes(e.block)) out.block = e.block;
     return out;
   }
 

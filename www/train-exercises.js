@@ -28,6 +28,7 @@
 //   subcategoryId     id de una subcategoría de su categoría principal (categories[].subcategories)
 //   exerciseType      tipo principal ∈ EXERCISE_TYPES (fuerza, potencia, resistencia, movilidad, estabilidad, tecnica)
 //   muscles           { primary[], secondary[] } con ids de MUSCLES; primary no vacío y sin repetir en secondary
+//   repSec            segundos por repetición o intento (ejercicios en pared); lo usa estimateMinutes con el catálogo
 //   intensityNote     cómo dosificar sin cargas universales («deja 2 repeticiones en reserva»)
 //   instructions.startPosition / endPosition   posición inicial y final
 //   media.items[].assetPath   imagen empaquetada con la app (assets/train/ex/…); alternativa a storagePath/externalUrl
@@ -354,6 +355,7 @@
       }
     }
     if (ex.intensityNote != null && !isStr(ex.intensityNote, 300)) err('intensityNote inválido (≤300)');
+    if (ex.repSec != null && !inRange(ex.repSec, 1, 900)) err('repSec fuera de 1-900');
     if (isObj(ins)) ['startPosition', 'endPosition'].forEach(k => { if (ins[k] != null && !isStr(ins[k], 400)) err(`instructions.${k} inválido (≤400)`); });
     if (ex.compat != null) {
       if (!isObj(ex.compat) || !arr(ex.compat.categoryIds).length) err('compat.categoryIds vacío');
@@ -619,12 +621,18 @@
     return arr(ex.equipment.alternatives).some(id => have.has(id));
   }
 
-  function estimateMinutes(items) {
-    const sec = items.reduce((acc, it) => {
-      const work = it.workSec > 0 ? it.workSec : (it.reps || 0) * 3;
+  // Duración de una lista de ejercicios del plan. Con el catálogo, las repeticiones de los ejercicios en pared cuentan lo que dura
+  // cada intento (repSec de la ficha); sin él, o sin dato, 3 s por repetición.
+  function estimateSeconds(items, catalog) {
+    return arr(items).reduce((acc, it) => {
+      const ex = catalog && catalog.byId && it.exerciseId ? catalog.byId.get(it.exerciseId) : null;
+      const per = ex && ex.repSec ? ex.repSec : 3;
+      const work = it.workSec > 0 ? it.workSec : (it.reps || 0) * per;
       return acc + it.sets * work + Math.max(0, it.sets - 1) * (it.restSec || 0);
     }, 0);
-    return Math.max(5, Math.round(sec / 300) * 5);
+  }
+  function estimateMinutes(items, catalog) {
+    return Math.max(5, Math.round(estimateSeconds(items, catalog) / 300) * 5);
   }
 
   function shrinkLongest(items, catalog) {
@@ -737,7 +745,7 @@
     SCHEMA_VERSION, PARAMS, EXTRA_KEYS, TAGS, GOALS, LEVEL_LABELS, DEMAND_LABELS, DURATION_BUCKETS, RELATION_TYPES, TEMPO_RE, MAX_PLAN_NOTES,
     normalize, createCatalog, validateExercise, validateCatalog, findProgressionCycles,
     searchScore, filterExercises, getRelations, verifiedMedia, resolveByName, planItemFromExercise, linkPlanItem,
-    paramsForPlanItem, recommendPlan, estimateMinutes, equipmentOk, FOCUS,
+    paramsForPlanItem, recommendPlan, estimateMinutes, estimateSeconds, equipmentOk, FOCUS,
     MUSCLES, MUSCLE_GROUPS, EXERCISE_TYPES, MEDIA_PHASES, ASSET_RE, logicCategoryIds, inLogicCategory, logicPrimaryCategory,
     autoSelectable, muscleGroupsOf
   };
