@@ -7,11 +7,12 @@
 //   - Los rangos que solo vienen de una fuente se marcan evidence 'practica' y son parámetros ajustables, nunca norma.
 //   - Lo confirmado por ensayos (lastre como modalidad por defecto para fuerza, 7:3 en intermitentes, ciclos de 8 semanas,
 //     2 sesiones por semana, intensidad alta para fuerza y media para resistencia) va como valor por defecto.
-//   - Seguridad por encima de todo: menores de 18, sin las condiciones previas (bloque A) o con molestias en dedos → sin suspensiones.
+//   - Seguridad: ya no hay filtros de edad, experiencia ni lesiones (decisión del usuario, 2026-12-04); decide el test y el dolor se
+//     marca en la sesión, donde la app recomienda parar y consultar a un profesional.
 //
 //   KruxMethods.METHODS                      lista de métodos
 //   KruxMethods.get(id)                      método por id o null
-//   KruxMethods.eligibility(method, ctx)     { ok, blockers[] }  ctx = { age, experience, limits, level, hasSensor }
+//   KruxMethods.eligibility(method, ctx)     { ok, blockers[] }  ctx = { level, hasSensor, done }
 //   KruxMethods.clampParams(id, variant, p)  ajusta p a los rangos de la variante (no inventa valores que falten)
 //   KruxMethods.TESTS                        tests de nivel con su protocolo
 // Aún no se carga en index.html: es la capa de datos para el siguiente paso (recomendador y pantallas de Entrena).
@@ -35,9 +36,8 @@
   // ── Seguridad común (K, Q10, A) ─────────────────────────────────────
   const MIN_AGE = 18;                          // Q10: dedos sin terminar de crecer hasta ~17; guía BMC/UIAA para menores de 18.
   const EXPERIENCE_ORDER = ['lt1', '1-2', '2-4', 'gt4'];   // ids de train-profile.js
-  const MIN_EXPERIENCE = '2-4';                // C1: más de 2 años escalando con constancia.
+  const MIN_EXPERIENCE = '2-4';                // C1 (referencia; ya no bloquea desde 2026-12-04)
   const LEVEL_ORDER = ['inicial', 'medio', 'alto', 'muy-alto'];
-  const FINGER_LIMITS = ['dedos', 'munecas', 'codos'];   // zonas que cargan las suspensiones (K, LOAD_RULES del recomendador)
 
   // ── Métodos ─────────────────────────────────────────────────────────
   // params: [mín, máx] por parámetro. Unidades: s (segundos), mm, kg relativos no se fijan (dependen del test).
@@ -241,6 +241,30 @@
       protocol: { edgeMm: 20, ratio: [7, 3], durationS: 240, effort: 'máximo en cada repetición' },
       result: 'fuerza sostenible (kg) a partir de la media de las últimas repeticiones',
       evidence: 'moderada', fichas: ['Q8']
+    },
+    {
+      id: 'dominadas-max',
+      name: 'Dominadas máximas seguidas',
+      measures: 'traccion',
+      protocol: { grip: 'prono, a la anchura de hombros', range: 'brazos estirados → barbilla sobre la barra', pauseMaxS: 2 },
+      result: 'repeticiones completas',
+      evidence: 'moderada', fichas: ['E3', 'R13']
+    },
+    {
+      id: 'pie-alto',
+      name: 'Pie alto en pared',
+      measures: 'flexibilidad',
+      protocol: { stance: 'de cara a la pared, pie de apoyo a un palmo', attempts: 2, side: 'la pierna que peor sube' },
+      result: 'altura del pie (cm) y porcentaje de la estatura',
+      evidence: 'moderada', fichas: ['R9', 'R14']
+    },
+    {
+      id: 'psicologico',
+      name: 'Test psicológico (preguntas propias)',
+      measures: 'mental',
+      protocol: { questions: 8, scale: [1, 5], areas: ['miedo', 'confianza', 'nervios', 'concentracion'] },
+      result: 'estado por área (trabajar, medio, fuerte); sin puntuación global ni diagnóstico',
+      evidence: 'moderada', fichas: ['R10', 'R15']
     }
   ];
 
@@ -249,18 +273,14 @@
   const get = id => byId.get(id) || null;
   const rank = (order, v) => order.indexOf(v);
 
-  // ctx: { age?, experience?, limits?: { none?, items?[] }, level?, hasSensor?, done?[] (métodos ya trabajados) }
-  // Sin edad o sin experiencia no se puede asegurar nada: se bloquea con motivo (la app pedirá el dato, no lo supone).
+  // ctx: { level?, hasSensor?, done?[] (métodos ya trabajados) }
+  // Desde 2026-12-04 (decisión del usuario, R12) decide el nivel que sale de los tests: ni la edad, ni los años escalando ni las
+  // limitaciones declaradas bloquean un método. El dolor se marca en la sesión.
   function eligibility(method, ctx) {
     const m = typeof method === 'string' ? get(method) : method;
     if (!m) return { ok: false, blockers: ['metodo-desconocido'] };
     const c = ctx || {};
     const blockers = [];
-    if (!c.experience) blockers.push('falta-experiencia');
-    else if (rank(EXPERIENCE_ORDER, c.experience) < rank(EXPERIENCE_ORDER, MIN_EXPERIENCE)) blockers.push('poca-experiencia');
-    const items = (c.limits && c.limits.items) || [];
-    if (items.some(z => FINGER_LIMITS.includes(z))) blockers.push('molestias');
-    if (c.limits && c.limits.other) blockers.push('limitacion-sin-comprobar');
     const level = c.level || 'inicial';
     if (rank(LEVEL_ORDER, level) < rank(LEVEL_ORDER, m.minLevel)) blockers.push('nivel');
     if (m.requiresMethods && !m.requiresMethods.every(id => (c.done || []).includes(id))) blockers.push('falta-bloque-previo');

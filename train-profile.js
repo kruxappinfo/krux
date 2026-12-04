@@ -17,8 +17,9 @@
 // esta separación se interpreta con la misma regla (no se pierde ni se reescribe ningún dato). Objetivo: solo en roca.
 //
 // EVALUACIÓN MENTAL (schemaVersion 1)
-//   answers { fear, confidence, focus, frustration, pressure }  cada una 1-5 | 'unknown' | 'skip'
-//   No se calcula ninguna puntuación global ni se etiqueta al usuario.
+//   answers { fear, commit, confidence, routine, pressure, nerves, focus, frustration }  cada una 1-5 | 'unknown' | 'skip'
+//   No se calcula ninguna puntuación global ni se etiqueta al usuario: solo un estado por área (mentalAreas), que dice dónde
+//   conviene practicar. No es un diagnóstico.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.KruxProfile = factory();
@@ -112,14 +113,25 @@
     return l.items.map(id => (id === 'otra' && l.other) ? l.other : labelOf(LIMITS, id)).join(', ');
   }
 
-  // ── Evaluación mental ───────────────────────────────────────────────
-  // Redacción y extremos de la escala adaptados a cada pregunta (sin juicios sobre quien responde).
+  // ── Evaluación mental (test psicológico) ────────────────────────────
+  // Preguntas propias (R10), inspiradas en lo que miden escalas validadas de escalada (ansiedad, miedo a caer, autoeficacia,
+  // habilidades psicológicas) sin copiar sus ítems. Redacción y extremos adaptados a cada pregunta (sin juicios sobre quien responde).
+  // area: a qué área cuenta · dir: 'need' = un valor alto pide trabajo; 'good' = un valor alto es un punto fuerte.
   const MENTAL_QUESTIONS = [
-    { id: 'fear', text: '¿Te preocupa caerte cuando escalas de primero?', low: 'Nada', high: 'Mucho' },
-    { id: 'confidence', text: '¿Confías en tus capacidades cuando afrontas una vía difícil?', low: 'Poco', high: 'Mucho' },
-    { id: 'focus', text: '¿Te cuesta mantener la concentración mientras escalas?', low: 'Casi nunca', high: 'Casi siempre' },
-    { id: 'frustration', text: '¿Cómo reaccionas cuando no consigues encadenar?', low: 'Con calma, sigo', high: 'Me frustro mucho' },
-    { id: 'pressure', text: '¿Te afecta la presión de escalar delante de otras personas?', low: 'Nada', high: 'Mucho' }
+    { id: 'fear', area: 'miedo', dir: 'need', text: '¿Te preocupa caerte cuando escalas de primero?', low: 'Nada', high: 'Mucho' },
+    { id: 'commit', area: 'miedo', dir: 'need', text: '¿Te frenas en un paso cuando estás lejos del seguro o de la colchoneta?', low: 'Casi nunca', high: 'Casi siempre' },
+    { id: 'confidence', area: 'confianza', dir: 'good', text: '¿Confías en tus capacidades cuando afrontas una vía difícil?', low: 'Poco', high: 'Mucho' },
+    { id: 'routine', area: 'confianza', dir: 'good', text: '¿Tienes una rutina antes de empezar (respirar, leer la vía, imaginar los pasos)?', low: 'Nunca', high: 'Siempre' },
+    { id: 'pressure', area: 'nervios', dir: 'need', text: '¿Te afecta la presión de escalar delante de otras personas?', low: 'Nada', high: 'Mucho' },
+    { id: 'nerves', area: 'nervios', dir: 'need', text: 'Antes de un intento importante, ¿notas tensión en el cuerpo (pulso, respiración, manos)?', low: 'Nada', high: 'Mucha' },
+    { id: 'focus', area: 'concentracion', dir: 'need', text: '¿Te cuesta mantener la concentración mientras escalas?', low: 'Casi nunca', high: 'Casi siempre' },
+    { id: 'frustration', area: 'concentracion', dir: 'need', text: '¿Cómo reaccionas cuando no consigues encadenar?', low: 'Con calma, sigo', high: 'Me frustro mucho' }
+  ];
+  const MENTAL_AREAS = [
+    { id: 'miedo', name: 'Miedo a caer' },
+    { id: 'confianza', name: 'Confianza' },
+    { id: 'nervios', name: 'Nervios y presión' },
+    { id: 'concentracion', name: 'Concentración' }
   ];
   const MENTAL_IDS = MENTAL_QUESTIONS.map(q => q.id);
   const MENTAL_SPECIAL = { unknown: 'No lo sé', skip: 'Prefiero no responder' };
@@ -397,6 +409,18 @@
   }
   const mentalAnswered = m => MENTAL_IDS.filter(id => m && m.answers && id in m.answers).length;
   const mentalIsComplete = m => mentalAnswered(m) === MENTAL_IDS.length;
+  // Estado de cada área: 'trabajar' (media de necesidad ≥ 3,5), 'fuerte' (≤ 2,5), 'medio' o null si no hay respuestas numéricas.
+  // Orientación propia, no una escala validada.
+  const AREA_NEED = 3.5, AREA_STRONG = 2.5;
+  function mentalAreas(m) {
+    const a = (m && m.answers) || {};
+    return MENTAL_AREAS.map(ar => {
+      const vals = MENTAL_QUESTIONS.filter(q => q.area === ar.id && Number.isInteger(a[q.id])).map(q => (q.dir === 'good' ? 6 - a[q.id] : a[q.id]));
+      if (!vals.length) return { id: ar.id, name: ar.name, state: null, need: null };
+      const need = vals.reduce((x, y) => x + y, 0) / vals.length;
+      return { id: ar.id, name: ar.name, need, state: need >= AREA_NEED ? 'trabajar' : need <= AREA_STRONG ? 'fuerte' : 'medio' };
+    });
+  }
   function validateMental(m) {
     const errors = [];
     if (!m || typeof m !== 'object') return ['la evaluación no es un objeto'];
@@ -410,7 +434,7 @@
   return {
     SCHEMA_VERSION, STATUSES, STEPS, GOALS, EXPERIENCE, MODALITY, ENVIRONMENT, ROCK_PRIORITY, EQUIPMENT, MINUTES,
     LIMITS, normalizeLimits, limitsAnswered, limitsText,
-    SPORT_GRADES, BOULDER_GRADES, SCALES, SCALE_NAMES, GRADE_UNKNOWN, MENTAL_QUESTIONS, MENTAL_IDS, MENTAL_SPECIAL,
+    SPORT_GRADES, BOULDER_GRADES, SCALES, SCALE_NAMES, GRADE_UNKNOWN, MENTAL_QUESTIONS, MENTAL_IDS, MENTAL_SPECIAL, MENTAL_AREAS, mentalAreas,
     needsSport, needsBoulder, asksRock, hasRock, hasGym, practices, gradesFor, setGradeFor, withEnvironment, STEP_ORDER, labelOf, gradeIndex,
     normalizeProfile, validateProfile, gradeWarnings, fromAscents, missingForStep, stepIsValid, missing, isComplete, firstIncompleteStep,
     catalogEquipment, summarize, gradeText, normalizeMental, validateMental, mentalAnswered, mentalIsComplete, validAnswer

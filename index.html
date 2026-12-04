@@ -64,7 +64,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <!-- CSS with cache busting -->
-  <link rel="stylesheet" href="./app_2.css?v=303" />
+  <link rel="stylesheet" href="./app_2.css?v=304" />
 
   <!-- Capacitor - debe cargarse primero para detectar plataforma -->
 
@@ -121,18 +121,18 @@
   <script defer src="./maplibre-map.js?v=116"></script>
   <script defer src="./terrain-3d.js?v=8"></script>
 
-  <script defer src="./train-catalog-data.js?v=7"></script>
+  <script defer src="./train-catalog-data.js?v=8"></script>
   <script defer src="./train-exercises.js?v=6"></script>
   <script defer src="./train-plans.js?v=6"></script>
-  <script defer src="./app_3.js?v=165"></script>
+  <script defer src="./app_3.js?v=166"></script>
   <script defer src="./activity-ui.js?v=14"></script>
   <script defer src="./train-library.js?v=8"></script>
   <script defer src="./train-plans-ui.js?v=3"></script>
-  <script defer src="./train-profile.js?v=4"></script>
-  <script defer src="./train-recommender.js?v=9"></script>
-  <script defer src="./train-methods-data.js?v=2"></script>
-  <script defer src="./train-tests.js?v=2"></script>
-  <script defer src="./train-coach-ui.js?v=20"></script>
+  <script defer src="./train-profile.js?v=5"></script>
+  <script defer src="./train-recommender.js?v=10"></script>
+  <script defer src="./train-methods-data.js?v=3"></script>
+  <script defer src="./train-tests.js?v=3"></script>
+  <script defer src="./train-coach-ui.js?v=21"></script>
   <script defer src="./train-hub-ui.js?v=5"></script>
   <script defer src="./train-mental-data.js?v=1"></script>
   <script defer src="./train-mental-ops.js?v=1"></script>
@@ -4169,6 +4169,9 @@
               <button type="button" class="xg-btn xg-btn--icon session-guide-btn" id="session-guide-btn" data-guide="" aria-label="Cómo hacerlo" hidden>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7M9 11h5"/></svg><span>Cómo hacerlo</span>
               </button>
+              <button type="button" class="session-pain-btn" id="session-pain-btn" aria-label="Me duele: pausar y decir dónde">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg><span>Me duele</span>
+              </button>
             </div>
             <div class="session-ex-specs">
               <span class="session-ex-detail" id="session-ex-detail"></span>
@@ -4272,6 +4275,19 @@
           <button type="button" class="session-main-btn session-pause-resume" id="session-resume-btn">Reanudar</button>
           <button type="button" class="session-pause-alt" id="session-pause-finish">Finalizar entrenamiento</button>
           <button type="button" class="session-pause-alt is-quiet" id="session-pause-exit">Salir sin guardar</button>
+        </div>
+      </div>
+
+      <!-- «Me duele»: congela la sesión, pregunta la zona y ofrece saltar el ejercicio o terminar (R16) -->
+      <div class="session-pause session-pain hidden" id="session-pain" role="dialog" aria-modal="true" aria-labelledby="session-pain-title">
+        <div class="session-pause-card session-pain-card">
+          <span class="session-pause-icon session-pain-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg></span>
+          <h2 class="session-pause-title" id="session-pain-title" tabindex="-1">¿Dónde te duele?</h2>
+          <div class="session-pain-zones" id="session-pain-zones" role="group" aria-labelledby="session-pain-title"></div>
+          <p class="session-pain-note">Si es un dolor agudo (pinchazo, chasquido o tirón de golpe), para por hoy. Si no se pasa en unos días, consulta a un profesional sanitario. KRUX no diagnostica.</p>
+          <button type="button" class="session-main-btn session-pause-resume" id="session-pain-skip" disabled>Saltar este ejercicio</button>
+          <button type="button" class="session-pause-alt" id="session-pain-finish" disabled>Terminar el entrenamiento</button>
+          <button type="button" class="session-pause-alt is-quiet" id="session-pain-cancel">No es nada, seguir</button>
         </div>
       </div>
 

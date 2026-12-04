@@ -1,18 +1,23 @@
 // ================== ENTRENA — TESTS DE NIVEL (MODELO) ==================
-// Módulo puro (sin DOM ni Firebase). Antes de proponer un plan con trabajo de dedos se comprueba si la persona puede hacer
-// suspensiones (edad, experiencia, molestias) y se mide con dos tests:
-//   · Tiempo máximo colgado a peso corporal (resistencia).
-//   · Lastre máximo 5 s en regleta de 15 mm (fuerza). Solo si el primero supera un mínimo.
-// Con los resultados: nivel de dedos, diagnóstico (¿falta fuerza o resistencia?) y bloque de dedos para el plan (método,
-// configuración de inicio y carga orientativa). Los métodos y sus rangos salen de train-methods-data.js (KruxMethods).
+// Módulo puro (sin DOM ni Firebase). El plan se basa en los tests, no en filtros de formulario: desde 2026-12-04 (decisión del
+// usuario, R12) no se bloquea por edad, años escalando ni lesiones declaradas; el dolor se marca en la sesión («me duele»).
+// Tests:
+//   · Tiempo máximo colgado a peso corporal (resistencia de dedos).
+//   · Lastre máximo 5 s en regleta de 15 mm (fuerza de dedos). Solo si el primero supera un mínimo.
+//   · Dominadas máximas seguidas (tracción; E3).
+//   · Pie alto en pared (flexibilidad de cadera específica de escalada; R9).
+//   · El test psicológico es la evaluación mental de train-profile.js (mentalAreas).
+// Con los resultados: nivel de dedos, diagnóstico (¿falta fuerza o resistencia?), bloque de dedos para el plan (método,
+// configuración de inicio y carga orientativa), nivel de tracción y de flexibilidad. Los métodos salen de train-methods-data.js.
 //
 // Fuente de cada regla: skill krux-entrenamiento (fichas.md). Las cifras de corte vienen de una sola fuente (L2, L3) y son
 // orientación ajustable, nunca un umbral clínico: el texto de la app lo dice.
 //
 // Datos (solo el propietario):
 //   users/{uid}/training_check/current  { schemaVersion: 1, birthMonth: 'YYYY-MM', updatedAt }
-//   users/{uid}/training_tests/{id}     { schemaVersion: 1, kind: 'hang-time'|'max-load', dateKey, edgeMm, source: 'test'|'manual',
-//                                         seconds (hang-time) | loadKg + bodyKg (max-load), createdAt }
+//   users/{uid}/training_tests/{id}     { schemaVersion: 1, kind, dateKey, source: 'test'|'manual', createdAt, y según kind:
+//                                         'hang-time' edgeMm + seconds · 'max-load' edgeMm + loadKg + bodyKg · 'pullups' reps ·
+//                                         'foot-raise' footCm + heightCm }
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(root.KruxMethods || (typeof require === 'function' ? require('./train-methods-data.js') : null));
   else root.KruxTests = factory(root.KruxMethods);
@@ -20,11 +25,10 @@
   'use strict';
 
   const SCHEMA_VERSION = 1;
-  const KINDS = ['hang-time', 'max-load'];
+  const KINDS = ['hang-time', 'max-load', 'pullups', 'foot-raise'];
 
   // ── Parámetros (con su ficha) ───────────────────────────────────────
-  const MIN_AGE = KM ? KM.MIN_AGE : 18;          // Q10, K2
-  const EXPERIENCE_OK = ['2-4', 'gt4'];          // C1: más de 2 años escalando
+  const MIN_AGE = KM ? KM.MIN_AGE : 18;          // Q10, K2 (ya no bloquea; se conserva como dato de referencia)
   const HANG_EDGES = [10, 15, 20];               // el tiempo se puede medir en estos cantos; los cortes de L2–L3 son para 10 mm
   const HANG_EDGE_DEFAULT = 10;
   const LOAD_EDGE = 15;                          // Q7, L16–L18: protocolo de los estudios
@@ -38,7 +42,11 @@
   const LEVEL_LOAD_PCT = { medio: 15, alto: 40 };
   const RETEST_WEEKS = 8;                        // Q13: ciclos de 8 semanas; repetir al terminar el bloque
   const START_LOAD_FRACTION = 0.8;               // N15–N17: punto de partida ≈ 80 % de la carga total del test; se ajusta al tantear
-  const LIMITS_BLOCK = ['dedos', 'munecas', 'codos'];
+  // Tracción: dominadas seguidas a peso corporal (E3; PeerJ 2023: el máximo de dominadas se relaciona con el nivel). Cortes propios.
+  const PULL_LEVEL = { media: 5, alta: 12 };
+  // Pie alto en pared: altura del pie / estatura × 100 (Draper y col. 2009; R9). Sin cortes publicados: orientación propia
+  // (la cadera queda a ~50 % de la estatura).
+  const FLEX_LEVEL_PCT = { media: 50, alta: 65 };
 
   const arr = v => (Array.isArray(v) ? v : []);
   const num = v => (typeof v === 'number' && isFinite(v) ? v : null);
@@ -61,47 +69,39 @@
     return a != null && a >= 5 && a <= 100;
   }
 
-  // ── Comprobación previa (bloque A, K, Q10) ──────────────────────────
-  // { birthMonth, experience, painNow (true/false/null), limits, today } → { ok, age, blockers[] }
+  // ── Comprobación previa ─────────────────────────────────────────────
+  // Desde 2026-12-04 no bloquea nada (decisión del usuario): ni edad, ni años escalando, ni molestias declaradas. Se mantiene la
+  // función para no romper llamadas antiguas; el dolor se marca durante la sesión y la app recomienda parar y consultar.
   function screen(o) {
     const c = o || {};
-    // La edad ya no bloquea (decisión del usuario, 2026-12-04): se conserva ageFrom por si se vuelve a usar.
-    const age = ageFrom(c.birthMonth, c.today);
-    const blockers = [];
-    if (!c.experience) blockers.push('falta-experiencia');
-    else if (!EXPERIENCE_OK.includes(c.experience)) blockers.push('poca-experiencia');
-    if (c.painNow === true) blockers.push('molestias');
-    else if (c.painNow == null) blockers.push('falta-molestias');
-    const items = arr(c.limits && c.limits.items);
-    if (items.some(z => LIMITS_BLOCK.includes(z))) blockers.push('limitacion');
-    return { ok: blockers.length === 0, age, blockers };
+    return { ok: true, age: ageFrom(c.birthMonth, c.today), blockers: [] };
   }
-
-  const BLOCKER_TEXT = {
-    'menor': 'Hasta los 18 años los dedos siguen creciendo y las suspensiones pueden dañar las placas de crecimiento. Tu plan se centra en escalar, técnica y fuerza general.',
-    'poca-experiencia': 'Con menos de 2 años escalando, lo que más te hace mejorar es escalar y la técnica. Las suspensiones llegarán más adelante.',
-    'molestias': 'Con molestias en los dedos no conviene hacer tests ni suspensiones. Si persisten, consulta a un profesional sanitario.',
-    'limitacion': 'Has indicado molestias en dedos, muñecas o codos. Sin suspensiones hasta que eso esté resuelto; si persiste, consulta a un profesional.',
-    'falta-edad': 'Necesitamos tu mes y año de nacimiento para saber si las suspensiones son adecuadas para ti.',
-    'falta-experiencia': 'Indica cuánto tiempo llevas escalando en tu perfil.',
-    'falta-molestias': 'Dinos si ahora tienes molestias en los dedos.'
-  };
-  const blockerText = id => BLOCKER_TEXT[id] || '';
+  const blockerText = () => '';
 
   // ── Resultados ──────────────────────────────────────────────────────
+  const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+  const absent = (r, keys) => keys.every(k => r[k] == null);
   function validResult(r) {
     if (!r || typeof r !== 'object' || !KINDS.includes(r.kind)) return false;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.dateKey || ''))) return false;
+    if (!isDate(r.dateKey) || !['test', 'manual'].includes(r.source)) return false;
+    if (r.kind === 'pullups') return Number.isInteger(r.reps) && r.reps >= 0 && r.reps <= 100 && absent(r, ['edgeMm', 'seconds', 'loadKg', 'bodyKg', 'footCm', 'heightCm']);
+    if (r.kind === 'foot-raise') return num(r.footCm) != null && r.footCm >= 10 && r.footCm <= 250 && num(r.heightCm) != null && r.heightCm >= 100 && r.heightCm <= 230
+      && absent(r, ['edgeMm', 'seconds', 'loadKg', 'bodyKg', 'reps']);
     if (!Number.isInteger(r.edgeMm) || r.edgeMm < 6 || r.edgeMm > 40) return false;
-    if (!['test', 'manual'].includes(r.source)) return false;
+    if (!absent(r, ['reps', 'footCm', 'heightCm'])) return false;
     if (r.kind === 'hang-time') return num(r.seconds) != null && r.seconds > 0 && r.seconds <= 600 && r.loadKg == null;
     return num(r.loadKg) != null && r.loadKg >= -60 && r.loadKg <= 150 && num(r.bodyKg) != null && r.bodyKg >= 25 && r.bodyKg <= 250 && r.seconds == null;
   }
   // Documento listo para guardar (sin createdAt: lo pone el servidor)
   function toDoc(r) {
-    const d = { schemaVersion: SCHEMA_VERSION, kind: r.kind, dateKey: r.dateKey, edgeMm: r.edgeMm, source: r.source };
-    if (r.kind === 'hang-time') d.seconds = Math.round(r.seconds * 10) / 10;
-    else { d.loadKg = round05(r.loadKg); d.bodyKg = round05(r.bodyKg); }
+    const d = { schemaVersion: SCHEMA_VERSION, kind: r.kind, dateKey: r.dateKey, source: r.source };
+    if (r.kind === 'pullups') d.reps = r.reps;
+    else if (r.kind === 'foot-raise') { d.footCm = Math.round(r.footCm); d.heightCm = Math.round(r.heightCm); }
+    else {
+      d.edgeMm = r.edgeMm;
+      if (r.kind === 'hang-time') d.seconds = Math.round(r.seconds * 10) / 10;
+      else { d.loadKg = round05(r.loadKg); d.bodyKg = round05(r.bodyKg); }
+    }
     return d;
   }
 
@@ -109,10 +109,12 @@
   // Últimos resultados de cada tipo; «vigente» si tiene menos de RETEST_WEEKS semanas
   function latest(results, today) {
     const sorted = arr(results).filter(validResult).slice().sort((a, b) => (b.dateKey + (b._order || '')).localeCompare(a.dateKey + (a._order || '')));
-    const out = { hang: null, load: null, current: false, due: false };
+    const out = { hang: null, load: null, pull: null, flex: null, current: false, due: false };
     out.hang = sorted.find(r => r.kind === 'hang-time') || null;
     out.load = sorted.find(r => r.kind === 'max-load') || null;
-    const newest = [out.hang, out.load].filter(Boolean).map(r => r.dateKey).sort().pop();
+    out.pull = sorted.find(r => r.kind === 'pullups') || null;
+    out.flex = sorted.find(r => r.kind === 'foot-raise') || null;
+    const newest = [out.hang, out.load, out.pull, out.flex].filter(Boolean).map(r => r.dateKey).sort().pop();
     if (newest && today) {
       const age = daysBetween(newest, today);
       out.current = age <= RETEST_WEEKS * 7;
@@ -147,6 +149,18 @@
     return { need: 'equilibrio', reasons: h10 == null ? ['tiempo-otro-canto'] : [] };
   }
 
+  // Tracción y flexibilidad: 'baja' | 'media' | 'alta' | null (sin test)
+  const pullLevel = l => (!l || !l.pull ? null : l.pull.reps >= PULL_LEVEL.alta ? 'alta' : l.pull.reps >= PULL_LEVEL.media ? 'media' : 'baja');
+  const flexPct = r => (r && r.heightCm ? (r.footCm / r.heightCm) * 100 : null);
+  function flexLevel(l) {
+    const p = flexPct(l && l.flex);
+    return p == null ? null : p >= FLEX_LEVEL_PCT.alta ? 'alta' : p >= FLEX_LEVEL_PCT.media ? 'media' : 'baja';
+  }
+  // Nivel de dedos para el plan (1-3) o null si no hay tests de dedos
+  const fingerPlanLevel = l => (!l || (!l.hang && !l.load) ? null : ({ inicial: 1, medio: 2, alto: 3 })[level(l)]);
+  // Resumen para el recomendador (recommendPlan · assessment)
+  const assessment = l => ({ fingerLevel: fingerPlanLevel(l), pull: pullLevel(l), flex: flexLevel(l) });
+
   const NEED_TEXT = {
     fuerza: 'Te falta sobre todo fuerza de dedos. Empezar por fuerza máxima también mejora tu resistencia en cantos pequeños.',
     resistencia: 'Tienes buena fuerza; lo que más te limita es mantenerla durante varios movimientos seguidos.',
@@ -158,8 +172,6 @@
   // goal: objetivo principal del perfil (train-profile.js)
   function fingerBlock(o) {
     const c = o || {};
-    const sc = c.screen || screen(c);
-    if (!sc.ok) return { mode: 'none', reasons: sc.blockers };
     const l = c.latest || latest(c.results, c.today);
     if (!l.hang && !l.load) return { mode: 'pending' };
     const lv = level(l);
@@ -215,7 +227,8 @@
 
   return {
     SCHEMA_VERSION, KINDS, MIN_AGE, HANG_EDGES, HANG_EDGE_DEFAULT, LOAD_EDGE, MIN_HANG_FOR_LOAD_S, RETEST_WEEKS,
-    CUT_LOAD_PCT, CUT_HANG10_STRENGTH_S, CUT_HANG10_ENDURANCE_S, NEED_TEXT,
-    ageFrom, validBirthMonth, screen, blockerText, validResult, toDoc, latest, loadPct, canLoadTest, level, diagnose, fingerBlock, planItems
+    CUT_LOAD_PCT, CUT_HANG10_STRENGTH_S, CUT_HANG10_ENDURANCE_S, NEED_TEXT, PULL_LEVEL, FLEX_LEVEL_PCT,
+    ageFrom, validBirthMonth, screen, blockerText, validResult, toDoc, latest, loadPct, canLoadTest, level, diagnose, fingerBlock, planItems,
+    pullLevel, flexPct, flexLevel, fingerPlanLevel, assessment
   };
 }));
