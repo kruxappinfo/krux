@@ -31,7 +31,7 @@ describe('catálogo', () => {
   it('solo registra multimedia propia, aprobada y con el archivo en assets/train/ex', () => {
     const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
     const con = catalog.exercises.filter(e => e.media.items.length);
-    expect(con).toHaveLength(57);                                   // lotes P1 y P2: 52 fichas con foto propia + 5 que la comparten
+    expect(con).toHaveLength(58);                                   // lotes P1 y P2: 52 fichas con foto propia + 6 que la comparten
     con.forEach(e => {
       const ids = e.media.items.map(m => m.id);
       expect(new Set(ids).size, e.id).toBe(ids.length);

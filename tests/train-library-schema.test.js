@@ -93,7 +93,7 @@ describe('datos de la biblioteca ampliada', () => {
   });
   it('solo tienen imágenes registradas las fichas de los lotes P1 y P2; el resto queda vacío (se incorporan cuando existan)', () => {
     const con = catalog.exercises.filter(e => e.media.items.length);
-    expect(con).toHaveLength(57);
+    expect(con).toHaveLength(58);
     catalog.exercises.filter(e => !e.media.items.length).forEach(e => { expect(e.media.items, e.id).toEqual([]); expect(e.media.primaryMediaId, e.id).toBeNull(); });
     con.forEach(e => e.media.items.forEach(m => expect(m.assetPath, m.id).toMatch(/\.webp$/)));
   });

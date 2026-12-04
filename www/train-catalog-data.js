@@ -1354,7 +1354,8 @@
     'block-pull': { vertical: true, fotos: [['principal', 'De pie, agarrando el bloque con el brazo estirado', 50], ['detalle', 'Agarre del bloque con los dedos sobre el canto']] },
     'campus-board': { vertical: true, fotos: [['principal', 'Una mano sube al siguiente peldaño con los pies libres', 40], ['inicio', 'Colgada del peldaño bajo con las dos manos'], ['final', 'Las dos manos en un peldaño alto']] },
     'trabajo-proyecto': { vertical: true, fotos: [['principal', 'Al pie del bloque, observando la secuencia con concentración', 45]] },
-    'repeticion-secciones': { vertical: true, from: 'trabajo-proyecto', fotos: [['principal', 'Al pie del bloque, observando la secuencia con concentración', 45]] }
+    'repeticion-secciones': { vertical: true, from: 'trabajo-proyecto', fotos: [['principal', 'Al pie del bloque, observando la secuencia con concentración', 45]] },
+    'repeaters': { vertical: true, from: 'suspension-regleta', fotos: [['principal', 'Colgado del canto con brazos estirados y hombros activos', 35]] }
   };
   const PHASE_ORDER = { principal: 1, inicio: 2, medio: 3, final: 4, detalle: 5, 'detalle-2': 6, 'detalle-3': 7 };
   EXERCISES.forEach(e => {
