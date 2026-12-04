@@ -64,7 +64,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <!-- CSS with cache busting -->
-  <link rel="stylesheet" href="./app_2.css?v=307" />
+  <link rel="stylesheet" href="./app_2.css?v=308" />
 
   <!-- Capacitor - debe cargarse primero para detectar plataforma -->
 
@@ -124,16 +124,16 @@
   <script defer src="./train-catalog-data.js?v=8"></script>
   <script defer src="./train-exercises.js?v=6"></script>
   <script defer src="./train-plans.js?v=7"></script>
-  <script defer src="./app_3.js?v=169"></script>
+  <script defer src="./app_3.js?v=170"></script>
   <script defer src="./activity-ui.js?v=14"></script>
-  <script defer src="./train-library.js?v=8"></script>
+  <script defer src="./train-library.js?v=9"></script>
   <script defer src="./train-plans-ui.js?v=3"></script>
   <script defer src="./train-profile.js?v=5"></script>
   <script defer src="./train-recommender.js?v=12"></script>
   <script defer src="./train-methods-data.js?v=3"></script>
   <script defer src="./train-tests.js?v=4"></script>
   <script defer src="./train-coach-ui.js?v=23"></script>
-  <script defer src="./train-hub-ui.js?v=7"></script>
+  <script defer src="./train-hub-ui.js?v=8"></script>
   <script defer src="./train-free-ui.js?v=1"></script>
   <script defer src="./train-mental-data.js?v=1"></script>
   <script defer src="./train-mental-ops.js?v=1"></script>
@@ -4178,6 +4178,10 @@
               <span class="session-ex-detail" id="session-ex-detail"></span>
               <dl class="session-stats" id="session-stats" aria-hidden="true"></dl>
               <span class="session-ex-rpe hidden" id="session-ex-rpe"></span>
+              <!-- Cambiar este ejercicio por otro de la biblioteca (solo antes de empezarlo) -->
+              <button type="button" class="session-swap-btn" id="session-swap-btn" aria-label="Cambiar este ejercicio por otro" hidden>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l4 4-4 4"/><path d="M3 11V9a2 2 0 0 1 2-2h16"/><path d="M7 21l-4-4 4-4"/><path d="M21 13v2a2 2 0 0 1-2 2H3"/></svg><span>Cambiar ejercicio</span>
+              </button>
             </div>
             <!-- Indicación del plan para este ejercicio (p. ej. los grados de cada escalón de la pirámide) -->
             <p class="session-ex-note" id="session-ex-note" hidden></p>

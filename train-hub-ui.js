@@ -390,12 +390,13 @@
       const s = entryState(e), tags = [];
       if (s.partial) tags.push('<span class="cxh-tag is-warn">Incompleta</span>');
       if (s.pain) tags.push(`<span class="cxh-tag is-pain">${IC.alert}Molestias</span>`);
+      if ((e.exercises || []).some(x => x && x.swappedFrom)) tags.push('<span class="cxh-tag">Modificada</span>');
       if (!e.planId && !e.planSessionId) tags.push('<span class="cxh-tag">Libre</span>');
       if (e.syncState === 'pending' || e.logPending) tags.push('<span class="cxh-tag">Sin sincronizar</span>');
       const meta = [`${Math.max(1, Math.round((e.durationSec || 0) / 60))} min`, plural(doneSets(e), 'serie', 'series'), e.rpe ? `RPE ${e.rpe}` : '', FEEL[e.feel] || ''].filter(Boolean).join(' · ');
       const exs = (e.exercises || []).filter(x => (x.sets || []).length).map(x => {
         const w = Math.max(0, ...(x.sets || []).map(z => Number(z.weight) || 0));
-        return `<li><span>${esc(x.name)}</span><b>${(x.sets || []).length}${x.target && x.target.sets ? `/${x.target.sets}` : ''}${w ? ` · ${fmtKg(w)} kg` : ''}</b></li>`;
+        return `<li><span>${esc(x.name)}${x.swappedFrom ? `<small class="cxh-hist-swap"> · en lugar de ${esc(x.swappedFrom)}</small>` : ''}</span><b>${(x.sets || []).length}${x.target && x.target.sets ? `/${x.target.sets}` : ''}${w ? ` · ${fmtKg(w)} kg` : ''}</b></li>`;
       }).join('');
       return `<li><details class="cxh-hist"><summary><span class="cxh-hist-d"><b>${parseKey(e.dateKey).getDate()}</b><small>${MONTHS[parseKey(e.dateKey).getMonth()]}</small></span>
         <span class="cxh-hist-tx"><b>${esc(e.sessionName || 'Sesión')}</b><small>${esc(meta)}</small>${tags.length ? `<span class="cxh-tags">${tags.join('')}</span>` : ''}</span><span class="cxh-chev">${IC.chev}</span></summary>

@@ -56,6 +56,11 @@ const expect = async (label, promise, shouldPass) => {
   await expect('sesión: otro usuario no lee', ref(B, 'training_sessions', 's1').get(), false);
   await expect('sesión: más de 30 ejercicios', ref(A, 'training_sessions', 's2').set(sess({ exercises: Array(31).fill({ name: 'x' }) })), false);
   await expect('sesión: update solo feel/rpe/notes', sRef.update({ feel: 'bien', rpe: 7, notes: 'ok' }), true);
+  await expect('sesión: update con molestias al terminar', sRef.update({ feel: 'bien', rpe: 7, notes: 'ok', tags: [], pain: [{ zone: 'dedos', name: 'Al terminar la sesión' }] }), true);
+  await expect('sesión: más de 5 molestias', sRef.update({ pain: Array(6).fill({ zone: 'dedos', name: 'x' }) }), false);
+  await expect('sesión: molestias que no son lista', sRef.update({ pain: 'dedos' }), false);
+  await expect('sesión: otro usuario no escribe molestias', ref(B, 'training_sessions', 's1').update({ pain: [] }), false);
+  await expect('sesión: crea con ejercicio cambiado (swappedFrom)', ref(A, 'training_sessions', 's3').set(sess({ exercises: [{ name: 'Dominadas', exerciseId: 'dominadas', exerciseContentVersion: 1, swappedFrom: 'Max hang', target: { sets: 3 }, sets: [] }] })), true);
   await expect('sesión: update de exercises prohibido (historial inmutable)', sRef.update({ exercises: [] }), false);
   await expect('sesión: update de durationSec prohibido', sRef.update({ durationSec: 1 }), false);
 

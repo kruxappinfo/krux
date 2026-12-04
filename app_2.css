@@ -37223,3 +37223,16 @@ button.kxs-entry-main:focus-visible { outline: 2px solid var(--kx-forest); outli
 #session-screen .plog-hero .plog-skip { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 12px; background: rgba(255, 255, 255, 0.14); color: #fff; }
 #session-screen .plog-hero + .plog-scroll { position: relative; margin-top: -24px; padding-top: 18px; border-radius: 26px 26px 0 0; background: var(--tr-bg); }
 #session-screen .plog-hero + .plog-scroll .plog-stat { box-shadow: 0 1px 2px rgba(32, 43, 39, 0.04), 0 6px 18px rgba(32, 43, 39, 0.06); text-align: center; }
+
+/* ====================================================================
+   ENTRENA · CAMBIAR EJERCICIO Y MOLESTIAS AL TERMINAR (dic-2026)
+   ==================================================================== */
+.session-swap-btn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 2px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--tr-fill); color: var(--tr-ink); font: inherit; font-size: 0.875rem; font-weight: 700; cursor: pointer; transition: transform 0.15s var(--tr-ease), background-color 0.2s; }
+.session-swap-btn:active { transform: scale(0.97); background: var(--tr-green-wash); }
+.session-swap-btn[hidden] { display: none; }
+/* La biblioteca elegida desde la sesión se abre por encima del modo activo */
+body.session-open #ex-library-modal { z-index: 100020; }
+.plog-pain-hint { margin: 8px 2px 0; font-size: 0.8125rem; line-height: 1.4; color: var(--tr-ink-3); }
+.plog-pain-zone:disabled { opacity: 0.45; cursor: default; }
+.plog-pain-zone.is-selected:disabled { opacity: 0.9; }
+.cxh-hist-swap { color: var(--tr-ink-3); font-weight: 500; }

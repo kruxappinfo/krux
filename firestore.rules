@@ -411,12 +411,14 @@ service cloud.firestore {
           && isNumber(request.resource.data.durationSec)
           && request.resource.data.exercises is list
           && request.resource.data.exercises.size() <= 30;
-        // Tras crearla solo se añade el registro final (sensaciones, RPE, notas, etiquetas)
+        // Tras crearla solo se añade el registro final (sensaciones, RPE, notas, etiquetas y molestias marcadas al terminar)
         allow update: if isOwner(userId)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['feel', 'rpe', 'notes', 'tags'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['feel', 'rpe', 'notes', 'tags', 'pain'])
           && isString(request.resource.data.get('notes', ''), 1000)
           && request.resource.data.get('tags', []) is list
-          && request.resource.data.get('tags', []).size() <= 10;
+          && request.resource.data.get('tags', []).size() <= 10
+          && request.resource.data.get('pain', []) is list
+          && request.resource.data.get('pain', []).size() <= 5;
       }
 
       // ───────── Entrena: ejercicios favoritos (solo la referencia, nunca la ficha) ─────────
