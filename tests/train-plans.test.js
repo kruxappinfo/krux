@@ -312,3 +312,95 @@ describe('sessions[].mental[] (fase 2)', () => {
     expect(P.validatePlan(plan).join()).toMatch(/mentales/);
   });
 });
+
+describe('ajuste semana a semana con el registro (fase 4)', () => {
+  const C = require('../train-catalog-data.js');
+  const X = require('../train-exercises.js');
+  const catalog = X.createCatalog(C);
+  const ctxBase = (plan, history, today, extra) => Object.assign({
+    plan, sessionId: 's1', history, today,
+    paramsFor: it => X.paramsForPlanItem(catalog, it),
+    categoryOf: it => { const ex = catalog.byId.get(it.exerciseId); return ex ? ex.primaryCategoryId : null; }
+  }, extra || {});
+  const items = [
+    { name: 'Calentamiento', exerciseId: 'calentamiento-articular', block: 'calentamiento', sets: 1, workSec: 600 },
+    { name: 'Suspensiones', exerciseId: 'max-hang', block: 'fisico', sets: 5, workSec: 10, restSec: 180, weight: 10, rpeTarget: 8 },
+    { name: 'Dominadas', exerciseId: 'dominada-estricta', block: 'fisico', sets: 3, reps: 5, restSec: 120, rpeTarget: 8 },
+    { name: 'Pirámide', exerciseId: 'piramide-bloque', block: 'escalada', sets: 6, reps: 2, restSec: 180 }
+  ];
+  const plan = { id: 'p1', revision: 3, weeks: 5, startDate: '2026-11-02', sessions: [{ id: 's1', day: 'L', kind: 'fuerte', exercises: items }] };
+  const sets = (n, o) => Array.from({ length: n }, (_, i) => Object.assign({ n: i + 1, rpe: 7, reps: 5, workSec: 10, weight: 0 }, o || {}));
+  const log = (dateKey, ex, extra) => Object.assign({ dateKey, planId: 'p1', planRevision: 3, planSessionId: 's1', rpe: 7, feel: 'great', exercises: ex }, extra || {});
+  const hangLog = (target, s) => ({ exerciseId: 'max-hang', target: Object.assign({ sets: 5, workSec: 10, weight: 10, rpeTarget: 8 }, target), sets: s });
+  const pullLog = (target, s) => ({ exerciseId: 'dominada-estricta', target: Object.assign({ sets: 3, reps: 5, rpeTarget: 8 }, target), sets: s });
+  const run = (history, today = '2026-11-09', extra) => P.progressSession(items, ctxBase(plan, history, today, extra));
+  const by = (r, id) => r.items.find(i => i.exerciseId === id);
+
+  it('sin registro de esa sesión no cambia nada', () => {
+    const r = run([]);
+    expect(r.changes).toHaveLength(0);
+    expect(r.items).toEqual(items);
+  });
+  it('todo completado con margen: dedos +1 kg y una repetición más; calentamiento y pared no se tocan', () => {
+    const r = run([log('2026-11-02', [hangLog({}, sets(5)), pullLog({}, sets(3))])]);
+    expect(by(r, 'max-hang').weight).toBe(11);
+    expect(by(r, 'dominada-estricta').reps).toBe(6);
+    expect(by(r, 'calentamiento-articular')).toEqual(items[0]);
+    expect(by(r, 'piramide-bloque')).toEqual(items[3]);
+    expect(by(r, 'max-hang').adjust).toMatchObject({ dir: 'up' });
+    expect(by(r, 'max-hang').adjust.text).toMatch(/^Sube 1 kg: la última vez completaste las 5 series con RPE 7\.$/);
+  });
+  it('se encadena: parte de lo registrado la última vez, no del plan', () => {
+    const r = run([log('2026-11-02', [hangLog({}, sets(5))]), log('2026-11-09', [hangLog({ weight: 11 }, sets(5))])], '2026-11-16');
+    expect(by(r, 'max-hang').weight).toBe(12);
+  });
+  it('RPE por encima del objetivo o «cansado»: se mantiene con lo de la última vez', () => {
+    const r = run([log('2026-11-02', [hangLog({ weight: 11 }, sets(5, { rpe: 9 })), pullLog({ reps: 6 }, sets(3, { reps: 6 }))], { feel: 'bad' })]);
+    expect(by(r, 'max-hang')).toMatchObject({ weight: 11, adjust: { dir: 'hold' } });
+    expect(by(r, 'max-hang').adjust.text).toMatch(/RPE 9, por encima del objetivo \(8\)/);
+    expect(by(r, 'dominada-estricta')).toMatchObject({ reps: 6, adjust: { dir: 'hold' } });
+  });
+  it('series sin completar, RPE 10 o dolor marcado: baja', () => {
+    expect(by(run([log('2026-11-02', [hangLog({}, sets(3))])]), 'max-hang')).toMatchObject({ weight: 8, adjust: { dir: 'down' } });
+    expect(by(run([log('2026-11-02', [pullLog({}, sets(3, { rpe: 10 }))])]), 'dominada-estricta')).toMatchObject({ reps: 4, adjust: { dir: 'down' } });
+    const pain = run([log('2026-11-02', [hangLog({}, sets(5))], { pain: [{ zone: 'dedos', exerciseId: 'max-hang' }] })]);
+    expect(by(pain, 'max-hang')).toMatchObject({ weight: 8 });
+    expect(by(pain, 'max-hang').adjust.text).toMatch(/marcaste dolor/);
+  });
+  it('doble progresión: al máximo de repeticiones de la ficha sube carga y vuelve a las del plan', () => {
+    const max = X.paramsForPlanItem(catalog, items[2]).find(p => p.key === 'reps').max;
+    const r = run([log('2026-11-02', [pullLog({ reps: max }, sets(3, { reps: max }))])]);
+    expect(by(r, 'dominada-estricta')).toMatchObject({ reps: 5, weight: 2.5 });
+  });
+  it('otro plan, otra revisión, un registro de hoy o de la semana de descarga no cuentan', () => {
+    expect(run([log('2026-11-02', [hangLog({}, sets(5))], { planRevision: 2 })]).changes).toHaveLength(0);
+    expect(run([log('2026-11-02', [hangLog({}, sets(5))], { planId: 'otro' })]).changes).toHaveLength(0);
+    expect(run([log('2026-11-09', [hangLog({}, sets(5))])]).changes).toHaveLength(0);
+    // semana 5 (2026-11-30) = descarga: al empezar la semana 6 se usa la de la semana 4
+    const r = run([log('2026-11-23', [hangLog({ weight: 13 }, sets(5))]), log('2026-11-30', [hangLog({ weight: 13, sets: 3 }, sets(3))])], '2026-12-07');
+    expect(by(r, 'max-hang')).toMatchObject({ weight: 14, adjust: { dir: 'up' } });
+  });
+  it('en la semana de descarga se parte de lo registrado pero no se sube', () => {
+    const r = run([log('2026-11-23', [hangLog({ weight: 13 }, sets(5))])], '2026-11-30', { deload: true });
+    expect(by(r, 'max-hang')).toMatchObject({ weight: 13, sets: 5, adjust: { dir: 'hold' } });
+    expect(by(r, 'max-hang').adjust.text).toMatch(/descarga/);
+  });
+  it('tras más de 3 semanas sin hacerla: mismo nivel, sin subir', () => {
+    const r = run([log('2026-11-02', [hangLog({ weight: 12 }, sets(5))])], '2026-12-07');
+    expect(by(r, 'max-hang')).toMatchObject({ weight: 12, adjust: { dir: 'hold' } });
+  });
+  it('RPE 7 cuenta como margen aunque el objetivo de la ficha sea menor; sostenidos cortos de 1 en 1 s', () => {
+    const its = [{ name: 'Extensores', exerciseId: 'extensores-muneca', block: 'fisico', sets: 4, reps: 15, rpeTarget: 4 }, { name: 'Bloqueo', exerciseId: 'bloqueo-isometrico', block: 'fisico', sets: 4, workSec: 5, rpeTarget: 7 }];
+    const p2 = { ...plan, sessions: [{ id: 's1', day: 'L', kind: 'fuerte', exercises: its }] };
+    const hist = [log('2026-11-02', [{ exerciseId: 'extensores-muneca', target: { sets: 4, reps: 15, rpeTarget: 4 }, sets: sets(4, { reps: 15 }) }, { exerciseId: 'bloqueo-isometrico', target: { sets: 4, workSec: 5 }, sets: sets(4, { workSec: 5 }) }])];
+    const r = P.progressSession(its, ctxBase(p2, hist, '2026-11-09'));
+    expect(r.items[0].adjust.dir).toBe('up');
+    expect(r.items[1]).toMatchObject({ workSec: 6, adjust: { dir: 'up' } });
+    const r8 = P.progressSession(its, ctxBase(p2, [log('2026-11-02', [{ exerciseId: 'extensores-muneca', target: { sets: 4, reps: 15, rpeTarget: 4 }, sets: sets(4, { reps: 15, rpe: 8 }) }])], '2026-11-09'));
+    expect(r8.items[0].adjust.dir).toBe('hold');
+  });
+  it('los días de movilidad y flexibilidad no se ajustan', () => {
+    const p2 = { ...plan, sessions: [{ ...plan.sessions[0], kind: 'movilidad' }] };
+    expect(P.progressSession(items, ctxBase(p2, [log('2026-11-02', [hangLog({}, sets(5))])], '2026-11-09')).changes).toHaveLength(0);
+  });
+});

@@ -20248,17 +20248,33 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     } catch (_) { return null; }
   }
 
+  // Ajuste semana a semana (fase 4): parte de lo registrado la última vez que se hizo esta sesión del plan y sube, mantiene o baja
+  // cada ejercicio (KruxPlans.progressSession). Sin plan, sin registro o sin catálogo, los ejercicios quedan como están.
+  function progressFor(data, items, deload) {
+    try {
+      const PLm = window.KruxPlans, X = window.KruxExercises, cat = window.KruxLibrary && window.KruxLibrary.catalog();
+      const plan = data && data.planId && window.kruxActivePlan && window.kruxActivePlan.id === data.planId ? window.kruxActivePlan : null;
+      if (!PLm || !PLm.progressSession || !X || !cat || !plan || !data.planSessionId) return { items, changes: [] };
+      return PLm.progressSession(items, {
+        plan, sessionId: data.planSessionId, history: window.kruxTrainLog || [], today: trDateKey(new Date()), deload: !!deload,
+        paramsFor: it => X.paramsForPlanItem(cat, it),
+        categoryOf: it => { const ex = it.exerciseId && cat.byId.get(it.exerciseId); return ex ? ex.primaryCategoryId : null; }
+      });
+    } catch (e) { console.error('Ajuste con el registro:', e); return { items, changes: [] }; }
+  }
+
   function takeSnapshot(data) {
     const deload = deloadFor(data);
-    const copy = () => {
-      const raw = JSON.parse(JSON.stringify(data.exercises || []));
-      const items = deload ? window.KruxPlans.deloadExercises(raw) : raw;
-      // Enlace en memoria con la ficha (por nombre exacto) antes de congelar: el historial guarda exerciseId
-      const cat = window.KruxLibrary && window.KruxLibrary.catalog();
-      if (cat && window.KruxExercises) items.forEach(it => window.KruxExercises.linkPlanItem(cat, it));
-      return items;
-    };
+    // Se calcula una vez: la copia de trabajo y la prescripción congelada salen de lo mismo
+    const raw = JSON.parse(JSON.stringify(data.exercises || []));
+    // Enlace en memoria con la ficha (por nombre exacto) antes de congelar: el historial guarda exerciseId
+    const cat = window.KruxLibrary && window.KruxLibrary.catalog();
+    if (cat && window.KruxExercises) raw.forEach(it => window.KruxExercises.linkPlanItem(cat, it));
+    const progressed = progressFor(data, raw, deload);
+    const base = deload ? window.KruxPlans.deloadExercises(progressed.items) : progressed.items;
+    const copy = () => JSON.parse(JSON.stringify(base));
     return {
+      changes: progressed.changes,
       planId: data.planId || null,
       planName: data.planName || '',
       planRevision: data.planRevision || null,
@@ -20414,7 +20430,12 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     if (!modal || !screen) return;
     run = takeSnapshot(source);
     const deloadInfo = deloadFor(source);
+    const ups = run.changes.filter(c => c.dir === 'up').length, downs = run.changes.filter(c => c.dir === 'down').length;
     if (deloadInfo && typeof showToast === 'function') showToast('Semana de descarga', 'info', { detail: 'Hoy haces la mitad de series, con la misma intensidad.' });
+    else if ((ups || downs) && typeof showToast === 'function') {
+      const part = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+      showToast('Ajustado con tu registro', 'info', { detail: [ups ? part(ups, 'ejercicio sube', 'ejercicios suben') : '', downs ? part(downs, 'baja', 'bajan') : ''].filter(Boolean).join(' y ') + ' respecto a la última vez.' });
+    }
 
     // Restaurar la pantalla si la sustituyó el resumen final
     if (TEMPLATE && !screen.querySelector('.session-hero')) screen.innerHTML = TEMPLATE;
@@ -20620,6 +20641,14 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     if (ex.weight > 0) parts.push(`+${ex.weight} kg`);
     if (ex.restSec > 0) parts.push(`Descanso ${dur(ex.restSec)}`);
     $('session-ex-detail').textContent = parts.join(' · ');
+    // Indicación del plan (grados de la pirámide, vía para las vueltas, etc.): antes solo se veía en la ficha
+    // Y el ajuste con el registro (fase 4): qué cambia respecto a la última vez y por qué
+    const note = $('session-ex-note');
+    if (note) {
+      const adj = ex.adjust && ex.adjust.text;
+      note.innerHTML = [adj ? `<span class="session-adjust is-${esc(ex.adjust.dir)}">${esc(adj)}</span>` : '', ex.notes ? `<span>${esc(ex.notes)}</span>` : ''].filter(Boolean).join('');
+      note.hidden = !(adj || ex.notes);
+    }
     // Las mismas cifras, grandes y separadas, para leerlas de un vistazo durante el ejercicio
     const stats = $('session-stats');
     if (stats) {
@@ -20658,13 +20687,38 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     }
     $('session-sets-row').innerHTML = html;
     const shown = Math.min(setsDone + (mode === 'between' ? 0 : 1), ex.sets);
-    $('session-set-chip').textContent = `Serie ${Math.max(1, shown)} / ${ex.sets}`;
+    // Pirámide de grados: cada serie es un escalón con su grado (sale de la nota que escribe el recomendador)
+    const steps = pyramidSteps(ex);
+    const step = steps && steps[Math.max(1, shown) - 1];
+    $('session-set-chip').textContent = step ? `Escalón ${Math.max(1, shown)} / ${ex.sets} · ${step}` : `Serie ${Math.max(1, shown)} / ${ex.sets}`;
+  }
+
+  // «Escalones: 6A → 6B → 6C. …» → ['6A', '6B', '6C']; null si el ejercicio no es una pirámide o la nota se editó a mano
+  function pyramidSteps(ex) {
+    if (!/^piramide-/.test(ex.exerciseId || '')) return null;
+    const m = /Escalones: ([^.]+)\./.exec(ex.notes || '');
+    const steps = m ? m[1].split(' → ').map(s => s.trim()).filter(Boolean) : [];
+    return steps.length ? steps : null;
+  }
+
+  // ¿Tiene sentido la carga en este ejercicio? Sí si ya lleva lastre o si su ficha admite carga adicional
+  // (escalar en pared, movilidad o caídas no la usan). Sin ficha enlazada se muestra, como antes.
+  function loadApplies(ex) {
+    if (ex.weight > 0) return true;
+    const X = window.KruxExercises, cat = window.KruxLibrary && window.KruxLibrary.catalog && window.KruxLibrary.catalog();
+    if (!X || !X.paramsForPlanItem || !cat || !ex.exerciseId) return true;
+    const p = X.paramsForPlanItem(cat, ex).find(o => o.key === 'weight');
+    return !p || p.applies;
   }
 
   function renderMetrics() {
     const ex = EXERCISES()[exIdx];
     $('session-load-val').textContent = ex.weight > 0 ? `+${ex.weight} kg` : '0 kg';
     $('session-load-minus').disabled = !(ex.weight > 0);
+    const withLoad = loadApplies(ex);
+    const loadBox = $('session-load-val').closest('.session-metric');
+    if (loadBox) loadBox.hidden = !withLoad;
+    $('session-load-val').closest('.session-metrics')?.classList.toggle('is-noload', !withLoad);
     $('session-rest-val').textContent = ex.restSec > 0 ? dur(ex.restSec) : 'Sin descanso';
 
     const sets = curSets();

@@ -28282,6 +28282,21 @@ body.session-open #confirm-modal.modal { z-index: 100010; }
 .session-pause-alt.is-quiet { min-height: 44px; background: transparent; color: var(--tr-ink-3); font-weight: 600; }
 @keyframes trPauseIn { from { opacity: 0; } to { opacity: 1; } }
 
+/* Ejercicios sin carga (pared, movilidad): solo queda el RPE, a todo el ancho */
+.session-metrics.is-noload { grid-template-columns: 1fr; }
+/* Indicación del plan para el ejercicio (grados de la pirámide, vía de las vueltas…) */
+.session-ex-note {
+  margin: 8px 0 0; padding: 8px 12px; border-radius: 14px; background: var(--tr-green-wash);
+  color: var(--tr-green-ink); font-size: 0.875rem; line-height: 1.4; font-weight: 600;
+}
+.session-ex-note[hidden] { display: none; }
+.session-ex-note { display: flex; flex-direction: column; gap: 4px; }
+/* Ajuste con el registro (fase 4): sube en verde, baja en ámbar, se mantiene en gris */
+.session-adjust { font-weight: 800; }
+.session-adjust.is-up { color: var(--tr-green-ink); }
+.session-adjust.is-down { color: var(--kx-warning-ink); }
+.session-adjust.is-hold { color: var(--tr-ink-2); }
+
 /* «Me duele» (R16): botón junto al título del ejercicio y capa de zonas */
 .session-pain-btn {
   flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px;
