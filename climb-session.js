@@ -419,6 +419,62 @@ function kxsRestat(prev, entries) {
 }
 
 // ============================================
+// EXPORTAR ENTRENAMIENTO (texto para analizarlo fuera de KRUX)
+// ============================================
+// items: [{ session, entries }]. No incluye coordenadas GPS ni quiénes son los compañeros (solo cuántos):
+// el texto está pensado para pegarlo en un servicio externo.
+const KXS_EXPORT_STYLE = { redpoint: 'Redpoint (encadenada tras ensayos)', onsight: 'A vista', flash: 'Flash', toprope: 'Top rope (polea)', project: 'Proyecto (no encadenada)' };
+
+function kxsExportText(items, now = Date.now()) {
+  const day = ms => new Date(ms).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const hour = ms => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  // Las notas pueden tener varias líneas: van sangradas para que no se confundan con la estructura del documento
+  const quote = t => String(t).trim().split(/\r?\n/).map(l => `     ${l}`).join('\n');
+  const list = (items || []).filter(i => i && i.session).slice().sort((a, b) => a.session.startedAt - b.session.startedAt);
+  const out = [
+    '# Entrenamientos de escalada (exportados de KRUX)',
+    '',
+    `Generado el ${day(now)}. Sesiones: ${list.length}.`,
+    'Los grados son los que se anotaron al registrar. «Intentos» son los pegues a esa vía o bloque en la sesión. La valoración va de 1 a 5 y es opcional. Las calorías son una estimación, no una medida. Un dato que no aparece es que no se registró.'
+  ];
+  list.forEach(({ session: s, entries = [] }) => {
+    const st = kxsStats(entries), saved = s.stats || {};
+    const ms = s.activeMs || kxsActiveMs(s, now);
+    out.push('', `## ${day(s.startedAt)} · ${s.type === 'gym' ? 'Rocódromo' : 'Roca'}${s.schoolName ? ` · ${s.schoolName}` : ''}`, '');
+    out.push(`- Hora: ${hour(s.startedAt)}${s.endedAt ? ` a ${hour(s.endedAt)}` : ''}`);
+    out.push(`- Duración sin pausas: ${kxsFormatDuration(ms)}${(s.pauses || []).length ? ` (${s.pauses.length === 1 ? '1 pausa' : `${s.pauses.length} pausas`})` : ''}`);
+    out.push(`- Registrados: ${st.routes} · encadenados: ${st.sends} · proyectos: ${st.attempts}`);
+    if (st.maxGrade) out.push(`- Grado máximo encadenado: ${st.maxGrade}`);
+    const grades = Object.entries(st.gradeCounts);
+    if (grades.length) out.push(`- Grados: ${grades.map(([g, n]) => `${g} × ${n}`).join(', ')}`);
+    if (saved.meters > 0) out.push(`- Metros escalados: ${saved.meters}`);
+    if (saved.kcal && saved.kcal.total > 0) out.push(`- Calorías estimadas: ${saved.kcal.total}`);
+    if (s.gps && s.gps.enabled && s.gps.distanceM > 0) out.push(`- Distancia andada (GPS): ${Math.round(s.gps.distanceM)} m`);
+    if ((s.companions || []).length) out.push(`- Compañeros: ${s.companions.length}`);
+    const m = s.mood;
+    if (m) {
+      out.push('', '### Cómo me sentí');
+      if (m.overall) out.push(`- En general: ${KXS_MOOD_OVERALL[m.overall]} (${m.overall}/5)`);
+      KXS_MOOD_SCALES.forEach(x => { if (m[x.key]) out.push(`- ${x.label}: ${m[x.key]}/5 (1 = ${x.low.toLowerCase()}, 5 = ${x.high.toLowerCase()})`); });
+      if ((m.tags || []).length) out.push(`- Etiquetas: ${m.tags.map(t => KXS_MOOD_TAG_LABEL[t] || t).join(', ')}`);
+      if (m.note) out.push('- Nota:', quote(m.note));
+    }
+    out.push('', '### Vías y bloques, en orden', '');
+    const missing = (s.ascentIds || []).length - entries.length;
+    if (missing > 0) out.push(`(Aviso: ${missing} registros de esta sesión no se han podido leer y faltan aquí.)`, '');
+    if (!entries.length && missing <= 0) out.push('No se registró ninguna vía.');
+    entries.forEach((e, i) => {
+      const kind = e.climbType === 'boulder' ? 'Bloque' : 'Vía';
+      out.push(`${i + 1}. ${e.routeName || 'Sin nombre'} (${kind.toLowerCase()}, ${e.grade && e.grade !== '?' ? e.grade : 'sin grado'})`);
+      out.push(`   - Hora: ${hour(e.at)}${e.sector ? ` · Sector: ${e.sector}` : ''}`);
+      out.push(`   - Resultado: ${KXS_EXPORT_STYLE[e.style] || e.style || '—'} · Intentos: ${e.tries || 1}${e.rating ? ` · Valoración: ${e.rating}/5` : ''}${e.meters > 0 ? ` · ${e.meters} m` : ''}`);
+      if (e.notes) out.push('   - Notas:', quote(e.notes));
+    });
+  });
+  return out.join('\n') + '\n';
+}
+
+// ============================================
 // ÍNDICE DE VÍAS DE LA ESCUELA (longitudes) — compartido con Actividad
 // ============================================
 const kxsViasCache = new Map();
@@ -625,7 +681,9 @@ const KruxSession = (() => {
       return {
         ascentId: doc.id, routeId: a.routeId, routeName: a.routeName, grade: a.grade || '', style: a.style, sector: a.sector || '',
         schoolId: a.schoolId, schoolName: a.schoolName, at, meters: null, companions: a.companions || [], synced: true,
-        climbType: a.climbType || '', tries: a.tries || 1
+        climbType: a.climbType || '', tries: a.tries || 1,
+        // Sin esto el resumen de una sesión ya subida salía sin apuntes y al editar se guardaban vacíos
+        notes: a.notes || '', rating: a.rating || 0
       };
     }).sort((x, y) => x.at - y.at);
   }

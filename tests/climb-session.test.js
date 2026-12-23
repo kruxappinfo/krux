@@ -870,3 +870,38 @@ describe('cómo te has sentido (registro psicológico de la sesión)', () => {
     expect(K.setMood({ session: { id: 'act', status: 'active' } }, { overall: 3 })).toBeNull();   // solo sesiones cerradas
   });
 });
+
+describe('apuntes y exportación del entrenamiento', () => {
+  const load = () => {
+    const ctx = vm.createContext({ console, setTimeout, clearTimeout, setInterval: () => 0, Date });
+    vm.runInContext(SRC + '\nthis.kxsExportText = kxsExportText; this.kxsCleanEdit = kxsCleanEdit;', ctx);
+    return ctx;
+  };
+  const t0 = Date.UTC(2026, 11, 22, 17, 0);
+  const session = { id: 's1', type: 'gym', startedAt: t0, endedAt: t0 + 3600000, activeMs: 3600000, pauses: [], schoolName: 'Roco Test', companions: ['uid-secreto'], ascentIds: ['a', 'b'],
+    stats: { kcal: { total: 300 } }, mood: { overall: 4, energy: 2, tags: ['calma'], note: 'Cansado\nal final' }, gps: { enabled: false } };
+  const entries = [
+    { ascentId: 'a', routeName: 'Azul', grade: '6a', style: 'flash', climbType: 'boulder', at: t0 + 60000, tries: 1, rating: 4, notes: 'Talón arriba\n## no es un título' },
+    { ascentId: 'b', routeName: 'Roja', grade: '6b', style: 'project', climbType: 'indoor', at: t0 + 120000, tries: 3, rating: 0, notes: '' }
+  ];
+
+  it('incluye cada vía con su grado, resultado, intentos y apuntes, sin identificar a compañeros', () => {
+    const text = load().kxsExportText([{ session, entries }], t0);
+    for (const s of ['Roco Test', 'Azul (bloque, 6a)', 'Talón arriba', 'Roja (vía, 6b)', 'Intentos: 3', 'Proyecto (no encadenada)', 'Valoración: 4/5', 'Calorías estimadas: 300', 'Compañeros: 1', 'En general: Bien (4/5)', 'al final']) expect(text).toContain(s);
+    expect(text).not.toContain('uid-secreto');
+    expect(text.split('\n').filter(l => l.startsWith('## '))).toHaveLength(1);   // las notas van sangradas
+  });
+
+  it('avisa si faltan registros que no se pudieron leer', () => {
+    expect(load().kxsExportText([{ session, entries: [] }], t0)).toContain('2 registros de esta sesión no se han podido leer');
+  });
+
+  it('guardar sin tocar las notas de un ascenso leído no las cambia', () => {
+    const e = { notes: 'Talón arriba', rating: 4, tries: 1, style: 'flash' };
+    expect(load().kxsCleanEdit({ notes: 'Talón arriba', tries: '1', style: 'flash' }, e)).toEqual({});
+  });
+
+  it('las sesiones leídas de Firestore conservan notas y valoración', () => {
+    expect(SRC).toMatch(/notes: a\.notes \|\| '', rating: a\.rating \|\| 0/);
+  });
+});

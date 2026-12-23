@@ -698,7 +698,8 @@
       return `<li class="ax-asc">
         <span class="ax-grade" style="--c:${gcolor(a.grade)}">${esc(a.grade || '?')}</span>
         <div class="ax-asc-text"><strong>${esc(a.routeName || 'Vía sin nombre')}</strong>
-          <span>${[pl.school, pl.sector].filter(Boolean).map(esc).join(' · ') || '—'}</span></div>
+          <span>${[pl.school, pl.sector].filter(Boolean).map(esc).join(' · ') || '—'}</span>
+          ${a.notes ? `<p class="ax-asc-note">${esc(a.notes)}</p>` : ''}</div>
         <div class="ax-asc-meta"><span class="ax-style is-${esc(a.style || 'x')}">${esc(styleLabel(a.style))}</span>
           <small>${i.d ? fmtDay(i.d) : ''}${a.tries > 1 ? ` · ${a.tries} int.` : ''}${m > 0 ? ` · ${nf.format(m)} m` : ''}</small></div>
       </li>`;
@@ -1044,7 +1045,8 @@
       if (!list.length) { el.innerHTML = ''; return; }   // sin sesiones no se muestra nada (no hay estado vacío engañoso)
       el.innerHTML = `<div class="ax-bare-head"><h2 class="ax-h2 ax-h2--lg">${title}</h2></div>
         ${calendarHTML(gym)}
-        ${moodTrendHTML(list)}`;
+        ${moodTrendHTML(list)}
+        <button type="button" class="ax-btn ax-btn--soft" data-ax="climb-export">Exportar mis sesiones</button>`;
     };
     draw('ax-climb', false, 'Sesiones de escalada');
     draw('ax-gym-climb', true, 'Sesiones en tiempo real');
@@ -1190,6 +1192,7 @@
       case 'rec-more': S.recMore = !S.recMore; renderRecords(); break;
       case 'place-go': closeSheet(true); if (typeof _navigateToGymOnMap === 'function') _navigateToGymOnMap(t.dataset.school); break;
       case 'goto-map': if (typeof switchView === 'function') switchView('map-view'); break;
+      case 'climb-export': if (window.KruxSessionUI) KruxSessionUI.openExport(); break;
       case 'sess-open': sessionSheet(t.dataset.kind, parseInt(t.dataset.i, 10)); break;
       case 'climb-open': openClimbSession(S.climb[parseInt(t.dataset.i, 10)] && S.climb[parseInt(t.dataset.i, 10)].id); break;
       case 'cal-move': { const C = calState(t.dataset.gym === '1'), d = new Date(C.y, C.m + parseInt(v, 10), 1); C.y = d.getFullYear(); C.m = d.getMonth(); renderClimbSessions(); break; }

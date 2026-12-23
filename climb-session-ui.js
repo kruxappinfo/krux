@@ -36,6 +36,34 @@ function kxsGpsNoteText() {
     : 'Al iniciar, KRUX te pedirá permiso de ubicación. En el navegador solo registra con la app abierta: con la pantalla bloqueada el recorrido sale en línea recta. Si lo deniegas, la sesión sigue igual con cronómetro y vías.';
 }
 
+// Comparte el texto como archivo (hoja del sistema en el móvil) o lo descarga
+async function kxsShareText(text, filename) {
+  const cap = window.Capacitor;
+  const P = cap && cap.isNativePlatform && cap.isNativePlatform() ? cap.Plugins || {} : {};
+  const title = 'Mi entrenamiento en KRUX';
+  const cancelled = (e) => e && (e.name === 'AbortError' || /cancel/i.test(e.message || ''));
+  try {
+    if (P.Filesystem && P.Share) {
+      const res = await P.Filesystem.writeFile({ path: filename, data: text, directory: 'CACHE', encoding: 'utf8' });
+      await P.Share.share({ title, files: [res.uri] });
+      return 'shared';
+    }
+    const file = new File([text], filename, { type: 'text/plain' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title });
+      return 'shared';
+    }
+  } catch (e) {
+    if (cancelled(e)) return 'cancelled';
+    console.warn('[sesión] compartir texto:', e);
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return 'saved';
+}
+
 // Valoración de 1 a 5 estrellas (mismo aspecto que el estado de la vía en «Tu opinión sobre la vía»)
 function kxsStarsHTML(value) {
   let html = '';
@@ -61,10 +89,11 @@ function kxsStyleSelectHTML(value, { ascentId, none = false, name = '' } = {}) {
 function kxsEntryRowHTML(e, { edit = false, pick = null } = {}) {
   const send = e.style !== 'project';
   const grade = e.grade && e.grade !== '?' ? e.grade : '';
-  const sub = [kxsGymKind(e), e.sector, kxsTime(e.at)].filter(Boolean).join(' · ');
+  const sub = [kxsGymKind(e), e.sector, kxsTime(e.at), e.tries > 1 ? `${e.tries} intentos` : '', e.rating ? '★'.repeat(e.rating) : ''].filter(Boolean).join(' · ');
+  const note = e.notes ? `<span class="kxs-entry-note">${kxEsc(e.notes)}</span>` : '';
   const thumb = e.thumbUrl ? `<span class="kxs-entry-thumb"><img src="${kxEsc(e.thumbUrl)}" alt="" loading="lazy"></span>` : '';
   const main = `<span class="kxs-grade${grade ? '' : ' is-none'}"${grade ? ` style="--c:${kxGradeColor(grade)}"` : ''}>${kxEsc(grade || '—')}</span>
-    <span class="kxs-entry-text"><strong>${kxEsc(e.routeName || 'Vía')}</strong><small>${kxEsc(sub)}</small></span>${thumb}`;
+    <span class="kxs-entry-text"><strong>${kxEsc(e.routeName || 'Vía')}</strong><small>${kxEsc(sub)}</small>${note}</span>${thumb}`;
   if (pick && e.ascentId) return `<div class="kxs-entry kxs-entry--pick"><span class="kxs-entry-main">${main}</span>${kxsStyleSelectHTML(pick.value, { ascentId: e.ascentId, none: true, name: e.routeName })}</div>`;
   if (edit && e.ascentId) {
     return `<div class="kxs-entry kxs-entry--edit"><button type="button" class="kxs-entry-main" data-kxs="edit-entry" data-a="${kxEsc(e.ascentId)}" aria-label="${kxEsc(`Editar ${e.routeName || 'ascenso'}`)}">${main}</button>${kxsStyleSelectHTML(e.style, { ascentId: e.ascentId, name: e.routeName })}</div>`;
@@ -541,6 +570,7 @@ const KruxSessionUI = (() => {
             ${kxButtonHTML({ icon: 'instagram', label: 'Historia', variant: 'secondary', attrs: { 'data-kxs': 'story' } })}
             ${kxButtonHTML({ icon: s.postId ? 'check' : 'send', label: s.postId ? 'En el feed' : 'Publicar', variant: 'secondary', attrs: { 'data-kxs': 'publish' } })}
           </div>` : ''}
+          <div class="kxs-export-row">${kxButtonHTML({ icon: 'send', label: 'Exportar entrenamiento', variant: 'secondary', attrs: { 'data-kxs': 'export' } })}</div>
           ${kxsMoodCardHTML(s.mood)}
           ${kxsSummaryBodyHTML(s, item.entries, { edit: true })}
           ${history ? '' : '<button type="button" class="kxs-delete-link" data-kxs="delete">Borrar sesión</button>'}`,
@@ -567,6 +597,24 @@ const KruxSessionUI = (() => {
   const withTrack = (item) => ({ ...item.session, track: itemTrack(item) });
 
   Object.assign(VIEWS, {
+    // ctx: { item?, history?, loading, error, text, count }. Con item se puede volver al resumen.
+    export({ item, loading, error, text = '', count = 0 }) {
+      const back = item ? kxButtonHTML({ label: 'Volver', variant: 'secondary', size: 'lg', attrs: { 'data-kxs': 'to-summary' } })
+        : kxButtonHTML({ label: 'Cerrar', variant: 'secondary', size: 'lg', attrs: { 'data-kx-close': true } });
+      if (loading) return { title: 'Exportar', body: kxSkeletonHTML('rows'), foot: back };
+      if (error) return { title: 'Exportar', body: `<p class="kxs-empty">${kxEsc(error)}</p>`, foot: back };
+      return {
+        title: 'Exportar',
+        meta: kxEsc(item ? 'Esta sesión' : kxsPlural(count, 'sesión', 'sesiones')),
+        body: `<p class="kxs-lead">Texto con todo lo registrado, incluidos tus apuntes. Cópialo y pégalo donde quieras analizarlo, o guárdalo como archivo.</p>
+          <textarea class="kxs-export-text" readonly rows="12" aria-label="Texto exportado">${kxEsc(text)}</textarea>
+          ${item ? `<div class="kxs-export-row">${kxButtonHTML({ label: 'Exportar todas mis sesiones', variant: 'secondary', attrs: { 'data-kxs': 'export-all' } })}</div>` : ''}`,
+        foot: back
+          + kxButtonHTML({ icon: 'send', label: 'Archivo', variant: 'secondary', size: 'lg', attrs: { 'data-kxs': 'export-file' } })
+          + kxButtonHTML({ icon: 'check', label: 'Copiar', size: 'lg', attrs: { 'data-kxs': 'export-copy' } })
+      };
+    },
+
     story({ item, transparent = false }) {
       return {
         title: 'Compartir en historias',
@@ -906,6 +954,28 @@ const KruxSessionUI = (() => {
       if (typeof kxAscentVotes !== 'undefined') { try { await kxAscentVotes.save(); } finally { kxAscentVotes.reset(); } }
     },
 
+    export() { setView('export', { item: ctx.item, history: ctx.history, text: kxsExportText([ctx.item]) }); },
+    'export-all'() { openExport({ item: ctx.item, history: ctx.history }); },
+    async 'export-copy'() {
+      const box = el.querySelector('.kxs-export-text');
+      try {
+        await navigator.clipboard.writeText(ctx.text);
+        toast('Copiado: ya puedes pegarlo', 'success');
+      } catch (e) {
+        if (box) { box.focus(); box.select(); }
+        toast('No se pudo copiar solo: el texto queda seleccionado', 'info');
+      }
+    },
+    async 'export-file'() {
+      try {
+        const r = await kxsShareText(ctx.text, `krux-entrenamiento-${kxLocalISODate(new Date())}.txt`);
+        if (r === 'saved') toast('Archivo descargado', 'success');
+      } catch (e) {
+        console.warn('[sesión] exportar:', e);
+        toast('No se pudo crear el archivo: usa «Copiar»', 'error');
+      }
+    },
+
     story() { setView('story', { item: ctx.item, history: ctx.history, transparent: false }); },
     publish() { setView('publish', { item: ctx.item, history: ctx.history }); },
     delete() { setView('delete', { item: ctx.item, history: ctx.history }); },
@@ -1111,6 +1181,26 @@ const KruxSessionUI = (() => {
     setView('register', { info, result: 'send', style: 'redpoint', companions: [], rating: 0 });
   }
 
+  // Todas las sesiones finalizadas. from: resumen desde el que se abre (para poder volver a él)
+  async function openExport(from = {}) {
+    const back = { history: from.history };   // sin item: el texto es de todas, «Volver» no aplica
+    setView('export', { ...back, loading: true });
+    try {
+      const sessions = await S().list(50);
+      const items = await Promise.all(sessions.map(async session => {
+        let entries = [];
+        try { entries = await S().ascentsOf(session.id); } catch (e) { /* el texto avisa de lo que falta */ }
+        return { session, entries };
+      }));
+      if (view !== 'export') return;   // se cerró mientras cargaba
+      if (!items.length) { setView('export', { ...back, error: navigator.onLine === false ? 'Sin conexión: inténtalo con cobertura.' : 'Todavía no hay sesiones terminadas que exportar.' }); return; }
+      setView('export', { ...back, text: kxsExportText(items), count: items.length });
+    } catch (e) {
+      console.warn('[sesión] exportar todo:', e);
+      if (view === 'export') setView('export', { ...back, error: 'No se pudieron leer tus sesiones.' });
+    }
+  }
+
   function openSummary(item, { history = false } = {}) {
     setView('summary', { item, history });
   }
@@ -1224,7 +1314,7 @@ const KruxSessionUI = (() => {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
-  return { mountMap, openStart, openActive, openGymChoice, openRegister, openSummary, openShared, refreshGymHub, close, isOpen, _views: () => VIEWS };
+  return { mountMap, openStart, openActive, openGymChoice, openRegister, openSummary, openExport, openShared, refreshGymHub, close, isOpen, _views: () => VIEWS };
 })();
 
 window.KruxSessionUI = KruxSessionUI;
