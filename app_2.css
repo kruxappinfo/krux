@@ -37245,3 +37245,10 @@ body.session-open #ex-library-modal { z-index: 100020; }
 
 /* Entrena: la vista acaba sobre la barra inferior flotante y lo que queda detrás era el blanco del contenedor (franja blanca). Con Entrena abierto, el contenedor toma el fondo cálido. */
 .content:has(> #train-view.active) { background: var(--kx-chalk, #F7F6F0); }
+
+/* ── Apuntes a la vista y exportación del entrenamiento ─────────── */
+.kxs-entry-note { margin-top: 4px; font-size: var(--kx-fs-meta); font-weight: 500; line-height: 1.45; color: var(--kx-ink); white-space: pre-line; overflow-wrap: anywhere; }
+.ax-sheet-overlay .ax-asc-text { min-width: 0; }
+.ax-sheet-overlay .ax-asc-note { margin: 4px 0 0; font-size: var(--kx-fs-meta); line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.kxs-export-row { display: grid; margin: 0 0 16px; }
+.kxs-export-text { box-sizing: border-box; width: 100%; margin: 8px 0; padding: 12px; border: 1px solid var(--kx-line); border-radius: var(--kx-radius-sm); background: var(--kx-stone-card); color: var(--kx-ink); font: 12px/1.5 ui-monospace, Menlo, monospace; resize: vertical; }
