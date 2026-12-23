@@ -5,6 +5,8 @@
 import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
+// Barrera de edad (INC-01): estas pruebas describen a una persona adulta. Sin edad no se proponen suspensiones ni colgados.
+require('../train-age-gate.js').setSource(() => '1990-05');
 const gen = require('./fixtures/recommender-baseline-gen.cjs');
 const base = require('./fixtures/recommender-baseline.json');
 

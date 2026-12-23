@@ -86,12 +86,16 @@
       <button type="button" class="fs-step-b" data-fs="inc" data-i="${i}" data-k="${key}" aria-label="${esc(`Más ${f.label.toLowerCase()} en ${it.name}`)}"${v >= f.max ? ' disabled' : ''}>${IC.plus}</button></div></div>`;
   }
 
+  // Barrera de edad (INC-01): no se borra nada del borrador; lo que no puede hacerse se marca y no entra en la sesión
+  const ageBlocked = it => { const AG = window.KruxAgeGate, L = window.KruxLibrary; return !AG || AG.blocksItem(it, L && L.catalog && L.catalog()); };
+
   function render() {
     const m = modal(), L = window.KruxLibrary, G = window.KruxGuide, n = draft.items.length;
     const rows = draft.items.map((it, i) => `<li class="fs-item">
         <div class="fs-item-h">${L && L.exArt ? L.exArt(it, { size: 22, cls: 'fs-art' }) : ''}
           <div class="fs-item-tx"><small>${i + 1} de ${n}</small><b>${esc(it.name)}</b></div>
           ${G && G.button ? G.button(G.idFor(it), 'xg-btn--icon fs-guide') : ''}</div>
+        ${ageBlocked(it) ? `<p class="fs-hint fs-blocked" role="note">No entrará en la sesión. ${esc(window.KruxAgeGate ? window.KruxAgeGate.message() : '')}</p>` : ''}
         <div class="fs-steps">${stepper(i, 'sets', it)}${stepper(i, mainKey(it), it)}${stepper(i, 'restSec', it)}${stepper(i, 'weight', it)}</div>
         <div class="fs-item-tools"><button type="button" class="fs-ib" data-fs="up" data-i="${i}" aria-label="${esc(`Subir ${it.name}`)}"${i === 0 ? ' disabled' : ''}>${IC.up}</button>
           <button type="button" class="fs-ib" data-fs="down" data-i="${i}" aria-label="${esc(`Bajar ${it.name}`)}"${i === n - 1 ? ' disabled' : ''}>${IC.down}</button>
@@ -128,9 +132,11 @@
     if (!draft.items.length) return;
     if (window.KruxTrainSession && window.KruxTrainSession.isRunning()) { toast('Ya tienes un entrenamiento abierto'); return; }
     if (typeof window.openActiveSession !== 'function') { toast('No se ha podido empezar la sesión'); return; }
+    const exercises = draft.items.filter(it => !ageBlocked(it));
+    if (!exercises.length) { toast(window.KruxAgeGate ? window.KruxAgeGate.message() : 'No se puede comprobar la sesión'); return; }
     const prev = window.kruxTrainData;
     // Sin planId: no toca el plan, no entra en el ajuste semana a semana y se registra como sesión libre
-    window.kruxTrainData = { name: (draft.name || '').trim() || DEFAULT_NAME, exercises: JSON.parse(JSON.stringify(draft.items)), demo: false };
+    window.kruxTrainData = { name: (draft.name || '').trim() || DEFAULT_NAME, exercises: JSON.parse(JSON.stringify(exercises)), demo: false };
     close();
     window.openActiveSession();
     // La sesión ya tiene su copia: Entrena vuelve a mostrar el día que estaba elegido
@@ -157,6 +163,8 @@
       const again = $('free-session-modal').querySelector(`[data-fs="${act}"][data-i="${i}"][data-k="${k}"]`); if (again && !again.disabled) again.focus();
     }
   }
+
+  if (window.KruxAgeGate) window.KruxAgeGate.onChange(() => { const m = $('free-session-modal'); if (draft && m && m.classList.contains('is-open')) render(); });
 
   window.KruxFree = { open, close };
 }());

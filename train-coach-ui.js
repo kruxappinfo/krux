@@ -421,6 +421,7 @@
     else if (view.type === 'mental-done') html = mentalDoneScreen();
     else if (view.type === 'preparing') html = preparingScreen();
     else if (view.type === 'tk-tests') html = tkTestsScreen();
+    else if (['tk-hang', 'tk-load', 'tk-pull'].includes(view.type) && !ageOk()) { tkStop(); view = { type: 'tk-tests', from: testsCtx.from, wantsMental: testsCtx.wantsMental }; html = tkTestsScreen(); }
     else if (view.type === 'tk-hang') html = tkHangScreen();
     else if (view.type === 'tk-load') html = tkLoadScreen();
     else if (view.type === 'tk-pull') html = tkPullScreen();
@@ -1234,11 +1235,41 @@
   const LV_TXT = { baja: 'Baja', media: 'Media', alta: 'Alta' };
   const AREA_TXT = { trabajar: 'A trabajar', medio: 'Bien', fuerte: 'Punto fuerte' };
 
+  // ── Barrera de edad (INC-01, train-age-gate.js) ──
+  // Colgado, lastre y dominadas son suspensiones: sin fecha válida o con menos de 18 no se hacen ni se anotan.
+  const AGE_TESTS = ['hang', 'load', 'pull'];
+  const AG = () => window.KruxAgeGate;
+  const ageOk = () => !!AG() && AG().allowed();
+  const ageMsg = () => (AG() ? AG().message() : 'No se puede comprobar tu edad.');
+  const testBlocked = kind => AGE_TESTS.includes(kind) && !ageOk();
+  function ageCard() {
+    const v = (AG() && AG().birthMonth()) || '';
+    const d = new Date(), max = `${d.getFullYear() - 5}-12`;
+    return `<div class="pe-card tk-card"><h3 class="pe-label">Tu mes y año de nacimiento</h3>
+        <p class="xl-text xl-text--muted">${ageOk() ? 'KRUX reserva suspensiones, tracciones y colgados a mayores de 18 años como precaución interna.' : esc(ageMsg())} Es lo que tú declaras: KRUX no puede comprobarlo. Solo lo ves tú.</p>
+        <label class="cx-field"><span class="pe-label">Nacimiento</span>
+          <input type="month" class="cx-input" id="tk-birth" min="1920-01" max="${max}" placeholder="AAAA-MM" value="${esc(v)}"></label>
+        <div class="cx-card-actions"><button type="button" class="cx-btn cx-btn--secondary" data-cx="tk-birth-save">Guardar fecha</button>
+          ${v ? '<button type="button" class="cx-btn cx-btn--ghost" data-cx="tk-birth-clear">Borrar</button>' : ''}</div></div>`;
+  }
+  async function saveBirth() {
+    const input = $('tk-birth');
+    try {
+      if (!AG() || !(await AG().save(input ? input.value : ''))) toast('Escribe un mes y año válidos', 'info');
+    } catch (_) { toast('No se pudo guardar la fecha', 'error', { detail: 'Inténtalo de nuevo cuando tengas conexión.' }); }
+  }
+  async function clearBirth() {
+    try { if (AG()) await AG().clear(); } catch (_) { toast('No se pudo borrar la fecha', 'error'); }
+  }
+  // Si la fecha cambia con una pantalla de tests abierta, se vuelve a pintar (y render() saca de un test que ya no puede hacerse)
+  if (window.KruxAgeGate) window.KruxAgeGate.onChange(() => { if (view && /^tk-/.test(view.type) && !view.run) render(); });
+
   // Bloque de dedos para el plan (recommendPlan · fingers). Sin tests de dedos: undefined (el plan no cambia).
   function fingersForPlan() {
     if (!KT) return undefined;
     const b = KT.fingerBlock({ results: testResults, today: todayKey(), goal: profile && profile.goalPrimary });
     if (b.mode !== 'method') return undefined;
+    if (!ageOk()) return { mode: 'none', text: ageMsg() };
     const m = KMD && KMD.get(b.methodId);
     return Object.assign({}, b, { items: KT.planItems(b), why: `${m ? m.name : 'Bloque de dedos'} · según tus tests` });
   }
@@ -1278,12 +1309,13 @@
     // Una tarjeta por test: nombre, qué mide en una línea, tu último resultado y una sola acción principal
     const card = (n, title, what, val, kind, done) => `<div class="pe-card tk-card"><div class="tk-card-top"><h3 class="pe-label">${n} · ${title}</h3>${val ? `<span class="tk-val">${esc(val)}</span>` : '<span class="tk-val is-empty">Pendiente</span>'}</div>
         <p class="xl-text xl-text--muted">${what}</p>
-        <div class="cx-card-actions"><button type="button" class="cx-btn cx-btn--primary" data-tk-run="${kind}">${done ? 'Repetir' : 'Hacer'}</button>
-          <button type="button" class="cx-btn cx-btn--ghost" data-tk-manual="${kind}">Ya sé el resultado</button></div></div>`;
+        ${testBlocked(kind) ? '<p class="pe-hint" role="note">No disponible: es una precaución interna de KRUX por edad.</p></div>' : `<div class="cx-card-actions"><button type="button" class="cx-btn cx-btn--primary" data-tk-run="${kind}">${done ? 'Repetir' : 'Hacer'}</button>
+          <button type="button" class="cx-btn cx-btn--ghost" data-tk-manual="${kind}">Ya sé el resultado</button></div></div>`}`;
     const any = l.hang || l.load || l.pull || l.flex || answered;
     return shell({
       title: 'Tus tests', sub: l.due ? 'Toca repetirlos' : '', backLabel: view.from === 'assistant' ? 'Paso anterior' : 'Cerrar', close: view.from !== 'assistant',
       body: `${l.due ? `<div class="xl-alert xl-alert--soft" role="note"><p class="xl-text">Tienen más de ${KT.RETEST_WEEKS} semanas: repítelos.</p></div>` : ''}
+        ${ageCard()}
         ${card(1, 'Colgado', 'Cuánto aguantas colgado de una regleta.', l.hang ? `${l.hang.seconds} s · ${l.hang.edgeMm} mm` : '', 'hang', l.hang)}
         ${card(2, 'Lastre', `Cuánto peso añades (o quitas) aguantando 5 s en ${KT.LOAD_EDGE} mm.`, l.load ? `${l.load.loadKg > 0 ? '+' : ''}${l.load.loadKg} kg` : '', 'load', l.load)}
         ${card(3, 'Dominadas', 'Cuántas haces seguidas.', l.pull ? String(l.pull.reps) : '', 'pull', l.pull)}
@@ -1390,6 +1422,7 @@
 
   function tkRun(kind, manual) {
     tkStop();
+    if (testBlocked(kind)) { toast(ageMsg(), 'info', { duration: 7000 }); return; }
     const l = tkLatest();
     if (kind === 'hang') view = Object.assign({}, view, { type: 'tk-hang', manual, run: false, draft: { edgeMm: (l.hang && l.hang.edgeMm) || KT.HANG_EDGE_DEFAULT, seconds: null } });
     else if (kind === 'pull') view = Object.assign({}, view, { type: 'tk-pull', manual, draft: { reps: null } });
@@ -1398,6 +1431,7 @@
     render();
   }
   function tkStart() {
+    if (!ageOk()) { backToTests(); return; }
     view.run = true; view.t0 = Date.now(); render();
     tkTimer = setInterval(() => { const el = $('tk-clock'); if (el) el.textContent = fmtClock((Date.now() - view.t0) / 1000); }, 100);
   }
@@ -1407,6 +1441,7 @@
     view.run = false; render();
   }
   function tkAttempt() {
+    if (!ageOk()) { backToTests(); return; }
     const a = view.att;
     if (a.next == null) return;
     tkStop();
@@ -1432,6 +1467,7 @@
 
   async function tkSave(kind) {
     tkStop();
+    if (testBlocked(kind)) { toast(ageMsg(), 'info', { duration: 7000 }); backToTests(); return; }
     const d = view.draft;
     const base = { dateKey: todayKey(), source: view.manual ? 'manual' : 'test' };
     const r = kind === 'hang' ? Object.assign(base, { kind: 'hang-time', edgeMm: d.edgeMm, seconds: d.seconds })
@@ -1457,7 +1493,8 @@
     const lv = KT.level(l), dx = KT.diagnose(l);
     const b = KT.fingerBlock({ latest: l, goal: profile && profile.goalPrimary });
     const LV = { inicial: 'Inicial', medio: 'Medio', alto: 'Alto' };
-    const m = b.mode === 'method' && KMD ? KMD.get(b.methodId) : null;
+    // Sin edad válida no se enseña ninguna pauta de dedos, aunque haya resultados antiguos guardados
+    const m = b.mode === 'method' && KMD && ageOk() ? KMD.get(b.methodId) : null;
     const s = b.start || {};
     const cfg = !m ? '' : b.methodId === 'int'
       ? `${s.sets} rondas de ${s.reps} × ${s.hangS} s · pausa ${s.restRepS} s`
@@ -1483,7 +1520,7 @@
     return shell({
       title: 'Tu resultado', sub: '', backLabel: 'Volver',
       body: `${rows.length ? `<div class="pe-card"><ul class="cx-rows">${rows.map(([k, v]) => `<li><span>${esc(k)}</span><b>${esc(v)}</b></li>`).join('')}</ul></div>` : ''}
-        ${dx.need ? `<div class="pe-card"><p class="xl-text">${esc(KT.NEED_TEXT[dx.need])}</p></div>` : ''}
+        ${dx.need && ageOk() ? `<div class="pe-card"><p class="xl-text">${esc(KT.NEED_TEXT[dx.need])}</p></div>` : ''}
         ${m ? `<div class="pe-card"><h3 class="pe-label">Tu bloque de dedos · ${b.weeks} semanas</h3>
           <p class="xl-text"><b>${esc(m.name)}</b> · ${esc(cfg)}</p>
           ${b.notes.length ? `<details class="tk-more"><summary>Más detalles</summary><ul class="cx-plan-notes">${b.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}</div>` : ''}
@@ -1512,6 +1549,8 @@
       case 'tk-later': case 'tk-done': afterTests(); return true;
       case 'tk-result': view = Object.assign({}, view, { type: 'tk-result' }); render(); return true;
       case 'tk-back-tests': view = Object.assign({}, view, { type: 'tk-tests' }); render(); return true;
+      case 'tk-birth-save': saveBirth(); return true;
+      case 'tk-birth-clear': clearBirth(); return true;
       case 'tk-start': tkStart(); return true;
       case 'tk-stop': tkStopClock(); return true;
       case 'tk-attempt': tkAttempt(); return true;

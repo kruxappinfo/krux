@@ -155,7 +155,9 @@ describe('Service Worker: versión de caché y descarga de los JS protegidos', (
     const withoutPush = (x) => x.replace(" './vendor/firebase-9.23.0/firebase-messaging-compat.js',", '')
       // v374→v375: las miniaturas de las fotos de ejercicios (assets/train/ex/*.thumb.webp) se precachean
       .replace(/ '\.\/assets\/train\/ex\/[a-z0-9.-]+\.thumb\.webp',/g, '')
-      .replace(/self\.addEventListener\('push'[\s\S]*$/, '');
+      .replace(/self\.addEventListener\('push'[\s\S]*$/, '')
+      // INC-01: la barrera de edad se precachea (sin ella, sin conexión no habría con qué comprobarla)
+      .replace(" './train-age-gate.js',", '');
     // v374→v375: './activity-ui.js' estaba DOS veces en la precarga y Cache.addAll rechaza duplicados (la precarga fallaba entera sin avisar); se quita la repetición
     const noActivityDup = (x) => x.split(" './activity-ui.js',").join('');
     expect(noActivityDup(withoutPush(normalized))).toBe(noActivityDup(withoutPush(a)));
