@@ -69,14 +69,11 @@ describe('qué está restringido', () => {
     const doc = Object.assign({}, byId('suspension-pasiva'), { contentVersion: 9, equipment: { required: ['peso-corporal'], optional: [], alternatives: [] } });
     expect(G.blocks(X.createCatalog({ ...DATA, exercises: DATA.exercises.map(e => (e.id === doc.id ? doc : e)) }).byId.get('suspension-pasiva'))).toBe(true);
   });
-  it('planes antiguos en texto libre y nombres que apuntan a otra ficha', () => {
-    ['Suspensiones en canto', 'Dominadas', 'Colgarse de la barra', 'Campus', 'Max hang 10 s', 'Toes to bar'].forEach(name => {
-      expect([name, G.isRestrictedItem({ name }, catalog)]).toEqual([name, true]);
-    });
-    expect(G.isRestrictedItem({ name: 'Dominada estricta', exerciseId: 'plancha' }, catalog)).toBe(true);
-    expect(G.isRestrictedItem({ name: 'Plancha', exerciseId: 'dominada-estricta' }, catalog)).toBe(true);
-    ['Plancha', 'Trabajo escapular en suelo', 'Flexiones', 'Sentadilla'].forEach(name => expect([name, G.isRestrictedItem({ name }, catalog)]).toEqual([name, false]));
-    expect(G.isRestrictedItem(item('fondos'), catalog)).toBe(false);
+  it('solo cuenta el identificador, nunca el nombre', () => {
+    expect(G.classify({ name: 'Dominada estricta', exerciseId: 'plancha' }, catalog)).toBe('ok');
+    expect(G.classify({ name: 'Plancha', exerciseId: 'dominada-estricta' }, catalog)).toBe('restricted');
+    ['Plancha', 'Dominadas', 'Flexiones'].forEach(name => expect([name, G.classify({ name }, catalog)]).toEqual([name, 'unknown']));
+    expect(G.classify(item('fondos'), catalog)).toBe('ok');
   });
 });
 

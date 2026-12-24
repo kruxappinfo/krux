@@ -1243,7 +1243,7 @@
   const ageMsg = () => (AG() ? AG().message() : 'No se puede comprobar tu edad.');
   const testBlocked = kind => AGE_TESTS.includes(kind) && !ageOk();
   function ageCard() {
-    const v = (AG() && AG().birthMonth()) || '';
+    const v = (AG() && (AG().birthMonth() || AG().pendingMonth())) || '';
     const d = new Date(), max = `${d.getFullYear() - 5}-12`;
     return `<div class="pe-card tk-card"><h3 class="pe-label">Tu mes y año de nacimiento</h3>
         <p class="xl-text xl-text--muted">${ageOk() ? 'KRUX reserva suspensiones, tracciones y colgados a mayores de 18 años como precaución interna.' : esc(ageMsg())} Es lo que tú declaras: KRUX no puede comprobarlo. Solo lo ves tú.</p>
@@ -1252,11 +1252,18 @@
         <div class="cx-card-actions"><button type="button" class="cx-btn cx-btn--secondary" data-cx="tk-birth-save">Guardar fecha</button>
           ${v ? '<button type="button" class="cx-btn cx-btn--ghost" data-cx="tk-birth-clear">Borrar</button>' : ''}</div></div>`;
   }
+  // Sin conexión la escritura queda en cola y no responde: a los 6 s se avisa de que aún no cuenta
+  const BIRTH_WAIT_MS = 6000;
   async function saveBirth() {
     const input = $('tk-birth');
+    const failed = () => toast('No se pudo guardar la fecha', 'error', { detail: 'Inténtalo de nuevo cuando tengas conexión.' });
     try {
-      if (!AG() || !(await AG().save(input ? input.value : ''))) toast('Escribe un mes y año válidos', 'info');
-    } catch (_) { toast('No se pudo guardar la fecha', 'error', { detail: 'Inténtalo de nuevo cuando tengas conexión.' }); }
+      if (!AG()) return;
+      const write = AG().save(input ? input.value : '');
+      const r = await Promise.race([write, new Promise(res => setTimeout(() => res('late'), BIRTH_WAIT_MS))]);
+      if (r === 'late') { write.catch(failed); AG().notify('Fecha pendiente de confirmar', 'Se guardará cuando haya conexión. Hasta entonces sigue bloqueado.'); }
+      else if (!r) toast('Escribe un mes y año válidos', 'info');
+    } catch (_) { failed(); }
   }
   async function clearBirth() {
     try { if (AG()) await AG().clear(); } catch (_) { toast('No se pudo borrar la fecha', 'error'); }

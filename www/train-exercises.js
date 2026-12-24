@@ -528,8 +528,13 @@
     return item;
   }
 
+  // INC-01: un identificador adivinado por el nombre no puede convertir en comprobable un plan que no lo es. Solo se enlaza
+  // cuando consta que la persona es mayor de edad (para ella el enlace aporta guía y parámetros y no abre nada).
   function linkPlanItem(catalog, item) {
     if (!item || item.exerciseId) return item;
+    const g = typeof self !== 'undefined' ? self : globalThis;
+    const AG = g.KruxAgeGate || (typeof module === 'object' && module.exports && typeof require === 'function' ? require('./train-age-gate.js') : null);
+    if (!AG || !AG.allowed()) return item;
     const ex = resolveByName(catalog, item.name);
     if (ex) {
       item.exerciseId = ex.id;

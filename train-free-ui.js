@@ -87,7 +87,10 @@
   }
 
   // Barrera de edad (INC-01): no se borra nada del borrador; lo que no puede hacerse se marca y no entra en la sesión
-  const ageBlocked = it => { const AG = window.KruxAgeGate, L = window.KruxLibrary; return !AG || AG.blocksItem(it, L && L.catalog && L.catalog()); };
+  const catalogNow = () => (window.KruxLibrary && window.KruxLibrary.catalog ? window.KruxLibrary.catalog() : null);
+  const ageBlocked = it => { const AG = window.KruxAgeGate; return !AG || AG.blocksItem(it, catalogNow()); };
+  const noId = it => { const AG = window.KruxAgeGate; return !!AG && !AG.allowed() && AG.classify(it, catalogNow()) === 'unknown'; };
+  const blockedText = it => { const AG = window.KruxAgeGate; return !AG ? '' : noId(it) ? AG.noIdMessage() : AG.message(); };
 
   function render() {
     const m = modal(), L = window.KruxLibrary, G = window.KruxGuide, n = draft.items.length;
@@ -95,7 +98,7 @@
         <div class="fs-item-h">${L && L.exArt ? L.exArt(it, { size: 22, cls: 'fs-art' }) : ''}
           <div class="fs-item-tx"><small>${i + 1} de ${n}</small><b>${esc(it.name)}</b></div>
           ${G && G.button ? G.button(G.idFor(it), 'xg-btn--icon fs-guide') : ''}</div>
-        ${ageBlocked(it) ? `<p class="fs-hint fs-blocked" role="note">No entrará en la sesión. ${esc(window.KruxAgeGate ? window.KruxAgeGate.message() : '')}</p>` : ''}
+        ${ageBlocked(it) ? `<p class="fs-hint fs-blocked" role="note">${noId(it) ? 'La sesión no puede empezar.' : 'No entrará en la sesión.'} ${esc(blockedText(it))}</p>` : ''}
         <div class="fs-steps">${stepper(i, 'sets', it)}${stepper(i, mainKey(it), it)}${stepper(i, 'restSec', it)}${stepper(i, 'weight', it)}</div>
         <div class="fs-item-tools"><button type="button" class="fs-ib" data-fs="up" data-i="${i}" aria-label="${esc(`Subir ${it.name}`)}"${i === 0 ? ' disabled' : ''}>${IC.up}</button>
           <button type="button" class="fs-ib" data-fs="down" data-i="${i}" aria-label="${esc(`Bajar ${it.name}`)}"${i === n - 1 ? ' disabled' : ''}>${IC.down}</button>
@@ -132,6 +135,7 @@
     if (!draft.items.length) return;
     if (window.KruxTrainSession && window.KruxTrainSession.isRunning()) { toast('Ya tienes un entrenamiento abierto'); return; }
     if (typeof window.openActiveSession !== 'function') { toast('No se ha podido empezar la sesión'); return; }
+    if (draft.items.some(noId)) { toast(window.KruxAgeGate.noIdMessage()); return; }
     const exercises = draft.items.filter(it => !ageBlocked(it));
     if (!exercises.length) { toast(window.KruxAgeGate ? window.KruxAgeGate.message() : 'No se puede comprobar la sesión'); return; }
     const prev = window.kruxTrainData;

@@ -28,9 +28,8 @@
   const EXEMPT_IDS = Object.freeze(['fondos']);
   // Respaldo para fichas nuevas o remotas: lo que exige uno de estos materiales es un colgado o una suspensión.
   const HANG_GEAR = Object.freeze(['barra', 'multipresa', 'campus']);
-  // Ítems en texto libre (planes antiguos), sin ficha que consultar
-  const TEXT = /suspensi[oó]n|suspensiones|dominada|colgad|colgar|campus|regleta|multipresa|hangboard|fingerboard|max[\s-]*hang|toes[\s-]*to[\s-]*bar|block[\s-]*pull|bloqueo isom|remo invertido/i;
-
+  // Los planes, borradores y sesiones se juzgan SOLO por identificadores (exerciseId). El nombre no decide nada: un ítem sin
+  // identificador, o con uno que no está en el catálogo, no se puede comprobar y queda bloqueado si no consta la mayoría de edad.
   const MSG_UNDER = 'KRUX reserva las suspensiones, tracciones y colgados para mayores de 18 años. Es una precaución interna de la app, no una norma médica.';
   const MSG_UNKNOWN = 'Para suspensiones, tracciones y colgados indica tu mes y año de nacimiento en Entrena › Tests de nivel. KRUX los reserva a mayores de 18 años como precaución interna.';
 
@@ -47,9 +46,12 @@
   }
   const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
+  const MSG_PENDING = 'Tu fecha de nacimiento está pendiente de confirmar: se necesita conexión. Hasta entonces, suspensiones, tracciones y colgados siguen bloqueados.';
+  const MSG_NOID = 'Hay ejercicios que KRUX no puede identificar porque no están enlazados a una ficha. Sustitúyelos por ejercicios de la biblioteca';
+
   // ── Fuente de la fecha ──────────────────────────────────────────────
   // En la app: users/{uid}/training_check/current, en vivo y solo de la cuenta actual. En las pruebas: setSource().
-  let stored = { uid: null, birthMonth: null };
+  let stored = { uid: null, birthMonth: null, pending: null };
   let source = null, stop = null;
   const listeners = new Set();
   const currentUid = () => { try { const u = root.firebase && root.firebase.auth().currentUser; return u ? u.uid : null; } catch (_) { return null; } };
@@ -63,27 +65,38 @@
   }
   const age = today => ageFrom(birthMonth(), today || todayKey());
   const allowed = today => { const a = age(today); return Number.isInteger(a) && a >= MIN_AGE; };
-  const message = () => (age() == null ? MSG_UNKNOWN : MSG_UNDER);
+  // Fecha escrita en este dispositivo que el servidor aún no ha confirmado (no concede nada)
+  const pendingMonth = () => (stored.uid && stored.uid === currentUid() ? stored.pending : null);
+  const message = () => (age() != null ? MSG_UNDER : pendingMonth() ? MSG_PENDING : MSG_UNKNOWN);
+  const noIdMessage = () => MSG_NOID + (age() == null ? ' o indica tu fecha de nacimiento en Entrena › Tests de nivel.' : '.');
 
   const doc = uid => root.firebase.firestore().collection('users').doc(uid).collection('training_check').doc('current');
   function watch(user) {
     if (stop) { stop(); stop = null; }
-    stored = { uid: user ? user.uid : null, birthMonth: null };
+    stored = { uid: user ? user.uid : null, birthMonth: null, pending: null };
     notify();
     if (!user) return;
     try {
-      stop = doc(user.uid).onSnapshot(s => {
+      // includeMetadataChanges: hace falta para saber cuándo el servidor confirma una escritura local
+      stop = doc(user.uid).onSnapshot({ includeMetadataChanges: true }, s => {
         if (stored.uid !== user.uid) return;
-        const v = s.exists ? s.data().birthMonth : null;
-        stored.birthMonth = ageFrom(v, todayKey()) == null ? null : v;
+        const v = s.exists ? s.data().birthMonth : null, a = ageFrom(v, todayKey());
+        // Una escritura sin confirmar puede quitar acceso al instante, pero nunca darlo
+        const unconfirmed = !!(s.metadata && s.metadata.hasPendingWrites) && a != null && a >= MIN_AGE;
+        stored.pending = unconfirmed ? v : null;
+        stored.birthMonth = a == null || unconfirmed ? null : v;
         notify();
-      }, () => { if (stored.uid === user.uid) { stored.birthMonth = null; notify(); } });
-    } catch (_) { stored.birthMonth = null; }
+      }, () => {
+        stop = null;   // el oyente ha muerto: save() lo vuelve a abrir
+        if (stored.uid === user.uid) { stored.birthMonth = null; stored.pending = null; notify(); }
+      });
+    } catch (_) { stop = null; stored.birthMonth = null; }
   }
   // Guarda o borra la fecha. Devuelve false si no es válida o no hay cuenta.
   async function save(value) {
     const uid = currentUid();
     if (!uid || ageFrom(value, todayKey()) == null) return false;
+    if (!stop) watch(root.firebase.auth().currentUser);
     await doc(uid).set({ schemaVersion: 1, birthMonth: value, updatedAt: root.firebase.firestore.FieldValue.serverTimestamp() });
     return true;
   }
@@ -96,28 +109,49 @@
 
   // ── Qué está restringido ────────────────────────────────────────────
   const list = v => (Array.isArray(v) ? v : []);
-  const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-  function isRestricted(ex) {
-    if (!ex || EXEMPT_IDS.includes(ex.id)) return false;
-    return RESTRICTED_IDS.includes(ex.id) || list(ex.equipment && ex.equipment.required).some(g => HANG_GEAR.includes(g));
+  const isRestricted = ex => !!ex && !EXEMPT_IDS.includes(ex.id)
+    && (RESTRICTED_IDS.includes(ex.id) || list(ex.equipment && ex.equipment.required).some(g => HANG_GEAR.includes(g)));
+  const gearKnown = ex => !!(ex && ex.equipment && Array.isArray(ex.equipment.required));
+  // → 'ok' | 'restricted' | 'unknown'. Solo identificadores: el nombre del ítem no se lee.
+  function classify(item, catalog) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return 'unknown';
+    if (Array.isArray(item.exercises) || Array.isArray(item.items)) return 'unknown';   // bloque agrupado: formato no reconocido
+    const id = typeof item.exerciseId === 'string' ? item.exerciseId : '';
+    if (!id) return 'unknown';
+    if (RESTRICTED_IDS.includes(id)) return 'restricted';
+    if (EXEMPT_IDS.includes(id)) return 'ok';
+    const ex = catalog && catalog.byId ? catalog.byId.get(id) : null;
+    if (!gearKnown(ex)) return 'unknown';
+    return isRestricted(ex) ? 'restricted' : 'ok';
   }
-  function isRestrictedItem(item, catalog) {
-    if (!item) return false;
-    if (item.exerciseId && RESTRICTED_IDS.includes(item.exerciseId)) return true;
-    const ex = item.exerciseId && catalog && catalog.byId ? catalog.byId.get(item.exerciseId) : null;
-    if (!ex) return TEXT.test(String(item.name || ''));
-    if (isRestricted(ex)) return true;
-    // Un ítem que se llama como un ejercicio restringido no se cuela apuntando a otra ficha
-    const n = norm(item.name);
-    return !!n && list(catalog.exercises).some(e => norm(e.name) === n && isRestricted(e));
-  }
-  const blocks = ex => isRestricted(ex) && !allowed();
-  const blocksItem = (item, catalog) => isRestrictedItem(item, catalog) && !allowed();
-  // → { kept, removed } sin modificar los ítems ni la lista
+  const blocks = ex => !!ex && (isRestricted(ex) || (!gearKnown(ex) && !EXEMPT_IDS.includes(ex.id))) && !allowed();
+  const blocksItem = (item, catalog) => !allowed() && classify(item, catalog) !== 'ok';
+  // → { kept, removed, unknown } sin modificar los ítems ni la lista (unknown: los de removed que no se pueden identificar)
   function filterItems(items, catalog) {
-    const ok = allowed(), kept = [], removed = [];
-    list(items).forEach(it => (!ok && isRestrictedItem(it, catalog) ? removed : kept).push(it));
-    return { kept, removed };
+    const ok = allowed(), kept = [], removed = [], unknown = [];
+    list(items).forEach(it => {
+      const c = ok ? 'ok' : classify(it, catalog);
+      (c === 'ok' ? kept : removed).push(it);
+      if (c === 'unknown') unknown.push(it);
+    });
+    return { kept, removed, unknown };
+  }
+  // Revisa un plan entero, también en formatos antiguos. opaque: su estructura no se entiende. Sin fecha válida de adulto,
+  // un plan solo es válido (ok) si cada ejercicio se identifica y ninguno está restringido.
+  function checkPlan(plan, catalog) {
+    const out = { ok: true, restricted: 0, unknown: 0, opaque: false };
+    if (allowed()) return out;
+    if (!plan || typeof plan !== 'object') out.opaque = true;
+    else {
+      if (plan.sessions !== undefined && !Array.isArray(plan.sessions)) out.opaque = true;
+      if (plan.sessions === undefined && (plan.exercises !== undefined || plan.days !== undefined)) out.opaque = true;
+      list(plan.sessions).forEach(s => {
+        if (!s || typeof s !== 'object' || (s.exercises !== undefined && !Array.isArray(s.exercises))) { out.opaque = true; return; }
+        list(s.exercises).forEach(it => { const c = classify(it, catalog); if (c !== 'ok') out[c]++; });
+      });
+    }
+    out.ok = !out.opaque && !out.restricted && !out.unknown;
+    return out;
   }
   // Catálogo del que un generador puede elegir: sin las fichas restringidas si la persona no puede hacerlas
   function safeCatalog(catalog) {
@@ -128,30 +162,80 @@
     return Object.assign({}, catalog, { exercises, byId: only(catalog.byId), byName: only(catalog.byName) });
   }
 
-  // ── Embudo de sesiones ──────────────────────────────────────────────
+  // ── Puntos de control sobre app_3.js (sin modificarlo) ──────────────
+  const catalogNow = () => (root.KruxLibrary && root.KruxLibrary.catalog ? root.KruxLibrary.catalog() : null);
+  // El editor de planes y los tests van por encima de los avisos (z-index 60000): mientras dura uno de la barrera, se suben
+  const TOAST_MS = 7000;
+  let lowerTimer = null;
+  function toast(title, detail) {
+    if (typeof root.showToast !== 'function') return;
+    root.showToast(title, 'info', { detail, duration: TOAST_MS });
+    const host = root.document && root.document.getElementById && root.document.getElementById('toast-container');
+    if (!host) return;
+    host.style.zIndex = '100000';
+    clearTimeout(lowerTimer);
+    lowerTimer = setTimeout(() => { host.style.zIndex = ''; }, TOAST_MS + 500);
+  }
+  const planMessage = r => (r.opaque ? 'Este plan tiene un formato que KRUX no puede comprobar.' : r.unknown ? noIdMessage() : message());
+  // Sustituye obj[name] una sola vez
+  function wrap(obj, name, make) {
+    if (!obj || typeof obj[name] !== 'function' || obj[name].kruxAgeGate) return false;
+    const wrapped = make(obj[name]);
+    wrapped.kruxAgeGate = true;
+    obj[name] = wrapped;
+    return true;
+  }
   // Todo entrenamiento (Hoy, calendario, plan, sesión libre, recomendación, repetición) se abre con window.openActiveSession a
   // partir de window.kruxTrainData. Aquí se vuelve a comprobar justo antes de empezar.
-  function install() {
-    const open = root.openActiveSession;
-    if (typeof open !== 'function' || open.kruxAgeGate) return false;
-    const gated = function () {
-      const data = root.kruxTrainData;
-      if (data && Array.isArray(data.exercises)) {
-        const cat = root.KruxLibrary && root.KruxLibrary.catalog ? root.KruxLibrary.catalog() : null;
-        const { kept, removed } = filterItems(data.exercises, cat);
+  const gateSession = open => function () {
+    if (!allowed()) {
+      const data = root.kruxTrainData, items = data && data.exercises;
+      const running = !!(root.KruxTrainSession && root.KruxTrainSession.isRunning && root.KruxTrainSession.isRunning());
+      if (!Array.isArray(items)) {
+        if (!running) { toast('No se puede empezar esta sesión', 'No se ha podido comprobar su contenido.'); return undefined; }
+      } else {
+        const { kept, removed, unknown } = filterItems(items, catalogNow());
+        // Con un solo ejercicio sin identificar no se sabe qué contiene la sesión: no empieza ninguna parte
+        if (unknown.length) { toast('No se puede empezar esta sesión', noIdMessage()); return undefined; }
         if (removed.length) {
-          if (typeof root.showToast === 'function') {
-            root.showToast(kept.length ? `${removed.length === 1 ? 'Se ha dejado fuera 1 ejercicio' : `Se han dejado fuera ${removed.length} ejercicios`}` : 'No se puede empezar esta sesión', 'info', { detail: message(), duration: 7000 });
-          }
+          toast(kept.length ? (removed.length === 1 ? 'Se ha dejado fuera 1 ejercicio' : `Se han dejado fuera ${removed.length} ejercicios`) : 'No se puede empezar esta sesión', message());
           if (!kept.length) return undefined;
           root.kruxTrainData = Object.assign({}, data, { exercises: kept });
         }
       }
-      return open.apply(this, arguments);
-    };
-    gated.kruxAgeGate = true;
-    root.openActiveSession = gated;
-    return true;
+    }
+    return open.apply(this, arguments);
+  };
+  // Guardar: no se escribe un plan que la persona no puede usar. Lo ya guardado no se toca.
+  const gateWrite = (pick, refusal) => write => function () {
+    if (!allowed()) {
+      const r = checkPlan(pick.apply(null, arguments), catalogNow());
+      if (!r.ok) { toast('No se ha guardado el plan', planMessage(r)); return Promise.resolve(refusal); }
+    }
+    return write.apply(this, arguments);
+  };
+  const storedPlan = id => list(root.kruxPlans).find(p => p && p.id === id) || null;
+  // Abrir: se puede editar (para quitar lo que no vale), pero se avisa de que así no se guarda ni se entrena
+  const gateEditor = open => function (opts) {
+    const result = open.apply(this, arguments);
+    if (!allowed()) {
+      const o = opts || {};
+      const plan = o.planId ? storedPlan(o.planId) : o.draft || (o.edit ? root.kruxActivePlan : null);
+      const r = plan ? checkPlan(plan, catalogNow()) : null;
+      if (r && !r.ok) toast('Este plan tiene ejercicios bloqueados', planMessage(r));
+    }
+    return result;
+  };
+  function install() {
+    const store = root.KruxTrainStore, plans = store && store.plans;
+    return [
+      wrap(root, 'openActiveSession', gateSession),
+      wrap(root, 'openPlanEditor', gateEditor),
+      wrap(store, 'savePlan', gateWrite(plan => plan, false)),
+      wrap(plans, 'create', gateWrite(content => content, null)),
+      wrap(plans, 'update', gateWrite((id, content) => content, null)),
+      wrap(plans, 'duplicate', gateWrite(id => storedPlan(id), null))
+    ].some(Boolean);
   }
 
   if (root && root.document) {
@@ -162,8 +246,8 @@
   }
 
   return Object.freeze({
-    MIN_AGE, RESTRICTED_IDS, EXEMPT_IDS, HANG_GEAR, ageFrom, age, allowed, message, birthMonth, save, clear,
-    isRestricted, isRestrictedItem, blocks, blocksItem, filterItems, safeCatalog, install,
+    MIN_AGE, RESTRICTED_IDS, EXEMPT_IDS, HANG_GEAR, ageFrom, age, allowed, message, noIdMessage, birthMonth, pendingMonth, save, clear,
+    notify: toast, isRestricted, classify, blocks, blocksItem, filterItems, checkPlan, safeCatalog, install,
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     setSource(fn) { source = typeof fn === 'function' ? fn : null; }   // solo para las pruebas
   });
