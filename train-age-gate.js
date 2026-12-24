@@ -72,6 +72,7 @@
 
   const doc = uid => root.firebase.firestore().collection('users').doc(uid).collection('training_check').doc('current');
   function watch(user) {
+    if (user && stop && stored.uid === user.uid) return;   // la misma cuenta ya se está escuchando
     if (stop) { stop(); stop = null; }
     stored = { uid: user ? user.uid : null, birthMonth: null, pending: null };
     notify();
@@ -80,11 +81,12 @@
       // includeMetadataChanges: hace falta para saber cuándo el servidor confirma una escritura local
       stop = doc(user.uid).onSnapshot({ includeMetadataChanges: true }, s => {
         if (stored.uid !== user.uid) return;
-        const v = s.exists ? s.data().birthMonth : null, a = ageFrom(v, todayKey());
-        // Una escritura sin confirmar puede quitar acceso al instante, pero nunca darlo
-        const unconfirmed = !!(s.metadata && s.metadata.hasPendingWrites) && a != null && a >= MIN_AGE;
-        stored.pending = unconfirmed ? v : null;
-        stored.birthMonth = a == null || unconfirmed ? null : v;
+        const v = s.exists ? s.data().birthMonth : null;
+        const month = typeof v === 'string' && /^\d{4}-\d{2}$/.test(v) ? v : null;
+        // Una escritura sin confirmar no vale: puede quitar acceso al instante, pero nunca darlo
+        const unconfirmed = !!(s.metadata && s.metadata.hasPendingWrites);
+        stored.pending = unconfirmed ? month : null;
+        stored.birthMonth = unconfirmed ? null : month;
         notify();
       }, () => {
         stop = null;   // el oyente ha muerto: save() lo vuelve a abrir
@@ -190,7 +192,7 @@
   const gateSession = open => function () {
     if (!allowed()) {
       const data = root.kruxTrainData, items = data && data.exercises;
-      const running = !!(root.KruxTrainSession && root.KruxTrainSession.isRunning && root.KruxTrainSession.isRunning());
+      const running = isRunning();
       if (!Array.isArray(items)) {
         if (!running) { toast('No se puede empezar esta sesión', 'No se ha podido comprobar su contenido.'); return undefined; }
       } else {
@@ -204,8 +206,132 @@
         }
       }
     }
-    return open.apply(this, arguments);
+    // Se recuerda qué contiene la sesión para poder revalidarla mientras dure
+    const items = root.kruxTrainData && root.kruxTrainData.exercises;
+    const copy = Array.isArray(items) ? items.slice() : [];
+    tracked = isRunning() && Array.isArray(tracked) ? tracked.concat(copy) : copy;
+    const result = open.apply(this, arguments);
+    checkSession();
+    return result;
   };
+  // «Cambiar ejercicio» en plena sesión elige en la biblioteca: lo elegido se suma a lo vigilado
+  const gatePick = openLibrary => function (opts) {
+    if (opts && typeof opts.onPick === 'function' && isRunning()) {
+      const pick = opts.onPick;
+      opts = Object.assign({}, opts, { onPick: function (item) {
+        const ok = pick.apply(this, arguments);
+        if (ok !== false && item) { tracked = list(tracked).concat([item]); checkSession(); }
+        return ok;
+      } });
+    }
+    return openLibrary.apply(this, [opts].concat(Array.prototype.slice.call(arguments, 1)));
+  };
+  // Guardar revalida, pero nunca se impide: lo ya hecho se conserva
+  const gateLog = write => function () { checkSession(); return write.apply(this, arguments); };
+  // ── Sesión en curso ─────────────────────────────────────────────────
+  // Una sola comprobación (checkSession) para todos los momentos: empezar, cambiar de ejercicio, tocar un control, volver a primer
+  // plano, guardar, cambio de la fecha y una vez por segundo (cambios de reloj). Si la sesión tiene algo protegido o sin identificar
+  // y no consta la mayoría de edad, se pausa, se tapa y se anulan sus controles. Solo quedan salir guardando o salir sin guardar.
+  const PANEL_ID = 'krux-age-lock';
+  let tracked = null;            // ítems de la sesión abierta; null: no se sabe qué contiene
+  let locked = false, passing = false;
+  function isRunning() { return !!(root.KruxTrainSession && root.KruxTrainSession.isRunning && root.KruxTrainSession.isRunning()); }
+  const el = id => (root.document && root.document.getElementById ? root.document.getElementById(id) : null);
+  const shown = id => { const e = el(id); return !!(e && e.getClientRects && e.getClientRects().length); };
+  // Pulsa un control de la app desde la propia barrera
+  function press(id) {
+    const b = el(id);
+    if (!b) return false;
+    const before = passing;
+    passing = true;
+    try { b.click(); } finally { passing = before; }
+    return true;
+  }
+  // → null (puede seguir) | 'restricted' | 'unknown'
+  function sessionProblem() {
+    if (!isRunning() || allowed()) return null;
+    if (!Array.isArray(tracked) || !tracked.length) return 'unknown';
+    const r = filterItems(tracked, catalogNow());
+    return r.unknown.length ? 'unknown' : r.removed.length ? 'restricted' : null;
+  }
+  function removePanel() { const p = el(PANEL_ID); if (p && p.remove) p.remove(); }
+  function showPanel(problem) {
+    const host = el('session-modal');
+    if (!host || !root.document.createElement) return;
+    let p = el(PANEL_ID);
+    if (!p) {
+      p = root.document.createElement('div');
+      p.id = PANEL_ID;
+      p.setAttribute('role', 'alertdialog');
+      p.setAttribute('aria-modal', 'true');
+      p.setAttribute('aria-labelledby', PANEL_ID + '-title');
+      p.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:max(24px,env(safe-area-inset-top,0px)) 24px max(24px,env(safe-area-inset-bottom,0px));background:var(--kx-bg,#f6f5ef);color:var(--kx-text,#1c2420);overflow:auto';
+      p.addEventListener('click', e => {
+        const b = e.target && e.target.closest ? e.target.closest('[data-kal]') : null;
+        if (!b) return;
+        // Los botones de la pausa están debajo; si no, los de la sesión
+        if (b.getAttribute('data-kal') === 'finish') press(shown('session-pause-finish') ? 'session-pause-finish' : 'session-finish-btn');
+        else press(shown('session-pause-exit') ? 'session-pause-exit' : 'session-close-btn');
+      });
+      host.appendChild(p);
+    }
+    const why = problem === 'unknown' ? noIdMessage() : message();
+    if (p.getAttribute('data-why') === why) return;
+    p.setAttribute('data-why', why);
+    const btn = 'display:block;width:100%;min-height:48px;margin-top:12px;border-radius:14px;font:inherit;font-weight:700;cursor:pointer;';
+    p.innerHTML = '<div style="max-width:420px;width:100%;text-align:center">'
+      + '<h2 id="' + PANEL_ID + '-title" style="margin:0 0 12px;font-size:1.4rem">Sesión detenida</h2>'
+      + '<p data-kal-why style="margin:0 0 10px;line-height:1.45"></p>'
+      + '<p style="margin:0;line-height:1.45">Lo que ya has registrado se conserva: finaliza para guardarlo. Para volver a hacer estos ejercicios revisa tu fecha en Entrena › Tests de nivel. KRUX usa la fecha que tú declaras; no la verifica.</p>'
+      + '<button type="button" data-kal="finish" style="' + btn + 'border:0;background:var(--kx-primary,#0f3b30);color:#fff">Finalizar y guardar lo hecho</button>'
+      + '<button type="button" data-kal="exit" style="' + btn + 'border:1px solid currentColor;background:transparent;color:inherit">Salir sin guardar</button></div>';
+    p.querySelector('[data-kal-why]').textContent = why;
+  }
+  function checkSession() {
+    if (passing) return locked;
+    const problem = sessionProblem();
+    // Con el registro final a la vista ya no hay nada que ejecutar
+    if (!problem || shown('plog-save-btn')) { locked = false; removePanel(); return false; }
+    const first = !locked;
+    locked = true;
+    // La pausa de la app congela cronómetro y descansos
+    if (!shown('session-pause') && !shown('confirm-ok')) press('session-pause-btn');
+    if (first && root.KruxLibrary && root.KruxLibrary.close) { try { root.KruxLibrary.close(); } catch (_) { /* no estaba abierta */ } }
+    showPanel(problem);
+    return true;
+  }
+  // Ningún toque ni tecla llega a la sesión bloqueada (tampoco un click() lanzado por código)
+  function guardEvent(e) {
+    if (passing) return;
+    const t = e.target, within = sel => !!(t && t.closest && t.closest(sel));
+    const key = e.type === 'keydown' || e.type === 'keyup';
+    if (!key && !within('#session-modal')) return;
+    checkSession();
+    if (!locked || within('#' + PANEL_ID)) return;
+    if (key && (e.key === 'Tab' || within('#confirm-ok') || within('#confirm-cancel'))) return;
+    e.stopImmediatePropagation();
+    if (!e.type.startsWith('touch')) e.preventDefault();   // los táctiles son pasivos para no frenar el desplazamiento
+  }
+  let watching = false, observing = false;
+  function watchSession() {
+    const d = root.document;
+    if (!d) return;
+    if (!watching && root.addEventListener) {
+      watching = true;
+      ['click', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'keydown', 'keyup']
+        .forEach(type => root.addEventListener(type, guardEvent, { capture: true, passive: type.startsWith('touch') }));
+      ['focus', 'pageshow'].forEach(type => root.addEventListener(type, () => checkSession()));
+      ['visibilitychange', 'resume'].forEach(type => d.addEventListener(type, () => checkSession()));
+      listeners.add(() => checkSession());
+      if (root.setInterval) root.setInterval(checkSession, 1000);
+    }
+    const host = el('session-modal');
+    if (!observing && host && root.MutationObserver) {
+      observing = true;
+      new root.MutationObserver(() => checkSession()).observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    }
+  }
+
   // Guardar: no se escribe un plan que la persona no puede usar. Lo ya guardado no se toca.
   const gateWrite = (pick, refusal) => write => function () {
     if (!allowed()) {
@@ -228,8 +354,13 @@
   };
   function install() {
     const store = root.KruxTrainStore, plans = store && store.plans;
+    watchSession();
     return [
       wrap(root, 'openActiveSession', gateSession),
+      wrap(root.KruxLibrary, 'open', gatePick),
+      wrap(store, 'saveSession', gateLog),
+      wrap(store, 'updateSession', gateLog),
+      wrap(store, 'persistLog', gateLog),
       wrap(root, 'openPlanEditor', gateEditor),
       wrap(store, 'savePlan', gateWrite(plan => plan, false)),
       wrap(plans, 'create', gateWrite(content => content, null)),
@@ -247,7 +378,7 @@
 
   return Object.freeze({
     MIN_AGE, RESTRICTED_IDS, EXEMPT_IDS, HANG_GEAR, ageFrom, age, allowed, message, noIdMessage, birthMonth, pendingMonth, save, clear,
-    notify: toast, isRestricted, classify, blocks, blocksItem, filterItems, checkPlan, safeCatalog, install,
+    notify: toast, checkSession, isSessionLocked: () => locked, isRestricted, classify, blocks, blocksItem, filterItems, checkPlan, safeCatalog, install,
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     setSource(fn) { source = typeof fn === 'function' ? fn : null; }   // solo para las pruebas
   });
