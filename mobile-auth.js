@@ -72,6 +72,19 @@
     // FUNCIONES DE ONBOARDING
     // ========================================
 
+    // iOS y Android solo dejan reproducir sin tocar la pantalla si el vídeo está silenciado
+    function playOnboardingVideo(root) {
+      const video = root.querySelector('.onboarding-video');
+      if (!video) return;
+      video.muted = true;
+      if (!video.getAttribute('src')) {   // la web no descarga el vídeo: solo se carga al mostrarse
+        video.poster = video.dataset.poster;
+        video.src = video.dataset.src;
+      }
+      const p = video.play();
+      if (p && p.catch) p.catch(() => {});   // si no puede, queda la imagen de portada
+    }
+
     function showOnboarding() {
       if (!onboarding) {
         console.warn('[MobileAuth] Elemento onboarding no encontrado');
@@ -81,13 +94,17 @@
       }
 
       console.log('[MobileAuth] Mostrando onboarding...');
+      playOnboardingVideo(onboarding);
       onboarding.classList.remove('hidden');
+      playOnboardingVideo(onboarding);
       startAutoSlide();
     }
 
     function hideOnboarding() {
       if (!onboarding) return;
       onboarding.classList.add('hidden');
+      const video = onboarding.querySelector('.onboarding-video');
+      if (video) video.pause();
       stopAutoSlide();
     }
 
@@ -153,6 +170,7 @@
       // Mantener el onboarding visible detrás del modal
       if (onboarding) {
         onboarding.classList.remove('hidden');
+        playOnboardingVideo(onboarding);
       }
     }
 
@@ -188,6 +206,7 @@
       // Mantener el onboarding visible detrás del modal
       if (onboarding) {
         onboarding.classList.remove('hidden');
+        playOnboardingVideo(onboarding);
       }
     }
 

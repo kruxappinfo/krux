@@ -140,7 +140,7 @@
   <script defer src="./train-mental-ops.js?v=1"></script>
   <script defer src="./train-mental-ui.js?v=3"></script>
 
-  <script defer src="./mobile-auth.js?v=4"></script>
+  <script defer src="./mobile-auth.js?v=5"></script>
 
   <script defer src="./spotter-approval.js?v=1"></script>
   <script defer src="./route-datos.js?v=1"></script>
@@ -2025,8 +2025,9 @@
 
   <!-- Mobile Onboarding (Solo visible en app mÃ³vil, tipo Strava) -->
   <div id="mobile-onboarding" class="mobile-onboarding hidden">
-    <!-- Fondo a pantalla completa (sin vídeo) -->
+    <!-- Vídeo de fondo: mudo y en bucle; mobile-auth.js lo pausa cuando no se ve -->
     <div class="onboarding-background">
+      <video class="onboarding-video" muted loop playsinline preload="none" data-poster="Visuales/Videos/video_onboarding.jpg" data-src="Visuales/Videos/video_onboarding.mp4?v=3" aria-hidden="true" tabindex="-1"></video>
       <div class="onboarding-bg-overlay"></div>
     </div>
 

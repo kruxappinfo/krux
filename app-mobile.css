@@ -241,6 +241,10 @@
   box-shadow: 0 4px 20px rgba(255, 255, 255, 0.15);
 }
 
+/* El estilo general de button:hover (fondo blanco) se queda pegado al tocar: aquí no debe aplicarse */
+.onboarding-actions .onboarding-btn-primary:hover { background: #ffffff; transform: none; }
+.onboarding-actions .onboarding-btn-secondary:hover { background: rgba(0, 0, 0, 0.25); transform: none; box-shadow: none; }
+
 .onboarding-btn-primary:active {
   transform: scale(0.98);
   background: #f0f0f0;
@@ -254,7 +258,7 @@
   font-size: 16px;
   font-weight: 500;
   cursor: pointer;
-  background: transparent;
+  background: rgba(0, 0, 0, 0.25);
   color: rgba(255, 255, 255, 0.9);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   letter-spacing: 0.2px;
