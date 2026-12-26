@@ -2955,7 +2955,7 @@ function getAnchorSVG(type) {
     cadena: '<circle cx="16" cy="17.6" r="2.2" fill="#202923" stroke="none"/><circle cx="32" cy="17.6" r="2.2" fill="#202923" stroke="none"/><polyline points="16,17.6 24,26.2 32,17.6"/><circle cx="24" cy="29.7" r="3.5"/>',
     mosqueton: '<g transform="rotate(21.8 24 24)"><rect x="18.5" y="13.9" width="11" height="20.2" rx="5.5"/><line x1="24.7" y1="19.4" x2="24.7" y2="28.6"/></g>',
     sin_terminar: '<line x1="24" y1="32.6" x2="24" y2="15.4"/><polyline points="17.6,22 24,15.4 30.4,22"/>',
-    desconocido: '<text x="24" y="31.5" font-size="22" font-weight="700" font-family="Manrope, -apple-system, sans-serif" fill="#202923" stroke="none" text-anchor="middle">?</text>'
+    desconocido: '<text x="24" y="31.5" font-size="22" font-weight="700" font-family="Inter, -apple-system, sans-serif" fill="#202923" stroke="none" text-anchor="middle">?</text>'
   };
   const glyph = glyphs[type];
   if (!glyph) return '';

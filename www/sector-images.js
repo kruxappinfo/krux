@@ -1895,7 +1895,7 @@ function kxDrawTopoGlyph(ctx, type, g, angle) {
       ctx.stroke();
       break;
     default: // desconocido
-      ctx.font = `700 ${Math.round(g * 2.1)}px Manrope, -apple-system, 'Segoe UI', sans-serif`;
+      ctx.font = `700 ${Math.round(g * 2.1)}px Inter, -apple-system, 'Segoe UI', sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('?', 0, g * 0.08);
@@ -2062,7 +2062,7 @@ function kxDrawTopoBadge(ctx, x, y, number, color, opts = {}) {
   if (number) {
     const label = String(number);
     ctx.fillStyle = kxGradeInk(color);
-    ctx.font = `700 ${Math.round(radius * (label.length > 1 ? 1.05 : 1.25))}px Manrope, system-ui, sans-serif`;
+    ctx.font = `700 ${Math.round(radius * (label.length > 1 ? 1.05 : 1.25))}px Inter, system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, x, y + radius * 0.06);

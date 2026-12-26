@@ -20728,8 +20728,8 @@ body.plan-editor-open { overflow: hidden; }
   --kx-heart: var(--kx-coral-ink);
   --kx-accent: var(--kx-coral);
 
-  /* Tipografía: Manrope (Inter y la del sistema como respaldo) */
-  --kx-font: 'Manrope', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Tipografía: Inter (Inter y la del sistema como respaldo) */
+  --kx-font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --kx-fs-display: 1.5rem;     /* marca y títulos de hoja */
   --kx-fs-title: 1.25rem;      /* encabezados */
   --kx-fs-lead: 1.0625rem;     /* texto principal y nombres */
@@ -33860,7 +33860,7 @@ body.kx-forecast-open #school-bottom-sheet .kx-msheet-body { overflow: hidden; t
   background: var(--kx-surface);
   box-shadow: var(--kx-shadow-pop);
   color: var(--kx-granite);
-  font-family: var(--kx-font, 'Manrope', sans-serif);
+  font-family: var(--kx-font, 'Inter', sans-serif);
   overflow: hidden;
   transform-origin: bottom right;
   animation: dev-pop-in var(--kx-dur-fast) var(--kx-ease);
@@ -34037,7 +34037,7 @@ body.kx-forecast-open #school-bottom-sheet .kx-msheet-body { overflow: hidden; t
   background: var(--kx-surface);
   box-shadow: var(--kx-shadow-pop);
   color: var(--kx-granite);
-  font-family: var(--kx-font, 'Manrope', sans-serif);
+  font-family: var(--kx-font, 'Inter', sans-serif);
   animation: dev-pop-in var(--kx-dur-fast) var(--kx-ease);
 }
 
@@ -34099,7 +34099,7 @@ body.kx-forecast-open #school-bottom-sheet .kx-msheet-body { overflow: hidden; t
   background: var(--kx-sage-soft);
   color: var(--kx-forest);
   font: inherit;
-  font-family: var(--kx-font, 'Manrope', sans-serif);
+  font-family: var(--kx-font, 'Inter', sans-serif);
   font-size: var(--kx-fs-meta);
   font-weight: 700;
   cursor: pointer;
@@ -34163,7 +34163,7 @@ body.kx-forecast-open #school-bottom-sheet .kx-msheet-body { overflow: hidden; t
   align-items: flex-end;
   justify-content: center;
   background: var(--kx-scrim);
-  font-family: var(--kx-font, 'Manrope', sans-serif);
+  font-family: var(--kx-font, 'Inter', sans-serif);
   animation: dev-fade-in var(--kx-dur-fast) var(--kx-ease);
 }
 
@@ -37252,3 +37252,6 @@ body.session-open #ex-library-modal { z-index: 100020; }
 .ax-sheet-overlay .ax-asc-note { margin: 4px 0 0; font-size: var(--kx-fs-meta); line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
 .kxs-export-row { display: grid; margin: 0 0 16px; }
 .kxs-export-text { box-sizing: border-box; width: 100%; margin: 8px 0; padding: 12px; border: 1px solid var(--kx-line); border-radius: var(--kx-radius-sm); background: var(--kx-stone-card); color: var(--kx-ink); font: 12px/1.5 ui-monospace, Menlo, monospace; resize: vertical; }
+
+/* Logotipo Lumo: mayúsculas muy espaciadas */
+.feed-wordmark, #activity-view .ax-wordmark { text-transform: uppercase; letter-spacing: 0.32em; }

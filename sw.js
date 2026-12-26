@@ -4,7 +4,7 @@
  * PWA completa con soporte offline
  */
 
-const CACHE_VERSION = 'v399';
+const CACHE_VERSION = 'v400';
 const CACHE_NAME = `krux-cache-${CACHE_VERSION}`;
 const DATA_CACHE_NAME = `krux-data-${CACHE_VERSION}`;
 const OFFLINE_URL = './offline.html';
@@ -152,7 +152,7 @@ const STATIC_ASSETS = [
 
 // Recursos externos que intentaremos cachear
 const EXTERNAL_RESOURCES = [
-  'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap'
+  'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap'
 ];
 
 // Teselas de mapa: no pasan por el service worker (son miles y llenarían la caché). Las de las escuelas
