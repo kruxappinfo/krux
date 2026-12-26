@@ -6,6 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
+// Barrera de edad (INC-01): estas pruebas describen a una persona adulta. Sin edad no se proponen suspensiones ni colgados.
+require('../train-age-gate.js').setSource(() => '1990-05');
 const DATA = require('../train-catalog-data.js');
 const K = require('../train-exercises.js');
 const catalog = K.createCatalog(DATA);

@@ -20269,6 +20269,8 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     const raw = JSON.parse(JSON.stringify(data.exercises || []));
     // Enlace en memoria con la ficha (por nombre exacto) antes de congelar: el historial guarda exerciseId
     const cat = window.KruxLibrary && window.KruxLibrary.catalog();
+    // INC-01: un identificador adivinado por el nombre no cuenta para la barrera de edad
+    raw.forEach(it => { if (it && !it.exerciseId) it.kxUnlinked = true; });
     if (cat && window.KruxExercises) raw.forEach(it => window.KruxExercises.linkPlanItem(cat, it));
     const progressed = progressFor(data, raw, deload);
     const base = deload ? window.KruxPlans.deloadExercises(progressed.items) : progressed.items;
@@ -20290,6 +20292,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
   // ¿Hay un entrenamiento en curso? Lo consultan las acciones sobre planes
   window.KruxTrainSession = {
     isRunning: () => !!run,
+    lockReason: () => lock,
     info: () => (run ? { planId: run.planId, planName: run.planName, sessionName: run.sessionName } : null)
   };
 
@@ -20300,6 +20303,57 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     check: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
     flag:  `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-1.5 4L16 12H5"/></svg>`,
   };
+
+  // ── Elegibilidad (INC-01) ───────────────────────────────────────────
+  // ÚNICA comprobación de la sesión: todo lo que ejecuta, cronometra, avanza, cambia o anota pasa antes por canRun().
+  // No depende de la pantalla: el aviso solo refleja el estado. Si no se puede comprobar, se bloquea.
+  // Finalizar, salir y guardar siguen permitidos: lo ya hecho se conserva.
+  let lock = null;        // null | 'restricted' | 'unknown' | 'unavailable'
+  let finished = false;   // ya está el resumen final: no queda nada que ejecutar
+  let watchId = null;
+  function eligibility(items) {
+    try {
+      const L = window.KruxLibrary;
+      const r = window.KruxAgeGate.sessionCheck(items.map(it => (it && it.kxUnlinked ? { name: it.name } : it)), L && L.catalog ? L.catalog() : null);
+      return r === null ? null : r === 'restricted' ? 'restricted' : 'unknown';
+    } catch (_) { return 'unavailable'; }
+  }
+  function freeze() {
+    if (!paused) paused = { mode };
+    clearInterval(intervalId);
+    clearInterval(elapsedId);
+    clearAuto();
+    try { speechSynthesis.cancel(); } catch (_) { /* sin voz */ }
+  }
+  // Reflejo en pantalla. Un fallo aquí no cambia nada: el motor ya está detenido
+  function showLock(first) {
+    try { if (first && window.KruxLibrary && window.KruxLibrary.close) window.KruxLibrary.close(); } catch (_) { /* no estaba abierta */ }
+    try { window.KruxAgeGate.sessionPanel($('session-modal'), lock, { finish: requestFinish, exit: requestClose }); }
+    catch (_) { if (first && typeof showToast === 'function') showToast('Sesión detenida', 'info', { detail: 'No se puede comprobar tu edad. Puedes salir o finalizar.' }); }
+  }
+  function hideLock() {
+    try { window.KruxAgeGate.sessionPanel(null, null); } catch (_) { /* sin aviso que quitar */ }
+  }
+  function checkLock() {
+    const reason = run && !finished ? eligibility(EXERCISES()) : null;
+    if (reason) {
+      freeze();
+      const first = !lock;
+      lock = reason;
+      showLock(first);
+    } else if (lock) {
+      lock = null;
+      hideLock();
+      // Se desbloquea en pausa: reanudar es decisión de la persona
+      if (paused && run) { $('session-pause')?.classList.remove('hidden'); }
+    }
+    return !lock;
+  }
+  function canRun() { return !!run && !finished && checkLock(); }
+  const recheck = () => { if (run) checkLock(); };
+  if (window.KruxAgeGate && window.KruxAgeGate.onChange) window.KruxAgeGate.onChange(recheck);
+  document.addEventListener('visibilitychange', recheck);
+  if (window.addEventListener) { window.addEventListener('pageshow', recheck); window.addEventListener('focus', recheck); }
 
   // ── Audio (Web Audio API, sin archivos externos) ──────────────────────
   let audioCtx = null;
@@ -20429,6 +20483,12 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     const screen = $('session-screen');
     if (!modal || !screen) return;
     run = takeSnapshot(source);
+    lock = null; finished = false; paused = null;
+    if (run.exercises.length && eligibility(run.exercises)) {
+      run = null;
+      if (typeof showToast === 'function') showToast('No se puede empezar esta sesión', 'info', { detail: 'No consta que puedas hacer sus ejercicios. Revisa tu fecha en Entrena › Tests de nivel.' });
+      return;
+    }
     const deloadInfo = deloadFor(source);
     const ups = run.changes.filter(c => c.dir === 'up').length, downs = run.changes.filter(c => c.dir === 'down').length;
     if (deloadInfo && typeof showToast === 'function') showToast('Semana de descarga', 'info', { detail: 'Hoy haces la mitad de series, con la misma intensidad.' });
@@ -20476,6 +20536,8 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     $('session-pause')?.classList.add('hidden');
     $('session-elapsed').textContent = hms(0);
     elapsedId = setInterval(tickElapsed, 1000);
+    clearInterval(watchId);
+    watchId = setInterval(recheck, 1000);
 
     $('session-session-name').textContent = data.demo ? `${data.sessionName} · ejemplo` : data.sessionName;
     renderExercise();
@@ -20484,6 +20546,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
   }
 
   function tickElapsed() {
+    if (!canRun()) return;
     elapsedSec++;
     const el = $('session-elapsed');
     if (el) el.textContent = hms(elapsedSec);
@@ -20506,7 +20569,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
   }
 
   function resumeSession() {
-    if (!paused) return;
+    if (!paused || !canRun()) return;
     const m = paused.mode;
     paused = null;
     $('session-pause')?.classList.add('hidden');
@@ -20553,6 +20616,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
 
   function closePain(action) {
     $('session-pain')?.classList.add('hidden');
+    if (action !== 'finish' && !canRun()) return;
     if (action === 'cancel') { resumeSession(); return; }
     notePain();
     if (action === 'skip') {
@@ -20578,6 +20642,11 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
   }
 
   function applySwap(item) {
+    if (!canRun()) return false;
+    if (eligibility([item])) {
+      if (typeof showToast === 'function') showToast('No se puede cambiar a ese ejercicio', 'info', { detail: 'No consta que puedas hacerlo. Revisa tu fecha en Entrena › Tests de nivel.' });
+      return false;
+    }
     const old = EXERCISES()[exIdx];
     const fresh = JSON.parse(JSON.stringify(item));
     fresh.block = old.block;
@@ -20602,10 +20671,11 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     try { speechSynthesis.cancel(); } catch (_) { /* sin voz */ }
     if (paused) paused.mode = mode;
     if (typeof showToast === 'function') showToast('Ejercicio cambiado', 'info', { detail: `${fresh.name} en lugar de ${old.name}. Tu plan no cambia.` });
+    return true;
   }
 
   function openSwap() {
-    if (!canSwap()) return;
+    if (!canRun() || !canSwap()) return;
     const lib = window.KruxLibrary;
     if (!lib || !lib.open) { if (typeof showToast === 'function') showToast('La biblioteca no está disponible ahora mismo', 'info'); return; }
     const ex = EXERCISES()[exIdx];
@@ -20614,13 +20684,16 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
     $('session-pause')?.classList.add('hidden');
     lib.open({
       mode: 'pick', single: true, title: `En lugar de ${ex.name}`,
-      onPick: item => { applySwap(item); return true; },
+      onPick: item => applySwap(item) !== false,
       onClose: () => resumeSession()
     });
   }
 
   function close() {
     paused = null;
+    clearInterval(watchId);
+    lock = null;
+    hideLock();
     $('session-pain')?.classList.add('hidden');
     clearInterval(intervalId);
     clearInterval(elapsedId);
@@ -20835,6 +20908,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
   }
 
   function setMode(m) {
+    if (!canRun()) return;
     mode = m;
     clearInterval(intervalId);
     const ex = EXERCISES()[exIdx];
@@ -20910,6 +20984,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
   // Manos libres: en series con tiempo, el trabajo arranca solo (con cuenta atrás al empezar
   // un ejercicio). Las series por repeticiones esperan al toque porque no hay forma de medirlas
   function autoStartWork(ex) {
+    if (!canRun()) return;
     if (!autoMode || !(ex.workSec > 0)) {
       if (autoMode) speak(ex.reps > 0 ? `${ex.name}. ${ex.reps} repeticiones. Pulsa cuando termines` : `${ex.name}. Pulsa cuando termines`);
       return;
@@ -20923,6 +20998,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
   }
 
   function tickReady() {
+    if (!canRun()) return;
     timerSec--;
     setRing(timerSec / targetSec);
     showBig(Math.max(0, timerSec), 'para empezar');
@@ -20934,6 +21010,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
   }
 
   function tickWork() {
+    if (!canRun()) return;
     timerSec++;
     setRing(timerSec / targetSec);
     const remaining = Math.max(0, targetSec - timerSec);
@@ -20952,6 +21029,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
   }
 
   function tickRest() {
+    if (!canRun()) return;
     timerSec--;
     setRing(timerSec / targetSec);
     showBig(Math.max(0, timerSec), 'de descanso');
@@ -20971,6 +21049,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
   }
 
   function toggleTimer() {
+    if (!canRun()) return;
     const ex = EXERCISES()[exIdx];
     if (mode === 'ready') {
       clearInterval(intervalId);
@@ -20997,6 +21076,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
   }
 
   function completeSet() {
+    if (!canRun()) return;
     const ex = EXERCISES()[exIdx];
     if (mode === 'between' || setsDone >= ex.sets) return;
     // Tiempo real sostenido si se marca la serie con el cronómetro en marcha
@@ -21022,6 +21102,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
   }
 
   function nextExercise() {
+    if (!canRun()) return;
     clearInterval(intervalId);
     if (exIdx + 1 >= EXERCISES().length) {
       requestFinish();
@@ -21049,6 +21130,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
   }
 
   function changeLoad(delta) {
+    if (!canRun()) return;
     const ex = EXERCISES()[exIdx];
     // Solo cambia la copia de esta sesión: el plan original no se toca
     ex.weight = Math.max(0, Math.min(200, (ex.weight || 0) + delta));
@@ -21057,6 +21139,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
   }
 
   function setRpe(v) {
+    if (!canRun()) return;
     const sets = curSets();
     const last = sets[sets.length - 1];
     if (!last) return;
@@ -21068,6 +21151,9 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
 
   // ── Resumen final ───────────────────────────────────────────────────
   function showCompletion() {
+    finished = true;
+    lock = null;
+    hideLock();
     paused = null;   // el resumen sustituye a la pantalla (y a la capa de pausa)
     clearInterval(intervalId);
     clearInterval(elapsedId);

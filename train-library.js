@@ -389,6 +389,8 @@
 
   function addToPick(ex) {
     if (!lib || !lib.onPick) return false;
+    const AG = window.KruxAgeGate;
+    if (!AG || AG.blocks(ex)) { toast(AG ? AG.message() : 'No se puede comprobar este ejercicio', 'info', { duration: 7000 }); return false; }
     const item = K.planItemFromExercise(ex);
     const ok = lib.onPick(item, ex);
     if (ok === false) return false;
