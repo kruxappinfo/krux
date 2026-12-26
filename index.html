@@ -7,7 +7,7 @@
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#F7F6F0" />
   <meta name="color-scheme" content="light" />
-  <title>KRUX</title>
+  <title>Lumo</title>
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png">
@@ -19,8 +19,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="KRUX">
-  <meta name="application-name" content="KRUX">
+  <meta name="apple-mobile-web-app-title" content="Lumo">
+  <meta name="application-name" content="Lumo">
   <meta name="msapplication-TileColor" content="#6366f1">
   <meta name="msapplication-config" content="browserconfig.xml">
 
@@ -93,7 +93,7 @@
   <!-- Fallos en los móviles de los usuarios → client_errors (sin datos personales) -->
   <script defer src="./error-log.js?v=1"></script>
 
-  <script defer src="./usernames.js?v=3"></script>
+  <script defer src="./usernames.js?v=4"></script>
   <script defer src="./auth.js?v=10"></script>
 
   <!-- Escuelas descargadas y lecturas sin conexión (antes que quien las usa) -->
@@ -101,16 +101,16 @@
 
   <script defer src="./user-features.js?v=29"></script>
   <script defer src="./ascent-partners.js?v=3"></script>
-  <script defer src="./push.js?v=2"></script>
+  <script defer src="./push.js?v=3"></script>
 
   <script defer src="./route-photos.js?v=3"></script>
 
   <script defer src="./maplibre-config.js?v=15"></script>
 
   <script defer src="./map-ui.js?v=25"></script>
-  <script defer src="./climb-session.js?v=9"></script>
-  <script defer src="./climb-session-ui.js?v=16"></script>
-  <script defer src="./climb-session-share.js?v=4"></script>
+  <script defer src="./climb-session.js?v=10"></script>
+  <script defer src="./climb-session-ui.js?v=17"></script>
+  <script defer src="./climb-session-share.js?v=5"></script>
   <script defer src="./gym-info.js?v=20"></script>
   <script defer src="./gym-blocks.js?v=10"></script>
   <script defer src="./climb-conditions.js?v=1"></script>
@@ -121,20 +121,20 @@
   <script defer src="./maplibre-map.js?v=116"></script>
   <script defer src="./terrain-3d.js?v=8"></script>
 
-  <script defer src="./train-age-gate.js?v=4"></script>
-  <script defer src="./train-catalog-data.js?v=8"></script>
+  <script defer src="./train-age-gate.js?v=5"></script>
+  <script defer src="./train-catalog-data.js?v=9"></script>
   <script defer src="./train-exercises.js?v=9"></script>
   <script defer src="./train-plans.js?v=7"></script>
   <script defer src="./app_3.js?v=171"></script>
-  <script defer src="./activity-ui.js?v=15"></script>
+  <script defer src="./activity-ui.js?v=16"></script>
   <script defer src="./train-library.js?v=10"></script>
   <script defer src="./train-plans-ui.js?v=3"></script>
   <script defer src="./train-profile.js?v=5"></script>
-  <script defer src="./train-recommender.js?v=13"></script>
+  <script defer src="./train-recommender.js?v=14"></script>
   <script defer src="./train-methods-data.js?v=3"></script>
   <script defer src="./train-tests.js?v=4"></script>
-  <script defer src="./train-coach-ui.js?v=25"></script>
-  <script defer src="./train-hub-ui.js?v=9"></script>
+  <script defer src="./train-coach-ui.js?v=26"></script>
+  <script defer src="./train-hub-ui.js?v=10"></script>
   <script defer src="./train-free-ui.js?v=4"></script>
   <script defer src="./train-mental-data.js?v=1"></script>
   <script defer src="./train-mental-ops.js?v=1"></script>
@@ -165,7 +165,7 @@
         <div class="feed-top">
         <header class="feed-header">
           <div class="feed-logo-container">
-            <span class="feed-wordmark" id="feed-wordmark" role="button" tabindex="0" aria-label="KRUX, volver arriba">KRUX</span>
+            <span class="feed-wordmark" id="feed-wordmark" role="button" tabindex="0" aria-label="Lumo, volver arriba">Lumo</span>
           </div>
           <div class="feed-actions">
             <button class="icon-btn feed-search-btn" id="nav-search-btn" type="button" aria-label="Buscar">
@@ -523,7 +523,7 @@
           <header class="activity-header ax-header">
             <div class="ax-header-row">
               <div class="ax-title-wrap">
-                <span class="ax-wordmark" aria-hidden="true">KRUX</span>
+                <span class="ax-wordmark" aria-hidden="true">Lumo</span>
                 <h1 class="activity-title ax-title">Actividad</h1>
               </div>
               <button class="ax-add" id="new-ascent-btn" type="button" aria-label="Nueva ascensión">
@@ -1362,7 +1362,7 @@
         <button type="button" class="kx-chip" data-filter="like" aria-pressed="false">Me gusta<span class="kx-chip-count"></span></button>
       </div>
       <div class="notification-push-cta" id="notification-push-cta" hidden>
-        <p>Recibe los avisos en este dispositivo aunque KRUX esté cerrada.</p>
+        <p>Recibe los avisos en este dispositivo aunque Lumo esté cerrada.</p>
         <button type="button" class="kx-btn kx-btn--secondary kx-btn--sm" id="notification-push-btn">Activar avisos</button>
       </div>
       <div id="notification-list" class="notification-list kx-sheet-body"></div>
@@ -2034,7 +2034,7 @@
     <div class="onboarding-content">
       <!-- Logo -->
       <div class="onboarding-logo">
-        <img src="logo_krujx_v2.png" alt="KRUX">
+        <img src="logo_krujx_v2.png" alt="Lumo">
       </div>
     </div>
 
@@ -2057,7 +2057,7 @@
       <div class="mobile-login-handle"></div>
       <div class="mobile-login-header">
         <h2>Iniciar sesión</h2>
-        <p>Bienvenido de vuelta a KRUX</p>
+        <p>Bienvenido de vuelta a Lumo</p>
       </div>
 
       <div class="mobile-login-buttons">
@@ -2140,7 +2140,7 @@
       <div class="mobile-login-handle"></div>
       <div class="mobile-login-header">
         <h2>Crear cuenta</h2>
-        <p>Únete a la comunidad KRUX</p>
+        <p>Únete a la comunidad Lumo</p>
       </div>
 
       <div class="mobile-login-buttons">
@@ -2246,7 +2246,7 @@
           <!-- Left Side - Branding -->
           <div class="landing-branding">
             <div class="branding-logo-wrapper">
-              <img src="logo_krujx_v2.png" alt="KRUX Logo" class="branding-logo">
+              <img src="logo_krujx_v2.png" alt="Lumo Logo" class="branding-logo">
             </div>
             <div class="branding-text">
               <p class="branding-tagline">Descubre, comparte y escala las mejores rutas cerca de ti.</p>
@@ -2265,7 +2265,7 @@
                 <!-- Header -->
                 <div class="login-header">
                   <h2 class="login-title">Iniciar sesión</h2>
-                  <p class="login-subtitle">Bienvenido de vuelta a KRUX</p>
+                  <p class="login-subtitle">Bienvenido de vuelta a Lumo</p>
                 </div>
 
                 <!-- Social Login Buttons -->
@@ -2728,20 +2728,20 @@
             <div class="spotter-terms-box" id="spotter-terms-box">
               <div class="spotter-terms-content">
                 <h4>Responsabilidades del Spotter</h4>
-                <p>Como Spotter de KRUX, te comprometes a:</p>
+                <p>Como Spotter de Lumo, te comprometes a:</p>
                 <ul>
                   <li><strong>Precisión en la información:</strong> Documentar las vías con la máxima precisión posible, incluyendo grados, número de seguros, longitud y características relevantes.</li>
                   <li><strong>Respeto al entorno:</strong> No revelar información sobre vías en zonas sensibles sin el consentimiento de la comunidad local o equipadores.</li>
                   <li><strong>Ética de escalada:</strong> Respetar los códigos de ética de la escalada, incluyendo el respeto por primeras ascensiones y la información que los equipadores deseen mantener privada.</li>
                   <li><strong>Calidad del contenido:</strong> Las vías documentadas deben ser reales, verificadas y con información completa.</li>
-                  <li><strong>Responsabilidad:</strong> Entiendes que KRUX no se hace responsable de accidentes derivados del uso de la información, y que cada escalador es responsable de verificar las condiciones in situ.</li>
+                  <li><strong>Responsabilidad:</strong> Entiendes que Lumo no se hace responsable de accidentes derivados del uso de la información, y que cada escalador es responsable de verificar las condiciones in situ.</li>
                 </ul>
 
-                <h4>Derechos de KRUX</h4>
+                <h4>Derechos de Lumo</h4>
                 <ul>
-                  <li>KRUX se reserva el derecho de revisar, editar o eliminar cualquier contenido que no cumpla con los estándares de calidad.</li>
-                  <li>KRUX puede revocar el estatus de Spotter en caso de incumplimiento de estas normas.</li>
-                  <li>El contenido subido pasa a formar parte de la base de datos de KRUX bajo licencia de uso compartido.</li>
+                  <li>Lumo se reserva el derecho de revisar, editar o eliminar cualquier contenido que no cumpla con los estándares de calidad.</li>
+                  <li>Lumo puede revocar el estatus de Spotter en caso de incumplimiento de estas normas.</li>
+                  <li>El contenido subido pasa a formar parte de la base de datos de Lumo bajo licencia de uso compartido.</li>
                 </ul>
 
                 <h4>Proceso de verificación</h4>
@@ -4292,7 +4292,7 @@
           <span class="session-pause-icon session-pain-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg></span>
           <h2 class="session-pause-title" id="session-pain-title" tabindex="-1">¿Dónde te duele?</h2>
           <div class="session-pain-zones" id="session-pain-zones" role="group" aria-labelledby="session-pain-title"></div>
-          <p class="session-pain-note">Si es un dolor agudo (pinchazo, chasquido o tirón de golpe), para por hoy. Si no se pasa en unos días, consulta a un profesional sanitario. KRUX no diagnostica.</p>
+          <p class="session-pain-note">Si es un dolor agudo (pinchazo, chasquido o tirón de golpe), para por hoy. Si no se pasa en unos días, consulta a un profesional sanitario. Lumo no diagnostica.</p>
           <button type="button" class="session-main-btn session-pause-resume" id="session-pain-skip" disabled>Saltar este ejercicio</button>
           <button type="button" class="session-pause-alt" id="session-pain-finish" disabled>Terminar el entrenamiento</button>
           <button type="button" class="session-pause-alt is-quiet" id="session-pain-cancel">No es nada, seguir</button>

@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.krux.climbing',
-  appName: 'KRUX',
+  appName: 'Lumo',
   webDir: 'www',
 
   // Configuración del servidor

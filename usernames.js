@@ -219,7 +219,7 @@ const KruxUsernamePrompt = (() => {
     el.innerHTML = `<div class="edit-profile-modal-content kx-uname-modal" role="dialog" aria-modal="true" aria-labelledby="kx-uname-title">
       <div class="edit-profile-header"><h2 id="kx-uname-title">Elige tu nombre de usuario</h2></div>
       <form class="edit-profile-form" novalidate>
-        <p class="kx-uname-intro">Es tu @ en KRUX: con él te encuentran y te mencionan. Tu nombre de perfil no cambia, y podrás cambiar el @ cuando quieras desde «Editar perfil».</p>
+        <p class="kx-uname-intro">Es tu @ en Lumo: con él te encuentran y te mencionan. Tu nombre de perfil no cambia, y podrás cambiar el @ cuando quieras desde «Editar perfil».</p>
         <div class="edit-form-group">
           <label for="kx-uname-input">Nombre de usuario</label>
           <div class="kx-uname-field"><span aria-hidden="true">@</span><input type="text" id="kx-uname-input" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="${KX_USERNAME_MAX}" aria-describedby="kx-uname-status"></div>

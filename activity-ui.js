@@ -524,7 +524,7 @@
       html: `<div class="ax-mini-grid">
           ${[['Mejor día', rec.day], ['Mejor sesión', rec.session], ['Mejor mes', rec.month]].map(([l, r]) => `<div class="ax-mini"><span>${l}</span><strong>${r ? nf.format(Math.round(r.m)) + ' m' : '—'}</strong><small>${r ? esc(r.label) : 'Sin datos'}</small></div>`).join('')}
         </div>
-        <p class="ax-note">${I.info}<span>Solo suman las ascensiones encadenadas con longitud verificada en el mapa de KRUX. Las referencias mezclan alturas de construcciones y cotas de montañas; cada una indica a cuál corresponde. El progreso se calcula entre el último hito alcanzado y el siguiente.</span></p>
+        <p class="ax-note">${I.info}<span>Solo suman las ascensiones encadenadas con longitud verificada en el mapa de Lumo. Las referencias mezclan alturas de construcciones y cotas de montañas; cada una indica a cuál corresponde. El progreso se calcula entre el último hito alcanzado y el siguiente.</span></p>
         <ol class="ax-hitos">${rows}</ol>`,
     });
   }

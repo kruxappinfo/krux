@@ -38,7 +38,7 @@ function message(n) {
     body = text.startsWith(from) ? text : `${from} ${text}`;
   }
   if (body.length > MAX_BODY) body = body.slice(0, MAX_BODY - 1).trimEnd() + '…';
-  return { title: 'KRUX', body };
+  return { title: 'Lumo', body };
 }
 
 exports.pushOnNotification = functions.firestore

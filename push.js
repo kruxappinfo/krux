@@ -63,7 +63,7 @@ const KruxPush = (() => {
     try {
       listen(P);
       if (platform() === 'android' && P.createChannel) {
-        P.createChannel({ id: CHANNEL, name: 'Avisos de KRUX', description: 'Seguidores, comentarios, me gusta y compañeros de cordada', importance: 4, visibility: 1 }).catch(() => {});
+        P.createChannel({ id: CHANNEL, name: 'Avisos de Lumo', description: 'Seguidores, comentarios, me gusta y compañeros de cordada', importance: 4, visibility: 1 }).catch(() => {});
       }
       let perm = await P.checkPermissions();
       if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') {

@@ -404,7 +404,7 @@
 
     let note;
     if (!hist.count) note = 'Aún no tienes sesiones registradas: estas propuestas se basan solo en tu perfil. Mejorarán a medida que registres entrenamientos.';
-    else if (hist.avgRpe != null && hist.avgRpe <= 5 && !soft) note = `Tus últimas sesiones han sido cómodas (RPE medio ${hist.avgRpe.toFixed(1)}). Subir la carga es decisión tuya: Krux no lo hace automáticamente.`;
+    else if (hist.avgRpe != null && hist.avgRpe <= 5 && !soft) note = `Tus últimas sesiones han sido cómodas (RPE medio ${hist.avgRpe.toFixed(1)}). Subir la carga es decisión tuya: Lumo no lo hace automáticamente.`;
     else note = `Basado en tu perfil y en tus ${plural(hist.count, 'sesión registrada', 'sesiones registradas')}.`;
 
     let empty = null;

@@ -4,7 +4,7 @@
  * PWA completa con soporte offline
  */
 
-const CACHE_VERSION = 'v398';
+const CACHE_VERSION = 'v399';
 const CACHE_NAME = `krux-cache-${CACHE_VERSION}`;
 const DATA_CACHE_NAME = `krux-data-${CACHE_VERSION}`;
 const OFFLINE_URL = './offline.html';
@@ -478,8 +478,8 @@ self.addEventListener('push', (event) => {
   const n = payload.notification || {};
   const data = payload.data || {};
   event.waitUntil(
-    self.registration.showNotification(n.title || payload.title || 'KRUX', {
-      body: n.body || payload.body || 'Tienes un aviso nuevo en KRUX',
+    self.registration.showNotification(n.title || payload.title || 'Lumo', {
+      body: n.body || payload.body || 'Tienes un aviso nuevo en Lumo',
       icon: './icons/pwa/icon-192x192.png',
       badge: './icons/pwa/icon-96x96.png',
       tag: data.notificationId || undefined,

@@ -30,8 +30,8 @@
   const HANG_GEAR = Object.freeze(['barra', 'multipresa', 'campus']);
   // Los planes, borradores y sesiones se juzgan SOLO por identificadores (exerciseId). El nombre no decide nada: un ítem sin
   // identificador, o con uno que no está en el catálogo, no se puede comprobar y queda bloqueado si no consta la mayoría de edad.
-  const MSG_UNDER = 'KRUX reserva las suspensiones, tracciones y colgados para mayores de 18 años. Es una precaución interna de la app, no una norma médica.';
-  const MSG_UNKNOWN = 'Para suspensiones, tracciones y colgados indica tu mes y año de nacimiento en Entrena › Tests de nivel. KRUX los reserva a mayores de 18 años como precaución interna.';
+  const MSG_UNDER = 'Lumo reserva las suspensiones, tracciones y colgados para mayores de 18 años. Es una precaución interna de la app, no una norma médica.';
+  const MSG_UNKNOWN = 'Para suspensiones, tracciones y colgados indica tu mes y año de nacimiento en Entrena › Tests de nivel. Lumo los reserva a mayores de 18 años como precaución interna.';
 
   // ── Edad ────────────────────────────────────────────────────────────
   // 'AAAA-MM'. En el mes del cumpleaños todavía no se cuenta como cumplido (prudente). Fuera de 5-100 años: no válida.
@@ -47,7 +47,7 @@
   const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
   const MSG_PENDING = 'Tu fecha de nacimiento está pendiente de confirmar: se necesita conexión. Hasta entonces, suspensiones, tracciones y colgados siguen bloqueados.';
-  const MSG_NOID = 'Hay ejercicios que KRUX no puede identificar porque no están enlazados a una ficha. Sustitúyelos por ejercicios de la biblioteca';
+  const MSG_NOID = 'Hay ejercicios que Lumo no puede identificar porque no están enlazados a una ficha. Sustitúyelos por ejercicios de la biblioteca';
 
   // ── Fuente de la fecha ──────────────────────────────────────────────
   // En la app: users/{uid}/training_check/current, en vivo y solo de la cuenta actual. En las pruebas: setSource().
@@ -185,7 +185,7 @@
     clearTimeout(lowerTimer);
     lowerTimer = setTimeout(() => { host.style.zIndex = ''; }, TOAST_MS + 500);
   }
-  const planMessage = r => (r.opaque ? 'Este plan tiene un formato que KRUX no puede comprobar.' : r.unknown ? noIdMessage() : message());
+  const planMessage = r => (r.opaque ? 'Este plan tiene un formato que Lumo no puede comprobar.' : r.unknown ? noIdMessage() : message());
   // Sustituye obj[name] una sola vez
   function wrap(obj, name, make) {
     if (!obj || typeof obj[name] !== 'function' || obj[name].kruxAgeGate) return false;
@@ -250,7 +250,7 @@
     p.innerHTML = '<div style="max-width:420px;width:100%;text-align:center">'
       + '<h2 id="' + PANEL_ID + '-title" style="margin:0 0 12px;font-size:1.4rem">Sesión detenida</h2>'
       + '<p data-kal-why style="margin:0 0 10px;line-height:1.45"></p>'
-      + '<p style="margin:0;line-height:1.45">Lo que ya has registrado se conserva: finaliza para guardarlo. Para volver a hacer estos ejercicios revisa tu fecha en Entrena › Tests de nivel. KRUX usa la fecha que tú declaras; no la verifica.</p>'
+      + '<p style="margin:0;line-height:1.45">Lo que ya has registrado se conserva: finaliza para guardarlo. Para volver a hacer estos ejercicios revisa tu fecha en Entrena › Tests de nivel. Lumo usa la fecha que tú declaras; no la verifica.</p>'
       + '<button type="button" data-kal="finish" style="' + btn + 'border:0;background:var(--kx-primary,#0f3b30);color:#fff">Finalizar y guardar lo hecho</button>'
       + '<button type="button" data-kal="exit" style="' + btn + 'border:1px solid currentColor;background:transparent;color:inherit">Salir sin guardar</button></div>';
     p.querySelector('[data-kal-why]').textContent = why;

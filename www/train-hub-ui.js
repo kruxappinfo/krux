@@ -208,7 +208,7 @@
       card = `<div class="cxh-today is-empty"><div class="cxh-today-body">
           <span class="cxh-empty-ic">${IC.flag}</span>
           <h3 class="cxh-today-title">${pick ? 'Elige un plan' : 'Crea tu primer plan'}</h3>
-          <p class="cxh-today-meta">${pick ? 'Tienes planes guardados sin activar.' : 'KRUX te propone la semana según tus tests y tu tiempo.'}</p>
+          <p class="cxh-today-meta">${pick ? 'Tienes planes guardados sin activar.' : 'Lumo te propone la semana según tus tests y tu tiempo.'}</p>
           <button type="button" class="cxh-cta" data-cxh-act="${pick ? 'plans' : 'create'}">${pick ? 'Mis planes' : 'Crear plan'}</button>
           <button type="button" class="cxh-cta2" data-cxh-act="free">${IC.plus}<span>Crear sesión libre</span></button></div></div>`;
     } else {
