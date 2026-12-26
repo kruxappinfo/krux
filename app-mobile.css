@@ -42,11 +42,6 @@
   padding: 12px;
 }
 
-/* ===== BOTÓN FILTRO DE GRADO - SAFE AREA ===== */
-.platform-mobile #btn-grade-filter {
-  top: calc(12px + var(--mobile-safe-area-top)) !important;
-}
-
 .platform-mobile .grade-filter-panel {
   top: calc(60px + var(--mobile-safe-area-top)) !important;
 }
