@@ -11,7 +11,10 @@ if (isCapacitor && window.Capacitor.Plugins) {
     // Inicializar el plugin
     if (GoogleAuth && GoogleAuth.initialize) {
         GoogleAuth.initialize({
-            clientId: '627029956398-56bejmgdu7vacv4foaqop0n2ogvgjbm7.apps.googleusercontent.com',
+            // Android valida contra el cliente web; con el de iOS devuelve el error 10
+            clientId: window.Capacitor.getPlatform() === 'android'
+                ? '627029956398-5a2lp12qs13fspuennpp7267stcqoe03.apps.googleusercontent.com'
+                : '627029956398-56bejmgdu7vacv4foaqop0n2ogvgjbm7.apps.googleusercontent.com',
             scopes: ['profile', 'email'],
             grantOfflineAccess: true,
         });
