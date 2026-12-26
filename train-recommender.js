@@ -337,9 +337,18 @@
     return { items: work.length ? warm.concat(work, calm) : [], excluded: excluded.size, budget };
   }
 
+  // Barrera de edad (INC-01, train-age-gate.js): se elige de un catálogo sin suspensiones ni colgados si no consta que puede.
+  function ageSafe(catalog) {
+    const g = typeof self !== 'undefined' ? self : globalThis;
+    const G = g.KruxAgeGate || (typeof module === 'object' && module.exports && typeof require === 'function' ? require('./train-age-gate.js') : null);
+    if (!G) throw new Error('KruxAgeGate no está disponible');
+    return G.safeCatalog(catalog);
+  }
+
   // ── Recomendaciones ─────────────────────────────────────────────────
   function recommend(o) {
-    const { catalog, X } = o;
+    const { X } = o;
+    const catalog = ageSafe(o.catalog);
     const profile = o.profile || {};
     const limits = o.limits || null;
     const today = o.today;
@@ -479,7 +488,8 @@
     return { items: items.length > 2 ? items : [], excluded: excluded.size };
   }
   function recommendPlan(o) {
-    const { catalog, X } = o;
+    const { X } = o;
+    const catalog = ageSafe(o.catalog);
     const profile = o.profile || {};
     const limits = o.limits || null;
     const zones = limitZones(limits), other = hasOtherLimit(limits);
