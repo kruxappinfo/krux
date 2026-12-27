@@ -432,7 +432,7 @@ function kxsExportText(items, now = Date.now()) {
   const quote = t => String(t).trim().split(/\r?\n/).map(l => `     ${l}`).join('\n');
   const list = (items || []).filter(i => i && i.session).slice().sort((a, b) => a.session.startedAt - b.session.startedAt);
   const out = [
-    '# Entrenamientos de escalada (exportados de Lumo)',
+    '# Entrenamientos de escalada (exportados de Roka)',
     '',
     `Generado el ${day(now)}. Sesiones: ${list.length}.`,
     'Los grados son los que se anotaron al registrar. «Intentos» son los pegues a esa vía o bloque en la sesión. La valoración va de 1 a 5 y es opcional. Las calorías son una estimación, no una medida. Un dato que no aparece es que no se registró.'
@@ -762,7 +762,7 @@ const KruxSession = (() => {
         watchKind = 'background';
         watchId = await background.addWatcher({
           backgroundTitle: 'Sesión de escalada en curso',
-          backgroundMessage: 'Lumo está registrando tu recorrido. Finaliza o pausa la sesión para detenerlo.',
+          backgroundMessage: 'Roka está registrando tu recorrido. Finaliza o pausa la sesión para detenerlo.',
           requestPermissions: true, stale: false, distanceFilter: 0
         }, (loc, err) => {
           if (err) gpsFailed(err.code === 'NOT_AUTHORIZED' ? 'denied' : 'error', err.code === 'NOT_AUTHORIZED' ? 'Sin permiso de ubicación' : 'No se pudo obtener la ubicación');

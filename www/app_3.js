@@ -3419,7 +3419,7 @@ function initMessages() {
       <div class="chat-intro">
         <img class="chat-intro-avatar" src="${escapeHtmlMention(currentChat.avatar || '')}" alt="" referrerPolicy="no-referrer" onerror="this.src='${generateAvatarFallback(currentChat.sender || 'Usuario', 120)}'; this.onerror=null;">
         <div class="chat-intro-name">${name}</div>
-        <div class="chat-intro-hint">Mensajes directos en Lumo</div>
+        <div class="chat-intro-hint">Mensajes directos en Roka</div>
         ${currentChat.recipientId ? '<button type="button" class="chat-intro-profile" data-chat-action="profile">Ver perfil</button>' : ''}
       </div>`;
   }
@@ -5746,7 +5746,7 @@ function renderLocalPreviewFeed(container) {
     { id: 'demo1', userId: 'demo', userName: 'Diego', time: 'hace 2 h', type: 'photo', photos: [foto],
       location: { name: 'Toledo, Castilla-La Mancha, Spain', lat: 39.86, lng: -4.02 }, likes: new Array(28).fill('x'), liked: true, commentsCount: 3,
       content: 'Fin de semana digitalizando la escuela de Toledo. ¡Qué buen ambiente y vías increíbles!' },
-    { id: 'demo2', userId: 'demo', userName: 'Lumo', time: 'hace 1 día', type: 'photo', photos: [foto, foto],
+    { id: 'demo2', userId: 'demo', userName: 'Roka', time: 'hace 1 día', type: 'photo', photos: [foto, foto],
       location: 'Valeria, Cuenca', likes: [], commentsCount: 0, bookmarked: true,
       content: 'Fin de semana en Valeria.\nBuen tiempo y compañía.' },
     { id: 'demo3', userId: 'demo', userName: 'Claudia Ballesteros', time: 'hace 3 días', type: 'text', likes: new Array(4).fill('x'), commentsCount: 1,
@@ -13903,7 +13903,7 @@ async function kxOpenPostShare(postId) {
 
   // Texto del mensaje: quién publicó, un extracto y el enlace
   const url = kxPostShareUrl(postId);
-  let intro = 'Mira esta publicación en Lumo';
+  let intro = 'Mira esta publicación en Roka';
   let sharedPost = null;
   const postPromise = db.collection('posts').doc(postId).get().then(doc => {
     if (!doc.exists) return;
@@ -14012,7 +14012,7 @@ async function kxOpenPostShare(postId) {
       catch (_) { showToast('No se ha podido copiar el enlace', 'error'); }
     } else if (action === 'native') {
       await postPromise;
-      try { await navigator.share({ title: 'Lumo', text: intro, url }); } catch (_) { /* cancelado */ }
+      try { await navigator.share({ title: 'Roka', text: intro, url }); } catch (_) { /* cancelado */ }
     }
   });
 
@@ -14113,7 +14113,7 @@ function kxPickReportReason() {
     overlay.innerHTML = `
       <div class="kx-report-pick-card">
         <h2 class="kx-report-pick-title" id="kx-report-pick-title">Denunciar publicación</h2>
-        <p class="kx-report-pick-sub">¿Qué le pasa? Lo revisará el equipo de Lumo. La denuncia es privada.</p>
+        <p class="kx-report-pick-sub">¿Qué le pasa? Lo revisará el equipo de Roka. La denuncia es privada.</p>
         <div class="kx-report-pick-list">
           ${KX_POST_REPORT_REASONS.map(r => `<button type="button" class="kx-report-pick-option" data-reason="${r.id}">${r.label}</button>`).join('')}
         </div>
@@ -19865,7 +19865,7 @@ function initTrainView() {
           <button type="button" class="pe-icon-btn" data-close aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></div>
         <div class="xl-sheet-body"><div class="kx-newplan-opts">
           <button type="button" class="kx-newplan-opt is-main" data-new="assistant"><span class="kx-newplan-ic">${NEW_PLAN_ICONS.assistant}</span>
-            <span class="kx-newplan-tx"><b>Con asistente<span class="kx-newplan-tag">Recomendado</span></b><small>Respondes unas preguntas sobre ti y tu escalada, y Lumo te propone un plan.</small></span></button>
+            <span class="kx-newplan-tx"><b>Con asistente<span class="kx-newplan-tag">Recomendado</span></b><small>Respondes unas preguntas sobre ti y tu escalada, y Roka te propone un plan.</small></span></button>
           <button type="button" class="kx-newplan-opt" data-new="manual"><span class="kx-newplan-ic">${NEW_PLAN_ICONS.manual}</span>
             <span class="kx-newplan-tx"><b>Manual</b><small>Eliges tú las sesiones y los ejercicios.</small></span></button>
         </div></div>
@@ -22182,7 +22182,7 @@ window.kruxConfirm = function confirmThen(title, message, fn, okLabel = 'Finaliz
         <div class="pe-saved-icon">${SVG.checkBig}</div>
         <h2 class="pe-saved-title">${trEsc(name)}</h2>
         <p class="pe-saved-sub">${planData.weeks} ${planData.weeks === 1 ? 'semana' : 'semanas'} · ${planData.sessions.length} ${planData.sessions.length === 1 ? 'sesión' : 'sesiones'} · ${totalEx} ejercicios${activeDayLabels.length ? `<br>${activeDayLabels.join(' · ')}` : ''}</p>
-        <p class="pe-saved-note">${signedIn ? (savedNote || 'Guardado en tu cuenta.') : 'Inicia sesión para guardarlo en tu cuenta; si no, se perderá al cerrar Lumo.'}</p>
+        <p class="pe-saved-note">${signedIn ? (savedNote || 'Guardado en tu cuenta.') : 'Inicia sesión para guardarlo en tu cuenta; si no, se perderá al cerrar Roka.'}</p>
         <button type="button" class="pe-save-btn pe-save-btn--wide" id="pe-saved-done"><span>${onCloseCb ? 'Volver a Mis planes' : 'Ir a Entrena'}</span></button>
       </div>`;
     document.getElementById('pe-saved-back').onclick = close;

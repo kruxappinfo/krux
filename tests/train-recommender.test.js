@@ -151,7 +151,7 @@ describe('historial y recuperación', () => {
   });
   it('sesiones cómodas recientes: solo se sugiere, no se aplica', () => {
     const r = rec({ history: [entry('2026-10-25', 4), entry('2026-10-22', 5), entry('2026-10-20', 4)] });
-    expect(r.note).toContain('Lumo no lo hace automáticamente');
+    expect(r.note).toContain('Roka no lo hace automáticamente');
   });
   it('ignora registros de ejemplo y fechas futuras o inválidas', () => {
     const r = rec({ history: [entry('2026-11-01', 9, { demo: true }), entry('2026-11-20', 9), entry('mal', 9)] });

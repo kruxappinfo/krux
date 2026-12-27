@@ -143,7 +143,7 @@ async function kxsStoryCanvas(session, entries, { transparent = false } = {}) {
   };
 
   // Cabecera
-  text('LUMO', 80, 150, 58, 800, ink, 'left', 6);
+  text('ROKA', 80, 150, 58, 800, ink, 'left', 6);
   text(f.kind === 'gym' ? 'SESIÓN DE ROCÓDROMO' : 'SESIÓN DE ROCA', W - 80, 146, 30, 700, soft, 'right', 4);
 
   // Escuela y fecha
@@ -199,7 +199,7 @@ async function kxsStoryCanvas(session, entries, { transparent = false } = {}) {
 // ============================================
 // App nativa: archivo temporal (Filesystem) + hoja de compartir (Share) → Instagram › Historia.
 // Navegador: Web Share con archivo si existe; si no, se descarga la imagen. Devuelve 'shared' | 'saved' | 'cancelled'.
-async function kxsShareImage(canvas, { filename = 'lumo-sesion.png', title = 'Mi sesión de escalada en Lumo' } = {}) {
+async function kxsShareImage(canvas, { filename = 'roka-sesion.png', title = 'Mi sesión de escalada en Roka' } = {}) {
   const cap = window.Capacitor;
   const P = cap && cap.isNativePlatform && cap.isNativePlatform() ? cap.Plugins || {} : {};
   const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));

@@ -244,7 +244,7 @@
       html = `
         <p class="cx-kicker">Para ti</p>
         <h2 class="cx-card-title">${started ? 'Sigue donde lo dejaste' : 'Personaliza tu entrenamiento'}</h2>
-        <p class="cx-card-text">${started ? 'Te quedan unas pocas preguntas para personalizar Entrena.' : 'Cuéntanos cómo escalas y Lumo preparará entrenamientos adaptados a ti.'}</p>
+        <p class="cx-card-text">${started ? 'Te quedan unas pocas preguntas para personalizar Entrena.' : 'Cuéntanos cómo escalas y Roka preparará entrenamientos adaptados a ti.'}</p>
         <div class="cx-card-actions">
           <button type="button" class="cx-btn cx-btn--primary" data-cx="start">${started ? 'Continuar' : 'Empezar'}</button>${started ? '\n          <button type="button" class="cx-btn cx-btn--ghost" data-cx="later">Ahora no</button>' : ''}
         </div>${pending}`;
@@ -580,7 +580,7 @@
       const cards = gradeCards(p, false);
       return `${syncCard()}<div class="pe-card"><h3 class="pe-label" id="cx-exp-label">¿Cuánto tiempo llevas escalando?</h3>
           ${optList(PR.EXPERIENCE, p.experience, 'exp', id => I.exp[id])}</div>
-        ${cards}${cards ? '<p class="pe-hint">El grado habitual es con el que escalas con regularidad; el máximo es el más difícil que has encadenado. Los grados de roca y de rocódromo no son comparables, así que se piden por separado y Lumo nunca los convierte.</p>' : ''}`;
+        ${cards}${cards ? '<p class="pe-hint">El grado habitual es con el que escalas con regularidad; el máximo es el más difícil que has encadenado. Los grados de roca y de rocódromo no son comparables, así que se piden por separado y Roka nunca los convierte.</p>' : ''}`;
     }
     if (step === 4) {
       return `${gradeCards(p, true)}<p class="pe-hint">Solo pedimos el grado objetivo en roca. Es una aspiración personal, no una predicción de tu rendimiento, y puedes cambiarla cuando quieras.</p>`;
@@ -588,7 +588,7 @@
     if (step === 5) {
       return `<div class="pe-card">
         <h3 class="pe-label" id="cx-days-label">¿Cuántos días tienes disponibles para escalar a la semana?</h3>${gridSeg([1, 2, 3, 4, 5, 6, 7], p.daysPerWeek, 'days')}
-        <p class="pe-hint">Cuenta los días en que podrías escalar, no los de entrenamiento complementario: Lumo decide aparte cuánto entrenar fuera de la pared.</p>
+        <p class="pe-hint">Cuenta los días en que podrías escalar, no los de entrenamiento complementario: Roka decide aparte cuánto entrenar fuera de la pared.</p>
         <div class="pe-divider" aria-hidden="true"></div>
         <h3 class="pe-label" id="cx-min-label">Duración de cada sesión</h3>${gridSeg(PR.MINUTES, p.minutesPerSession, 'min', '', 'time')}
         <p class="pe-hint">Podrás ajustarlo después. Sirve para proponerte entrenamientos que quepan en tu semana.</p></div>`;
@@ -1096,7 +1096,7 @@
     let body;
     if (!r) body = '<div class="pe-card"><p class="xl-text">Las recomendaciones no están disponibles ahora mismo. Tu perfil ya está guardado.</p></div>';
     else {
-      body = (main ? `<p class="cx-hero-k">Lumo ha preparado esto para ti</p>${recCard(main, { featured: true, noButton: true })}` : `<div class="pe-card"><p class="xl-text">${esc(r.empty || 'Ahora mismo no hay entrenamientos compatibles que proponerte.')}</p></div>`)
+      body = (main ? `<p class="cx-hero-k">Roka ha preparado esto para ti</p>${recCard(main, { featured: true, noButton: true })}` : `<div class="pe-card"><p class="xl-text">${esc(r.empty || 'Ahora mismo no hay entrenamientos compatibles que proponerte.')}</p></div>`)
         + (rest.length ? `<h3 class="cx-more">${main ? 'Otras propuestas' : 'Propuestas'}</h3>${rest.map(i => recCard(i)).join('')}` : '')
         + `<p class="cx-note">${esc(r.note)}</p>`;
     }
@@ -1189,7 +1189,7 @@
             ${mental ? '<button type="button" class="cx-btn cx-btn--ghost" data-cx="mental-delete">Borrar mis respuestas</button>' : ''}
           </div></div>
         ${profile ? `<div class="cx-card-actions cx-card-actions--end"><button type="button" class="cx-btn cx-btn--ghost" data-cx="restart">Volver a empezar el cuestionario</button></div>` : ''}
-        <p class="pe-hint">Los datos de tu perfil solo los ves tú. Las copias de seguridad locales de Lumo pueden incluirlos: no las compartas.</p>`
+        <p class="pe-hint">Los datos de tu perfil solo los ves tú. Las copias de seguridad locales de Roka pueden incluirlos: no las compartas.</p>`
     });
   }
 
@@ -1246,7 +1246,7 @@
     const v = (AG() && (AG().birthMonth() || AG().pendingMonth())) || '';
     const d = new Date(), max = `${d.getFullYear() - 5}-12`;
     return `<div class="pe-card tk-card"><h3 class="pe-label">Tu mes y año de nacimiento</h3>
-        <p class="xl-text xl-text--muted">${ageOk() ? 'Lumo reserva suspensiones, tracciones y colgados a mayores de 18 años como precaución interna.' : esc(ageMsg())} Es lo que tú declaras: Lumo no puede comprobarlo. Solo lo ves tú.</p>
+        <p class="xl-text xl-text--muted">${ageOk() ? 'Roka reserva suspensiones, tracciones y colgados a mayores de 18 años como precaución interna.' : esc(ageMsg())} Es lo que tú declaras: Roka no puede comprobarlo. Solo lo ves tú.</p>
         <label class="cx-field"><span class="pe-label">Nacimiento</span>
           <input type="month" class="cx-input" id="tk-birth" min="1920-01" max="${max}" placeholder="AAAA-MM" value="${esc(v)}"></label>
         <div class="cx-card-actions"><button type="button" class="cx-btn cx-btn--secondary" data-cx="tk-birth-save">Guardar fecha</button>
@@ -1316,7 +1316,7 @@
     // Una tarjeta por test: nombre, qué mide en una línea, tu último resultado y una sola acción principal
     const card = (n, title, what, val, kind, done) => `<div class="pe-card tk-card"><div class="tk-card-top"><h3 class="pe-label">${n} · ${title}</h3>${val ? `<span class="tk-val">${esc(val)}</span>` : '<span class="tk-val is-empty">Pendiente</span>'}</div>
         <p class="xl-text xl-text--muted">${what}</p>
-        ${testBlocked(kind) ? '<p class="pe-hint" role="note">No disponible: es una precaución interna de Lumo por edad.</p></div>' : `<div class="cx-card-actions"><button type="button" class="cx-btn cx-btn--primary" data-tk-run="${kind}">${done ? 'Repetir' : 'Hacer'}</button>
+        ${testBlocked(kind) ? '<p class="pe-hint" role="note">No disponible: es una precaución interna de Roka por edad.</p></div>' : `<div class="cx-card-actions"><button type="button" class="cx-btn cx-btn--primary" data-tk-run="${kind}">${done ? 'Repetir' : 'Hacer'}</button>
           <button type="button" class="cx-btn cx-btn--ghost" data-tk-manual="${kind}">Ya sé el resultado</button></div></div>`}`;
     const any = l.hang || l.load || l.pull || l.flex || answered;
     return shell({
