@@ -37496,3 +37496,7 @@ body.session-open #ex-library-modal { z-index: 100020; }
 @media (max-width: 359px) {
   #activity-view :is(#ax-comfort, #ax-gym-comfort) .ax-panel-head .ax-h2 { font-size: 0.9375rem; }
   #activity-view :is(#ax-comfort, #ax-gym-comfort) .ax-select select { font-size: 0.75rem; }}
+
+/* Pirámides: el periodo va en la cabecera; tipo y estado, en su propia fila */
+#activity-view .ax-pyr-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+#activity-view #ax-gym-pyramid .ax-pyr-tools .ax-seg { margin: 0; }
