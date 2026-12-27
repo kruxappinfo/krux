@@ -20837,15 +20837,11 @@ body.plan-editor-open { overflow: hidden; }
   transform: none;
 }
 
+/* Símbolo de Lumo, sin texto */
 .feed-wordmark {
-  display: block;
-  font-family: var(--kx-font);
-  font-size: 1.5rem;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0.16em;
   color: var(--kx-forest);
 }
+.feed-wordmark svg { display: block; height: 1.75rem; width: auto; }
 
 #feed-view .feed-actions {
   gap: 0;
@@ -26678,7 +26674,7 @@ body.kx-sheet-open #feed-view .feed-container {
 
 
 /* Pulsar el logo: sube el feed y el logo da un pequeño salto */
-.feed-wordmark { cursor: pointer; -webkit-tap-highlight-color: transparent; display: inline-block; }
+.feed-wordmark { cursor: pointer; -webkit-tap-highlight-color: transparent; display: inline-flex; align-items: center; min-height: 44px; }
 .feed-wordmark.is-tapped { animation: kxLogoHop .5s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes kxLogoHop {
   0% { transform: translateY(0) scale(1); }
@@ -37254,4 +37250,4 @@ body.session-open #ex-library-modal { z-index: 100020; }
 .kxs-export-text { box-sizing: border-box; width: 100%; margin: 8px 0; padding: 12px; border: 1px solid var(--kx-line); border-radius: var(--kx-radius-sm); background: var(--kx-stone-card); color: var(--kx-ink); font: 12px/1.5 ui-monospace, Menlo, monospace; resize: vertical; }
 
 /* Logotipo Lumo: mayúsculas muy espaciadas */
-.feed-wordmark, #activity-view .ax-wordmark { text-transform: uppercase; letter-spacing: 0.32em; }
+#activity-view .ax-wordmark { text-transform: uppercase; letter-spacing: 0.32em; }
