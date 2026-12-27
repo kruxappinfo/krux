@@ -64,11 +64,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <!-- CSS with cache busting -->
-  <link rel="stylesheet" href="./app_2.css?v=317" />
+  <link rel="stylesheet" href="./app_2.css?v=319" />
 
   <!-- Capacitor - debe cargarse primero para detectar plataforma -->
 
-  <script src="./capacitor-init.js?v=5"></script>
+  <script src="./capacitor-init.js?v=6"></script>
   <script src="./activity-heatmap.js"></script>
   <script src="./seed-gym-data.js"></script><!-- DEV ONLY: quitar antes de producción -->
 
@@ -126,7 +126,8 @@
   <script defer src="./train-exercises.js?v=9"></script>
   <script defer src="./train-plans.js?v=7"></script>
   <script defer src="./app_3.js?v=172"></script>
-  <script defer src="./activity-ui.js?v=16"></script>
+  <script defer src="./activity-stats.js?v=1"></script>
+  <script defer src="./activity-ui.js?v=18"></script>
   <script defer src="./train-library.js?v=10"></script>
   <script defer src="./train-plans-ui.js?v=3"></script>
   <script defer src="./train-profile.js?v=5"></script>
@@ -517,92 +518,74 @@
       </div>
 
       <!-- VISTA 4: ACTIVIDAD -->
-      <div id="activity-view" class="view hidden">
+      <div id="activity-view" class="view hidden" data-ax-scope="global">
+        <!-- Listado completo de sesiones (activity-ui.js); mientras está abierto sustituye al resto de la vista -->
+        <div class="ax-page" id="ax-page" hidden></div>
         <div class="activity-scroll-container">
 
-          <!-- Cabecera: título, nueva ascensión y selector Roca / Rocódromo -->
+          <!-- Cabecera: título, nueva ascensión y selector Global / Roca / Rocódromo (activity-ui.js) -->
           <header class="activity-header ax-header">
             <div class="ax-header-row">
-              <div class="ax-title-wrap">
-                <span class="ax-wordmark" aria-hidden="true">Lumo</span>
-                <h1 class="activity-title ax-title">Actividad</h1>
-              </div>
+              <h1 class="activity-title ax-title">Actividad</h1>
               <button class="ax-add" id="new-ascent-btn" type="button" aria-label="Nueva ascensión">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
               </button>
             </div>
-            <div class="act-mode-toggle ax-mode" id="activity-mode-toggle" role="group" aria-label="Tipo de escalada">
+            <label class="ax-scope">
+              <span class="ax-scope-face" aria-hidden="true"><span id="ax-scope-ico"></span><span id="ax-scope-label">Global</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+              <select id="ax-scope-select" aria-label="Vista de actividad">
+                <option value="global" selected>Global</option>
+                <option value="rock">Roca</option>
+                <option value="gym">Rocódromo</option>
+              </select>
+            </label>
+            <!-- Interruptor anterior, oculto: el selector lo pulsa para que siga funcionando lo que depende de él -->
+            <div class="act-mode-toggle ax-mode ax-legacy" id="activity-mode-toggle" role="group" aria-label="Tipo de escalada">
               <button class="act-mode-btn active" id="btn-roca" data-mode="roca" type="button" aria-pressed="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 19 6.5-11 4 6.5 2.5-3.5 5 8z"/></svg>Roca</button>
               <button class="act-mode-btn" id="btn-rocodromo" data-mode="rocodromo" type="button" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>Rocódromo</button>
             </div>
           </header>
 
+          <!-- Sesión de rocódromo en tiempo real: empezar o volver a la que está en curso (climb-session-ui.js) -->
+          <section class="ax-sec ax-only-gym" id="ax-gym-live" aria-label="Sesión en tiempo real"></section>
+
+          <!-- Consistencia: un solo calendario para las tres vistas -->
+          <section class="ax-sec" id="ax-consistency" aria-label="Consistencia"></section>
+
+          <!-- MODO GLOBAL -->
+          <div id="content-global">
+            <section class="ax-sec" id="ax-global-meters" aria-label="Metros escalados"></section>
+            <section class="ax-sec" id="ax-global-summary" aria-label="Rendimiento global"></section>
+            <section class="ax-sec" id="ax-last-global" aria-label="Últimas sesiones"></section>
+          </div>
+
           <!-- MODO ROCA -->
           <div id="content-roca">
-            <!-- Sesiones de escalada: lo primero de la vista de roca, para encontrarlas al terminar una sesión -->
-            <section class="ax-sec" id="ax-climb" aria-label="Sesiones de escalada"></section>
-            <section class="ax-sec" id="ax-project" aria-label="Proyecto activo"></section>
             <section class="ax-sec" id="ax-perf" aria-label="Tu rendimiento"></section>
-            <section class="ax-sec" id="ax-meters" aria-label="Metros escalados"></section>
-            <section class="ax-sec" id="ax-evolution" aria-label="Evolución"></section>
+            <section class="ax-sec" id="ax-comfort" aria-label="Rango de comodidad"></section>
             <section class="ax-sec" id="ax-pyramid" aria-label="Pirámide de grados"></section>
-            <section class="ax-sec" id="ax-consistency" aria-label="Consistencia anual"></section>
+            <section class="ax-sec" id="ax-meters" aria-label="Metros escalados"></section>
+            <section class="ax-sec" id="ax-last-rock" aria-label="Últimas sesiones"></section>
+            <section class="ax-sec" id="ax-project" aria-label="Proyecto activo"></section>
+            <section class="ax-sec" id="ax-evolution" aria-label="Evolución"></section>
             <section class="ax-sec" id="ax-records" aria-label="Tus mejores marcas"></section>
             <section class="ax-sec" id="ax-places" aria-label="Tus lugares favoritos"></section>
-
-            <section class="ax-sec" aria-label="Últimas sesiones">
-              <div class="ax-bare-head"><h2 class="ax-h2 ax-h2--lg">Últimas sesiones</h2></div>
-              <div class="ax-seg ax-seg--chips act-timeline-filters" id="act-timeline-filters" role="group" aria-label="Filtrar sesiones">
-                <button class="ax-seg-btn act-tf is-active active" data-filter="all" type="button" aria-pressed="true">Todo</button>
-                <button class="ax-seg-btn act-tf" data-filter="flash" type="button" aria-pressed="false">Flash</button>
-                <button class="ax-seg-btn act-tf" data-filter="redpoint" type="button" aria-pressed="false">Encadenadas</button>
-                <button class="ax-seg-btn act-tf" data-filter="project" type="button" aria-pressed="false">Proyectos</button>
-              </div>
-              <div class="activity-list ax-sess-list" id="activity-list"></div>
-            </section>
           </div><!-- /content-roca -->
 
           <!-- MODO ROCÓDROMO -->
           <div id="content-rocodromo" style="display:none;">
 
-            <!-- Sesión en tiempo real: empezar o volver a la que está en curso (climb-session-ui.js) -->
-            <section class="ax-sec" id="ax-gym-live" aria-label="Sesión en tiempo real"></section>
-            <!-- Sesiones en tiempo real ya terminadas (activity-ui.js) -->
-            <section class="ax-sec" id="ax-gym-climb" aria-label="Sesiones en tiempo real"></section>
-
-            <!-- 1. Resumen de entrenamiento -->
-            <section class="ax-sec" aria-label="Resumen de entrenamiento">
-              <article class="ax-panel">
-                <header class="ax-panel-head"><h2 class="ax-h2">Resumen de entrenamiento</h2></header>
-                <div class="ax-metrics">
-                  <div class="ax-metric"><strong class="ax-metric-val" id="gym-sessions-week">-</strong><span class="ax-metric-lbl">Sesiones por semana <small>(últimas 8)</small></span></div>
-                  <div class="ax-metric"><strong class="ax-metric-val" id="gym-flash-rate">-</strong><span class="ax-metric-lbl">Flash rate</span></div>
-                  <div class="ax-metric"><strong class="ax-metric-val" id="gym-max-grade">-</strong><span class="ax-metric-lbl">Grado máximo</span></div>
-                  <div class="ax-metric"><strong class="ax-metric-val" id="gym-total-sessions">-</strong><span class="ax-metric-lbl">Sesiones totales</span></div>
-                </div>
-              </article>
-            </section>
+            <section class="ax-sec" id="ax-gym-summary" aria-label="Resumen de entrenamiento"></section>
+            <section class="ax-sec" id="ax-gym-comfort" aria-label="Rango de comodidad"></section>
+            <section class="ax-sec" id="ax-gym-pyramid" aria-label="Pirámide de grados"></section>
+            <section class="ax-sec" id="ax-last-gym" aria-label="Últimas sesiones de rocódromo"></section>
 
             <!-- Mis bloques: fotos con las presas marcadas (gym-blocks.js) -->
             <section class="ax-sec" id="gym-blocks-wrap" aria-label="Mis bloques"></section>
-
-            <!-- 2. Tests de rendimiento -->
+            <!-- Tests de rendimiento y su evolución -->
             <div id="test-header-root" class="ax-sec"></div>
-
-            <!-- 3. Evolución física -->
             <section class="ax-sec" id="ax-physical" aria-label="Evolución física"></section>
-
-            <!-- 4. Consistencia anual -->
-            <section class="ax-sec" id="ax-gym-consistency" aria-label="Consistencia anual"></section>
-
-            <!-- 5. Últimas sesiones -->
-            <section class="ax-sec" aria-label="Últimas sesiones de rocódromo">
-              <div class="ax-bare-head"><h2 class="ax-h2 ax-h2--lg">Últimas sesiones</h2></div>
-              <div class="activity-list ax-sess-list" id="activity-list-gym"></div>
-            </section>
-
-            <!-- Pirámide y rocódromos visitados -->
-            <div id="gym-pyramid-wrap" class="ax-sec"></div>
+            <!-- Rocódromos visitados -->
             <div id="gym-mis-rocodromos" class="ax-sec"></div>
 
           </div><!-- /content-rocodromo -->
@@ -610,6 +593,19 @@
           <!-- Nodos legacy que el JS aún puede referenciar (ocultos) -->
           <div style="display:none;">
             <div id="stats-carousel">
+              <!-- Lista y filtros de sesiones de roca anteriores: ahora en #ax-last-rock y #ax-page -->
+              <div id="act-timeline-filters" role="group" aria-label="Filtrar sesiones">
+                <button class="act-tf is-active active" data-filter="all" type="button">Todo</button>
+                <button class="act-tf" data-filter="flash" type="button">Flash</button>
+                <button class="act-tf" data-filter="redpoint" type="button">Encadenadas</button>
+                <button class="act-tf" data-filter="project" type="button">Proyectos</button>
+              </div>
+              <div id="activity-list"></div>
+              <!-- Lista y pirámide de rocódromo anteriores: ahora en #ax-last-gym y #ax-gym-pyramid -->
+              <div id="activity-list-gym"></div>
+              <div id="gym-pyramid-wrap"></div>
+              <!-- Resumen de rocódromo anterior: lo visible lo pinta activity-ui.js (#ax-gym-summary) -->
+              <span id="gym-sessions-week"></span><span id="gym-flash-rate"></span><span id="gym-max-grade"></span><span id="gym-total-sessions"></span>
               <!-- Legacy stat IDs - ocultos, usados por JS para calcular stats -->
               <span id="stat-total-routes"></span><span id="stat-placeholder-1"></span>
               <span id="stat-max-grade"></span><span id="stat-avg-grade"></span>

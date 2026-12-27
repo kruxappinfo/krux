@@ -157,7 +157,9 @@ describe('Service Worker: versión de caché y descarga de los JS protegidos', (
       .replace(/ '\.\/assets\/train\/ex\/[a-z0-9.-]+\.thumb\.webp',/g, '')
       .replace(/self\.addEventListener\('push'[\s\S]*$/, '')
       // INC-01: la barrera de edad se precachea (sin ella, sin conexión no habría con qué comprobarla)
-      .replace(" './train-age-gate.js',", '');
+      .replace(" './train-age-gate.js',", '')
+      // v410→v411: cálculos de Actividad (activity-ui.js los necesita también sin conexión)
+      .replace(" './activity-stats.js',", '');
     // v374→v375: './activity-ui.js' estaba DOS veces en la precarga y Cache.addAll rechaza duplicados (la precarga fallaba entera sin avisar); se quita la repetición
     const noActivityDup = (x) => x.split(" './activity-ui.js',").join('');
     expect(noActivityDup(withoutPush(normalized))).toBe(noActivityDup(withoutPush(a)));

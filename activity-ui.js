@@ -1,4 +1,6 @@
-// ================== ACTIVIDAD — INTERFAZ (Roca y Rocódromo) ==================
+// ================== ACTIVIDAD — INTERFAZ (Global, Roca y Rocódromo) ==================
+// Las tres vistas comparten periodo (S.period) y calendario (S.cal, con navegación propia). Los cálculos de sesiones,
+// días y resúmenes están en activity-stats.js.
 // Pinta las secciones de #activity-view a partir de las ascensiones que ya carga
 // loadActivityData() en app_3.js (una sola lectura de Firestore: aquí no se pide nada nuevo
 // salvo los GeoJSON estáticos de las escuelas para leer la longitud de las vías).
@@ -103,18 +105,22 @@
   const S = {
     items: [], rock: [], sends: [], gym: [], gymSends: [],
     loaded: false,
-    perfPeriod: 'year', perfMore: false,
-    metersPeriod: 'year', metersCustom: null, metersById: new Map(), metersReady: false, metersToken: 0,
+    all: [], groups: [], itemOf: new Map(),   // registros y sesiones para activity-stats.js
+    scope: 'global',                          // 'global' | 'rock' | 'gym'
+    period: 'year', periodCustom: null,       // compartido por las tres vistas
+    perfMore: false,
+    metersById: new Map(), metersReady: false, metersToken: 0,
     viasIdx: new Map(),
     evoPeriod: 'month', evoCustom: null, evoView: 'vol', evoSel: null,
-    pyrView: 'send',
-    hmFilter: 'all', hmYear: new Date().getFullYear(), hmGymYear: new Date().getFullYear(),
+    pyrState: 'sent', pyrStyle: '',      // estado de la vía y modalidad: dos filtros distintos
     recMore: false,
     placesTab: 'school',
-    sessFilter: 'all', sessions: [], sessShown: 5, gymSessions: [], gymSessShown: 5,
+    gymType: 'route', gymState: 'sent', gymStyle: '', gymMore: false,   // vías indoor y boulder, siempre por separado
+    page: null, pageScroll: 0, sessState: 'all', sessStyle: '', sessType: '', sessKind: '', sessShown: 20,   // page: null | 'global' | 'rock' | 'gym'
+    globalMore: false,
     thumbs: new Map(),
     climb: [], climbToken: 0,
-    cal: { rock: null, gym: null },   // calendario de cada sección: { y, m, day }
+    cal: { mode: 'month', y: new Date().getFullYear(), m: new Date().getMonth(), day: null },
   };
 
   // ── Helpers de datos ────────────────────────────────────────────────
@@ -134,6 +140,7 @@
     return { max: scale(maxI), min: scale(minI), avg: scale(avgI), maxI, minI, avgI };
   }
 
+  const Stats = window.KruxActivityStats;
   const inRange = (it, from, to) => it.d && it.d >= from && it.d <= to;
 
   // Rango de un periodo y el inmediatamente anterior (misma duración)
@@ -185,6 +192,20 @@
   }
   const panelHead = (title, right = '') => `<header class="ax-panel-head"><h2 class="ax-h2">${title}</h2>${right}</header>`;
   const moreBtn = (action, open, lessTxt = 'Ver menos', moreTxt = 'Ver todas') => `<button type="button" class="ax-head-link" data-ax="${action}" aria-expanded="${open}">${open ? lessTxt : moreTxt}${I.chevron}</button>`;
+
+  // Periodo compartido por Global, Roca y Rocódromo
+  const currentRange = () => periodRange(S.period, S.periodCustom);   // null = todo
+  const periodSelect = () => select('period', S.period, [['week', 'Esta semana'], ['month', 'Este mes'], ['year', 'Este año'], ['todo', 'Todo'], ['custom', S.period === 'custom' ? customTxt(S.periodCustom) : 'Personalizado']], 'Periodo de las estadísticas');
+  function renderPeriod() { renderGlobalMeters(); renderGlobalSummary(); renderPerf(); renderComfort(); renderPyramid(); renderMeters(); renderGymSummary(); renderGymComfort(); renderGymPyramid(); renderPage(); }
+  const dayRange = (from, to) => ({ from: from ? dkey(from) : null, to: to ? dkey(to) : null });
+  const periodTxt = () => (S.period === 'custom' ? customTxt(S.periodCustom) : S.period === 'todo' ? 'Todo tu historial' : PERIOD_TXT[S.period]);
+  // Registros y sesiones de una modalidad (null = todas) entre dos días
+  const pick = (kind, { from, to }) => ({
+    items: S.all.filter(i => (!kind || i.kind === kind) && Stats.inPeriod(i, from, to)),
+    groups: S.groups.filter(g => (!kind || g.kind === kind) && Stats.inPeriod(g, from, to)),
+  });
+  const pickPeriod = kind => { const r = currentRange(); return pick(kind, r ? dayRange(r.from, r.to) : {}); };
+  const oldItems = list => list.map(x => S.itemOf.get(x.a)).filter(Boolean);
 
   // ── Hoja inferior (detalles) ────────────────────────────────────────
   let sheetEl = null, sheetPrevFocus = null, sheetOnClose = null;
@@ -258,7 +279,12 @@
     S.sends = S.rock.filter(i => i.send);
     S.gym = S.items.filter(i => i.gym);
     S.gymSends = S.gym.filter(i => i.send);
+    S.itemOf = new Map(S.items.map(i => [i.a, i]));
+    S.all = Stats.normalize(all, { isGym: isGymAscent, gradeRank: typeof kxGradeRank === 'function' ? kxGradeRank : null });
+    regroup();
   }
+  // clockComplete no se usa: KruxSession.list solo trae las últimas sesiones y no avisa si falla la red
+  function regroup() { S.groups = Stats.groupSessions(S.all, S.climb); }
 
   // ── Longitud real de las vías (GeoJSON de la escuela) ───────────────
   // La regla de longitudes (un largo, multilargo, variantes ambiguas) y el índice de vías viven en climb-session.js,
@@ -280,6 +306,7 @@
     S.sends.forEach(i => S.metersById.set(i.key, metersFor(by.get(i.a.schoolId), i.a)));
     S.metersReady = true;
     renderMeters();
+    renderGlobalMeters();
     renderRecords();
   }
   const mOf = it => S.metersById.get(it.key);
@@ -294,7 +321,9 @@
   }
 
   function projectSlide(p, n, total) {
-    const tries = S.rock.filter(i => String(i.a.routeId) === String(p.id));
+    // El id se repite entre escuelas y el proyecto no guarda la suya: si el nombre no coincide, es otra vía
+    const nm = v => String(v || '').trim().toLowerCase();
+    const tries = S.rock.filter(i => String(i.a.routeId) === String(p.id) && (!nm(p.name) || !nm(i.a.routeName) || nm(p.name) === nm(i.a.routeName)));
     const attempts = tries.reduce((s, i) => s + (parseInt(i.a.tries, 10) > 0 ? parseInt(i.a.tries, 10) : 1), 0);
     const sent = tries.some(i => i.send);
     const last = tries.find(i => i.d);
@@ -351,38 +380,68 @@
   function renderPerf() {
     const el = $('ax-perf');
     if (!el) return;
-    const p = S.perfPeriod;
-    const rng = p === 'todo' ? null : periodRange(p);
-    const cur = rng ? S.sends.filter(i => inRange(i, rng.from, rng.to)) : S.sends;
-    const prev = rng ? S.sends.filter(i => inRange(i, rng.pf, rng.pt)) : null;
+    const rng = currentRange();
+    const now = pickPeriod('rock'), before = rng ? pick('rock', dayRange(rng.pf, rng.pt)) : null;
+    const curN = now.items.filter(i => i.send), prevN = before ? before.items.filter(i => i.send) : null;
+    const cur = oldItems(curN), prev = prevN ? oldItems(prevN) : null;
 
-    // Se reutiliza el cálculo original (rellena los nodos ocultos stat-*)
+    // El grado medio y parte de las secundarias siguen saliendo del cálculo original de la app (rellena los nodos stat-*):
+    // su escala no se ha podido revisar, así que no se sustituye. Lo demás viene de activity-stats.js.
     calculateAndUpdateStats(cur.map(i => i.a));
     const g = id => (document.getElementById(id)?.innerHTML || '-');
     const cs = gradeStats(cur), ps = prev ? gradeStats(prev) : null;
-    const daysN = parseInt(g('stat-placeholder-1'), 10) || 0;
-    const prevDays = prev ? new Set(prev.filter(i => i.d).map(i => dkey(i.d))).size : 0;
+    const days = Stats.activeDays(now.groups);
+    const daysN = days.size, prevDays = before ? Stats.activeDays(before.groups).size : 0;
+    const flash = Stats.flashRate(now.items).pct;
+    const streak = bestStreak([...days.keys()].map(k => ({ d: fromInput(k) })));
 
     const metric = (val, label, extra) => `<div class="ax-metric"><strong class="ax-metric-val">${val}</strong><span class="ax-metric-lbl">${label}</span>${extra || '<span class="ax-trend is-flat"></span>'}</div>`;
     const secondary = [
-      ['Flash rate', g('stat-flash-rate')], ['Intentos totales', g('stat-total-tries')], ['Intentos por vía', g('stat-avg-tries')],
+      ['Flash rate', flash == null ? '—' : `${flash}%`], ['Mejor racha', plural(streak, 'día', 'días')],
+      ['Intentos totales', Stats.attempts(now.items)], ['Intentos por vía', g('stat-avg-tries')],
       ['Vías valoradas', g('stat-rated-routes')], ['Valoración media', g('stat-avg-rating')], ['Escuelas visitadas', g('stat-schools-count')],
       ['Sectores visitados', g('stat-sectors-count')], ['Estilo predominante', g('stat-main-style')],
     ];
     el.innerHTML = `<article class="ax-panel">
-      ${panelHead('Tu rendimiento', select('perf-period', p, [['week', 'Esta semana'], ['month', 'Este mes'], ['year', 'Este año'], ['todo', 'Todo']], 'Periodo de las estadísticas'))}
+      ${panelHead('Tu rendimiento', periodSelect())}
       <div class="ax-metrics">
-        ${metric(g('stat-total-routes'), 'Vías encadenadas', prev ? trend(delta(cur.length, prev.length)) : '')}
-        ${metric(g('stat-max-grade'), 'Grado máximo', prev ? trendSteps(cs.maxI, ps.maxI, 'grado', 'grados') : '')}
+        ${metric(cur.length, 'Vías encadenadas', prev ? trend(delta(cur.length, prev.length)) : '')}
+        ${metric(Stats.maxGrade(now.items) || '—', 'Grado máximo', prev ? trendSteps(cs.maxI, ps.maxI, 'grado', 'grados') : '')}
         ${metric(g('stat-avg-grade'), 'Grado medio', prev ? trendSteps(cs.avgI, ps.avgI, 'grado', 'grados') : '')}
         ${metric(daysN, 'Días escalando', prev ? trend(delta(daysN, prevDays)) : '')}
       </div>
       <dl class="ax-kv-list" id="ax-perf-more"${S.perfMore ? '' : ' hidden'}>
         ${secondary.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}
       </dl>
-      <button type="button" class="ax-link" data-ax="perf-more" aria-expanded="${S.perfMore}" aria-controls="ax-perf-more">${S.perfMore ? 'Menos estadísticas' : 'Más estadísticas'}</button>
+      <button type="button" class="ax-link" data-ax="perf-more" aria-expanded="${S.perfMore}" aria-controls="ax-perf-more">${S.perfMore ? 'Menos estadísticas' : 'Más estadísticas'}${I.down}</button>
     </article>`;
   }
+
+  // ══════════════════════════════════════════════════════════════════
+  // RANGO DE COMODIDAD
+  // ══════════════════════════════════════════════════════════════════
+  function comfortPanel(items, type, tools = '') {
+    const r = Stats.comfortRange(items, { type });
+    const head = panelHead('Rango de comodidad', `<span class="ax-panel-note">${esc(periodTxt())}</span>`) + tools;
+    if (type === 'boulder') {
+      return `<article class="ax-panel">${head}<p class="ax-empty">Pendiente: para calcular tu rango de Boulder hay que confirmar antes su escala de grados. Tus bloques siguen contando en la pirámide.</p></article>`;
+    }
+    if (!r.enough) {
+      return `<article class="ax-panel">${head}<p class="ax-empty">Encadena al menos ${Stats.MIN_FOR_RANGE} vías con grado para ver tu rango. ${r.n ? `Llevas ${r.n} en este periodo.` : 'Aún no hay ninguna en este periodo.'}</p></article>`;
+    }
+    // Esquema: las posiciones son fijas y lo que cambia son los grados
+    const stop = (q, v) => `<span class="ax-cft-q"><small>${q}</small><b>${esc(v)}</b></span>`;
+    const end = (l, v) => `<span class="ax-cft-end"><small>${l}</small><b>${esc(v)}</b></span>`;
+    return `<article class="ax-panel">${head}
+      <div class="ax-cft" role="img" aria-label="Mínimo ${esc(r.min)}, primer cuartil ${esc(r.q1)}, mediana ${esc(r.q2)}, tercer cuartil ${esc(r.q3)}, máximo ${esc(r.max)}">
+        ${end('Mín', r.min)}
+        <div class="ax-cft-mid"><div class="ax-cft-qs">${stop('Q1', r.q1)}${stop('Q2', r.q2)}${stop('Q3', r.q3)}</div><div class="ax-cft-line"><i></i></div></div>
+        ${end('Máx', r.max)}
+      </div>
+      <p class="ax-caption"><span>${r.q1 === r.q3 ? `La mayoría de lo que encadenas es <strong>${esc(r.q1)}</strong>` : `Te mueves cómodamente entre <strong>${esc(r.q1)}</strong> y <strong>${esc(r.q3)}</strong>`} · ${plural(r.n, 'vía', 'vías')}</span></p>
+    </article>`;
+  }
+  function renderComfort() { const el = $('ax-comfort'); if (el) el.innerHTML = comfortPanel(pickPeriod('rock').items, 'route'); }
 
   // ══════════════════════════════════════════════════════════════════
   // METROS ESCALADOS
@@ -390,13 +449,8 @@
   const fmtTimes = x => nf1.format(Math.round(x * 10) / 10);
 
   function metersIn(rng) {
-    let total = 0, unknown = 0, known = 0;
-    S.sends.forEach(i => {
-      if (rng && !inRange(i, rng.from, rng.to)) return;
-      const m = mOf(i);
-      if (m > 0) { total += m; known++; } else unknown++;
-    });
-    return { total, unknown, known };
+    const { items } = pick('rock', rng ? dayRange(rng.from, rng.to) : {});
+    return Stats.meters(items, it => mOf(S.itemOf.get(it.a)));
   }
 
   function milestoneState(meters) {
@@ -420,10 +474,10 @@
   function celebrate(rng, st) {
     // Una vez por hito y periodo con fecha fija (no cada vez que se abre la pantalla).
     // La primera visita solo guarda el estado: no se celebran hitos antiguos.
-    if (S.metersPeriod === 'custom' || !st.cur) return;
+    if (!rng || S.period === 'custom' || !st.cur) return;
     let uid = 'x';
     try { uid = firebase.auth().currentUser?.uid || 'x'; } catch (_) { /* sin sesión */ }
-    const key = `krux_act_ms_${uid}_${S.metersPeriod}_${dkey(rng.from)}`;
+    const key = `krux_act_ms_${uid}_${S.period}_${dkey(rng.from)}`;
     let prev = null;
     try { prev = localStorage.getItem(key); } catch (_) { return; }
     try { if (prev === null || st.idx > parseInt(prev, 10)) localStorage.setItem(key, String(st.idx)); } catch (_) { /* sin almacenamiento */ }
@@ -436,17 +490,17 @@
   function renderMeters() {
     const el = $('ax-meters');
     if (!el) return;
-    const p = S.metersPeriod;
-    const sel = select('meters-period', p, [['week', 'Esta semana'], ['month', 'Este mes'], ['year', 'Este año'], ['custom', p === 'custom' ? customTxt(S.metersCustom) : 'Personalizado']], 'Periodo de los metros');
+    const p = S.period;
+    const sel = periodSelect();
     if (!S.metersReady) {
       el.innerHTML = `<article class="ax-panel ax-meters">${panelHead('Metros escalados', sel)}<div class="ax-skel" style="height:132px"></div></article>`;
       return;
     }
-    const rng = periodRange(p, S.metersCustom);
+    const rng = currentRange();
     const { total, unknown, known } = metersIn(rng);
     const meters = Math.round(total);
     const st = milestoneState(meters);
-    const prevR = metersIn({ from: rng.pf, to: rng.pt });
+    const prevR = rng ? metersIn({ from: rng.pf, to: rng.pt }) : { total: 0 };
 
     let eq;
     if (!known) eq = unknown ? 'Ninguna ascensión de este periodo tiene longitud verificada.' : 'Registra ascensiones para ver tus metros.';
@@ -505,7 +559,7 @@
   }
 
   function hitosSheet() {
-    const rng = periodRange(S.metersPeriod, S.metersCustom);
+    const rng = currentRange();
     const per = Math.round(metersIn(rng).total);
     const all = Math.round(metersIn(null).total);
     const rec = metersRecords();
@@ -520,7 +574,7 @@
     }).join('');
     openSheet({
       title: 'Hitos de altura',
-      subtitle: `Total acumulado: ${nf.format(all)} m · ${S.metersPeriod === 'custom' ? customTxt(S.metersCustom) : PERIOD_TXT[S.metersPeriod]}: ${nf.format(per)} m`,
+      subtitle: `Total acumulado: ${nf.format(all)} m · ${S.period === 'custom' ? customTxt(S.periodCustom) : PERIOD_TXT[S.period]}: ${nf.format(per)} m`,
       html: `<div class="ax-mini-grid">
           ${[['Mejor día', rec.day], ['Mejor sesión', rec.session], ['Mejor mes', rec.month]].map(([l, r]) => `<div class="ax-mini"><span>${l}</span><strong>${r ? nf.format(Math.round(r.m)) + ' m' : '—'}</strong><small>${r ? esc(r.label) : 'Sin datos'}</small></div>`).join('')}
         </div>
@@ -643,52 +697,106 @@
   // ══════════════════════════════════════════════════════════════════
   // PIRÁMIDE DE GRADOS
   // ══════════════════════════════════════════════════════════════════
-  function pyramidCounts(view) {
-    const counts = {};
-    S.rock.forEach(i => {
-      if (view === 'send' ? !i.send : i.send) return;
-      const g = String(i.a.grade || '').toLowerCase();
-      if (rank(g) < 0) return;
-      const c = counts[g] || (counts[g] = { n: 0, flash: 0 });
-      c.n++;
-      if (isFlash(i.a)) c.flash++;
+  const PYR_STATES = [['sent', 'Encadenadas'], ['tried', 'Sin encadenar'], ['project', 'En proyecto']];
+  const STYLES = [['', 'Todas'], ['flash', 'Flash'], ['onsight', 'A vista'], ['redpoint', 'Redpoint'], ['toprope', 'Top rope']];
+  const chips = (action, current, opts, label) => seg(action, current, opts, label).replace('class="ax-seg"', 'class="ax-seg ax-seg--chips"');
+  const pill = html => html.replace('class="ax-select"', 'class="ax-select ax-select--pill"');
+  const rockHistory = () => S.all.filter(i => i.kind === 'rock');
+
+  // Los proyectos son los guardados ahora, sin periodo
+  function pyramidData() {
+    const history = rockHistory();
+    return Stats.pyramid(S.pyrState === 'project' ? history : pickPeriod('rock').items, {
+      type: 'route', state: S.pyrState, style: S.pyrState === 'sent' ? S.pyrStyle || null : null,
+      history, projects: projectsList(), gradeRank: typeof kxGradeRank === 'function' ? kxGradeRank : null,
     });
-    return counts;
+  }
+  const PYR_EMPTY = { sent: 'No hay vías encadenadas con estos filtros.', tried: 'No tienes vías intentadas pendientes de encadenar.', project: 'No tienes vías guardadas como proyecto.' };
+
+  // Boulder va en verde de marca: los colores de grado son de la escala de vías
+  function pyramidRows(rows, { kind, id = '', conso = null, boulder = false }) {
+    const max = Math.max(1, ...rows.map(r => r.count));
+    return `<div${id ? ` id="${id}"` : ''} class="ax-pyr">${rows.map(r => `<button type="button" class="ax-pyr-row${conso && r.grade === conso ? ' is-conso' : ''}" data-ax="pyr-row" data-kind="${kind}" data-g="${esc(r.grade)}" aria-label="${esc(r.label || r.grade)}: ${boulder ? plural(r.count, 'bloque', 'bloques') : plural(r.count, 'vía', 'vías')}"><span class="ax-pyr-g">${esc(r.label || r.grade)}</span><span class="ax-pyr-bar"><i style="width:${Math.max(3, Math.round((r.count / max) * 100))}%;--c:${boulder ? 'var(--ax-bar)' : gcolor(r.grade)}"></i></span><span class="ax-pyr-n">${r.count}</span></button>`).join('')}</div>`;
   }
 
   function renderPyramid() {
     const el = $('ax-pyramid');
     if (!el) return;
-    const view = S.pyrView;
-    const tabs = '';
-    const pick = select('pyr-view', view, [['send', 'Encadenadas'], ['try', 'Intentos']], 'Qué contar en la pirámide');
-    const counts = pyramidCounts(view);
-    const sends = view === 'send' ? counts : pyramidCounts('send');
-    // Grado consolidado: el más alto con al menos 5 vías encadenadas (regla original)
-    const conso = Object.keys(sends).sort((a, b) => rank(b) - rank(a)).find(g => sends[g].n >= 5);
-    const ranks = Object.keys(counts).map(rank);
-    if (!ranks.length) {
-      el.innerHTML = `<article class="ax-panel">${panelHead('Pirámide de grados', pick)}<p class="ax-empty">${view === 'send' ? 'Sin ascensiones encadenadas todavía.' : 'Sin intentos registrados.'}</p></article><span id="act-consolidated-grade" hidden>${conso || '-'}</span>`;
-      return;
-    }
-    // Solo los grados escalados, del más alto al más bajo
-    const rows = Object.keys(counts).sort((a, b) => rank(b) - rank(a));
-    const max = Math.max(...rows.map(g => counts[g]?.n || 0));
+    const st = S.pyrState, p = pyramidData();
+    // Grado consolidado: el más alto con al menos 5 vías encadenadas en todo el historial (regla original)
+    const conso = Stats.pyramid(rockHistory(), { type: 'route' }).rows.find(r => r.count >= 5)?.grade || null;
+    const notes = [
+      p.ungraded ? `${plural(p.ungraded, 'vía', 'vías')} sin grado exacto no ${p.ungraded === 1 ? 'aparece' : 'aparecen'}.` : '',
+      st !== 'project' && p.unidentified ? `${plural(p.unidentified, 'registro', 'registros')} sin identificador de vía ${p.unidentified === 1 ? 'cuenta' : 'cuentan'} por separado.` : '',
+    ].filter(Boolean).join(' ');
     el.innerHTML = `<article class="ax-panel">
-      ${panelHead('Pirámide de grados', pick)}
-      <div id="act-pyramid-roca" class="ax-pyr">${rows.map(g => {
-        const c = counts[g] || { n: 0, flash: 0 };
-        const w = c.n ? Math.max(3, Math.round((c.n / max) * 100)) : 0;
-        const inner = `<span class="ax-pyr-g">${g}</span><span class="ax-pyr-bar"><i style="width:${w}%;--c:${gcolor(g)}"></i></span><span class="ax-pyr-n">${c.n}</span>`;
-        return c.n
-          ? `<button type="button" class="ax-pyr-row${g === conso ? ' is-conso' : ''}" data-ax="pyr-row" data-g="${esc(g)}" aria-label="${g}: ${plural(c.n, view === 'send' ? 'vía' : 'intento', view === 'send' ? 'vías' : 'intentos')}${view === 'send' ? `, ${c.flash} a flash o a vista` : ''}">${inner}</button>`
-          : `<div class="ax-pyr-row is-zero">${inner}</div>`;
-      }).join('')}</div>
+      ${panelHead('Pirámide de grados', pill(select('pyr-state', st, PYR_STATES, 'Estado de las vías')))}
+      ${st === 'sent' ? chips('pyr-style', S.pyrStyle, STYLES, 'Modalidad de ascensión') : `<p class="ax-caption ax-pyr-hint">${st === 'project' ? 'Tus proyectos guardados que aún no has encadenado.' : 'Vías que has probado y nunca has encadenado. Los intentos no guardan modalidad.'}</p>`}
+      ${p.rows.length ? pyramidRows(p.rows, { kind: 'rock', id: 'act-pyramid-roca', conso })
+        : `<p class="ax-empty">${PYR_EMPTY[st]}</p>`}
+      <p class="ax-caption ax-caption--muted">${st === 'project' ? 'Proyectos actuales' : `${esc(periodTxt())} · cada vía cuenta una vez`}${notes ? `. ${notes}` : ''}</p>
       <div class="ax-pyr-foot">
         <span>Grado consolidado: <strong id="act-consolidated-grade">${conso || '-'}</strong></span>
-        <small>≥5 vías encadenadas</small>
+        <small>≥5 vías encadenadas en todo tu historial</small>
       </div>
     </article>`;
+  }
+
+  // ── Rocódromo ────────────────────────────────────────────────────────
+  const gymTypeSeg = () => seg('gym-type', S.gymType, [['route', 'Vías indoor'], ['boulder', 'Boulder']], 'Vías indoor o Boulder');
+  const gymStyles = () => STYLES.filter(([v]) => v !== 'toprope' || S.gymType === 'route');   // no hay top rope en boulder
+
+  function gymPyramidData() {
+    const p = Stats.pyramid(pickPeriod('gym').items, { type: S.gymType, state: S.gymState, style: S.gymState === 'sent' ? S.gymStyle || null : null });
+    if (S.gymType === 'boulder') {
+      // Sin escala confirmada no se ordena por dificultad: se sigue la lista de grados con la que la app deja registrar
+      const list = (typeof GYM_BOULDER_GRADES !== 'undefined' && Array.isArray(GYM_BOULDER_GRADES) ? GYM_BOULDER_GRADES : [])
+        .map(g => String(typeof g === 'string' ? g : g.value || g.grade || g.label || '').trim().toLowerCase());
+      p.listed = p.rows.length > 0 && p.rows.every(r => list.includes(r.grade));
+      p.rows.sort((a, b) => (p.listed ? list.indexOf(b.grade) - list.indexOf(a.grade) : b.count - a.count));
+      p.rows.forEach(r => { r.label = String(r.routes[0].items[0].a.grade).trim(); });
+    }
+    return p;
+  }
+
+  function renderGymComfort() {
+    const el = $('ax-gym-comfort');
+    if (el) el.innerHTML = comfortPanel(pickPeriod('gym').items, S.gymType, gymTypeSeg());
+  }
+
+  function renderGymPyramid() {
+    const el = $('ax-gym-pyramid');
+    if (!el) return;
+    const p = gymPyramidData(), boulder = S.gymType === 'boulder', sent = S.gymState === 'sent';
+    const [one, many] = boulder ? ['bloque', 'bloques'] : ['vía', 'vías'];
+    const untyped = pickPeriod('gym').items.filter(i => i.type === 'unknown' && i.send === sent && (!sent || !S.gymStyle || i.style === S.gymStyle)).length;
+    // Misma regla que en Roca, solo para vías: en boulder haría falta saber qué grado es más difícil
+    const conso = boulder ? null : Stats.pyramid(S.all.filter(i => i.kind === 'gym'), { type: 'route' }).rows.find(r => r.count >= 5)?.grade || null;
+    const notes = [
+      'cada registro cuenta por separado: en rocódromo no se guarda un identificador de vía.',
+      boulder && p.rows.length ? (p.listed ? 'Grados en el orden de la lista de la app.' : 'Grados ordenados por cantidad, no por dificultad.') : '',
+      p.ungraded ? `${plural(p.ungraded, 'registro', 'registros')} sin grado exacto no ${p.ungraded === 1 ? 'aparece' : 'aparecen'}.` : '',
+      untyped ? `${plural(untyped, 'registro antiguo', 'registros antiguos')} sin tipo (vía o bloque) no ${untyped === 1 ? 'aparece' : 'aparecen'}.` : '',
+    ].filter(Boolean).join(' ');
+    el.innerHTML = `<article class="ax-panel">
+      ${panelHead('Pirámide de grados', pill(select('gym-state', S.gymState, [['sent', 'Encadenadas'], ['tried', 'Intentos']], 'Estado')))}
+      ${gymTypeSeg()}
+      ${sent ? chips('gym-style', S.gymStyle, gymStyles(), 'Modalidad de ascensión') : '<p class="ax-caption ax-pyr-hint">Intentos sin encadenar, tal como los registraste. No guardan modalidad y no sabemos si después encadenaste la misma vía.</p>'}
+      ${p.rows.length ? pyramidRows(p.rows, { kind: 'gym', conso, boulder }) : `<p class="ax-empty">${sent ? `No hay ${many} con estos filtros.` : `No hay intentos de ${one} en este periodo.`}</p>`}
+      <p class="ax-caption ax-caption--muted">${esc(periodTxt())} · ${notes}</p>
+      ${boulder ? '' : `<div class="ax-pyr-foot"><span>Grado consolidado: <strong>${conso || '-'}</strong></span><small>≥5 vías indoor encadenadas en todo tu historial</small></div>`}
+    </article>`;
+  }
+
+  function gymPyramidSheet(g) {
+    const row = gymPyramidData().rows.find(r => r.grade === g);
+    if (!row) return;
+    const sent = S.gymState === 'sent', boulder = S.gymType === 'boulder';
+    openSheet({
+      title: `Grado ${row.label || g}`,
+      subtitle: sent ? (boulder ? plural(row.count, 'bloque encadenado', 'bloques encadenados') : plural(row.count, 'vía encadenada', 'vías encadenadas')) : plural(row.count, 'intento', 'intentos'),
+      html: ascentRows(oldItems(row.routes.flatMap(r => r.items))),
+    });
   }
 
   function ascentRows(list) {
@@ -707,18 +815,28 @@
   }
 
   function pyramidSheet(g) {
-    const view = S.pyrView;
-    const list = S.rock.filter(i => (view === 'send' ? i.send : !i.send) && String(i.a.grade || '').toLowerCase() === g);
-    const flash = list.filter(i => isFlash(i.a)).length;
-    openSheet({ title: `Grado ${g}`, subtitle: view === 'send' ? `${plural(list.length, 'vía encadenada', 'vías encadenadas')} · ${flash} a flash o a vista` : plural(list.length, 'intento', 'intentos'), html: ascentRows(list) });
+    const row = pyramidData().rows.find(r => r.grade === g);
+    if (!row) return;
+    const sent = S.pyrState === 'sent';
+    const items = row.routes.flatMap(r => r.items.filter(i => (sent ? i.send && (!S.pyrStyle || i.style === S.pyrStyle) : !i.send)));
+    const untouched = row.routes.filter(r => !r.items.length);
+    const label = { sent: ['vía encadenada', 'vías encadenadas'], tried: ['vía sin encadenar', 'vías sin encadenar'], project: ['proyecto', 'proyectos'] }[S.pyrState];
+    openSheet({
+      title: `Grado ${g}`,
+      subtitle: `${plural(row.count, ...label)}${items.length !== row.count ? ` · ${plural(items.length, 'registro', 'registros')}` : ''}`,
+      html: (items.length ? ascentRows(oldItems(items)) : '')
+        + (untouched.length ? `<ul class="ax-asc-list">${untouched.map(r => `<li class="ax-asc"><span class="ax-grade" style="--c:${gcolor(r.grade)}">${esc(r.grade)}</span><div class="ax-asc-text"><strong>${esc(r.name || 'Vía sin nombre')}</strong><span>Sin intentos registrados</span></div></li>`).join('')}</ul>` : ''),
+    });
   }
 
   // ══════════════════════════════════════════════════════════════════
-  // CONSISTENCIA (mapa de calor)
+  // CONSISTENCIA (calendario mensual o anual, el mismo en las tres vistas)
   // ══════════════════════════════════════════════════════════════════
-  function heatHTML(items, year, which) {
-    const count = new Map();
-    items.forEach(i => { if (i.d && i.d.getFullYear() === year) { const k = dkey(i.d); count.set(k, (count.get(k) || 0) + 1); } });
+  // Intensidad por ascensiones; una sesión sin ascensiones también es un día de actividad
+  const heatLevel = d => { const n = d ? d.ascents : 0; return !d ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : n <= 7 ? 3 : 4; };
+  const dayTxt = d => (d ? `${plural(d.sessions, 'sesión', 'sesiones')}, ${plural(d.ascents, 'ascensión', 'ascensiones')}` : 'sin actividad');
+
+  function heatHTML(days, year) {
     const today = startOfDay(new Date());
     // Cada bloque (columna de días y meses) mide exactamente sus semanas: así todas las celdas son iguales
     // y las letras de los días quedan alineadas con las filas
@@ -736,68 +854,221 @@
           if (day < 1 || day > dim) { cells += '<i class="ax-hm-cell is-void"></i>'; continue; }
           const date = new Date(year, m, day);
           if (date > today) { cells += '<i class="ax-hm-cell is-future"></i>'; continue; }
-          const k = dkey(date), n = count.get(k) || 0;
-          const lv = n === 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : n <= 7 ? 3 : 4;
-          cells += n
-            ? `<button type="button" class="ax-hm-cell lv-${lv}" data-ax="hm-day" data-k="${k}" data-hm="${which}" aria-label="${fmtDayYear(date)}: ${plural(n, 'vía', 'vías')}"></button>`
+          const k = dkey(date), info = days.get(k);
+          cells += info
+            ? `<button type="button" class="ax-hm-cell lv-${heatLevel(info)}" data-ax="cal-day" data-k="${k}" aria-label="${fmtDayYear(date)}: ${dayTxt(info)}"></button>`
             : '<i class="ax-hm-cell lv-0"></i>';
         }
         months.push({ m, weeks, cells });
       }
       const total = 1 + months.reduce((s, x) => s + x.weeks, 0);
       const gaps = months.reduce((s, x) => s + (x.weeks - 1) * 2, 0) + months.length * 5;
-      const days = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(l => `<i class="ax-hm-cell ax-hm-dl" data-l="${l}"></i>`).join('');
-      return `<div class="ax-hm-row">${block(1, total, gaps, `<span class="ax-hm-mlabel"></span><div class="ax-hm-cells" style="grid-template-columns:1fr" aria-hidden="true">${days}</div>`)}${months.map(x =>
+      const letters = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(l => `<i class="ax-hm-cell ax-hm-dl" data-l="${l}"></i>`).join('');
+      return `<div class="ax-hm-row">${block(1, total, gaps, `<span class="ax-hm-mlabel"></span><div class="ax-hm-cells" style="grid-template-columns:1fr" aria-hidden="true">${letters}</div>`)}${months.map(x =>
         block(x.weeks, total, gaps, `<span class="ax-hm-mlabel">${cap(MONTHS[x.m])}</span><div class="ax-hm-cells" style="grid-template-columns:repeat(${x.weeks},1fr)">${x.cells}</div>`)).join('')}</div>`;
     };
-    const total = [...count.values()].reduce((s, v) => s + v, 0);
-    return { html: `<div class="ax-hm">${half(0, 5)}${half(6, 11)}</div>`, total, days: count.size };
+    return `<div class="ax-hm">${half(0, 5)}${half(6, 11)}</div>`;
   }
 
-  function yearOpts(items) {
-    const ys = new Set(items.filter(i => i.d).map(i => i.d.getFullYear()));
-    const now = new Date().getFullYear();
-    ys.add(now);
-    return [...ys].sort((a, b) => b - a).map(y => [String(y), y === now ? 'Este año' : String(y)]);
+  function monthHTML(days, y, m) {
+    const today = startOfDay(new Date());
+    const lead = (new Date(y, m, 1).getDay() + 6) % 7;   // la semana empieza en lunes
+    const dim = new Date(y, m + 1, 0).getDate();
+    let cells = '<span class="ax-day is-void" aria-hidden="true"></span>'.repeat(lead);
+    for (let n = 1; n <= dim; n++) {
+      const date = new Date(y, m, n), k = dkey(date), info = days.get(k);
+      if (date > today) { cells += `<span class="ax-day is-future">${n}</span>`; continue; }
+      const isToday = +date === +today;
+      cells += `<button type="button" class="ax-day lv-${heatLevel(info)}${isToday ? ' is-today' : ''}" data-ax="cal-day" data-k="${k}"${isToday ? ' aria-current="date"' : ''} aria-label="${n} de ${MONTHS_LONG[m]}: ${dayTxt(info)}">${n}</button>`;
+    }
+    return `<div class="ax-days ax-days--head" aria-hidden="true">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(l => `<span>${l}</span>`).join('')}</div><div class="ax-days">${cells}</div>`;
   }
 
   const heatLegend = '<div class="ax-hm-legend" aria-hidden="true"><span>Menos</span><i class="ax-hm-cell lv-0"></i><i class="ax-hm-cell lv-1"></i><i class="ax-hm-cell lv-2"></i><i class="ax-hm-cell lv-3"></i><i class="ax-hm-cell lv-4"></i><span>Más</span></div>';
 
+  const scopeKind = () => (S.scope === 'global' ? null : S.scope);
+  const SCOPE_DAYS = { global: 'escalando', rock: 'de roca', gym: 'de rocódromo' };
+
+  // Límites de la navegación: del primer mes con actividad (en cualquier vista) al actual
+  function calLimits() {
+    const now = new Date();
+    const dated = S.groups.filter(g => g.day);
+    const first = dated.length ? fromInput(dated[dated.length - 1].day) : now;   // S.groups va del más reciente al más antiguo
+    const min = first < now ? first : now;
+    return { min: min.getFullYear() * 12 + min.getMonth(), max: now.getFullYear() * 12 + now.getMonth() };
+  }
+  function moveCal(step) {
+    const C = S.cal, { min, max } = calLimits();
+    const to = Math.max(min, Math.min(max, C.y * 12 + C.m + step * (C.mode === 'year' ? 12 : 1)));
+    C.y = Math.floor(to / 12); C.m = to % 12;
+    renderConsistency();
+    // El botón pulsado se ha vuelto a dibujar: se le devuelve el foco (o al otro, si llegó al límite)
+    const nav = [...document.querySelectorAll('#ax-consistency [data-ax="cal-move"]')];
+    (nav.find(b => Number(b.dataset.v) === step && !b.disabled) || nav.find(b => !b.disabled))?.focus({ preventScroll: true });
+  }
+
   function renderConsistency() {
     const el = $('ax-consistency');
     if (!el) return;
-    const f = S.hmFilter;
-    const items = f === 'roca' ? S.rock : f === 'gym' ? S.gym : S.items;
-    const h = heatHTML(items, S.hmYear, 'main');
-    el.innerHTML = `<article class="ax-panel">
-      ${panelHead('Consistencia', select('hm-year', String(S.hmYear), yearOpts(S.items), 'Año del mapa de actividad'))}
-      ${seg('hm-filter', f, [['all', 'Toda'], ['roca', 'Roca'], ['gym', 'Rocódromo']], 'Tipo de actividad')}
-      ${h.html}
-      <div class="ax-hm-foot"><span>${plural(h.days, 'día', 'días')} · ${plural(h.total, 'vía', 'vías')}</span>${heatLegend}</div>
+    const C = S.cal, year = C.mode === 'year', { min, max } = calLimits();
+    const from = year ? `${C.y}-01-01` : `${C.y}-${pad(C.m + 1)}-01`, to = year ? `${C.y}-12-31` : `${C.y}-${pad(C.m + 1)}-31`;
+    const days = Stats.activeDays(S.groups, { kind: scopeKind(), from, to });
+    const canPrev = year ? C.y > Math.floor(min / 12) : C.y * 12 + C.m > min;
+    const canNext = year ? C.y < Math.floor(max / 12) : C.y * 12 + C.m < max;
+    const unit = year ? 'Año' : 'Mes';
+    const nav = (v, on, icon, label) => `<button type="button" class="ax-icon-btn ax-cal-nav" data-ax="cal-move" data-v="${v}" aria-label="${label}"${on ? '' : ' disabled'}>${ico(icon, 20)}</button>`;
+    el.innerHTML = `<article class="ax-panel ax-cons">
+      ${panelHead('Consistencia', seg('cal-mode', C.mode, [['month', 'Mes'], ['year', 'Año']], 'Vista del calendario'))}
+      <div class="ax-cons-nav">
+        ${nav(-1, canPrev, '<path d="m15 18-6-6 6-6"/>', `${unit} anterior`)}
+        <h3 aria-live="polite">${year ? C.y : `${cap(MONTHS[C.m])} ${C.y}`}</h3>
+        ${nav(1, canNext, '<path d="m9 18 6-6-6-6"/>', `${unit} siguiente`)}
+      </div>
+      ${year ? heatHTML(days, C.y) : monthHTML(days, C.y, C.m)}
+      <div class="ax-hm-foot"><span>${plural(days.size, 'día', 'días')} ${SCOPE_DAYS[S.scope]} en ${year ? C.y : cap(MONTHS[C.m])}</span>${heatLegend}</div>
     </article>`;
+    markDay();
   }
 
-  function renderGymConsistency() {
-    const el = $('ax-gym-consistency');
-    if (!el) return;
-    const h = heatHTML(S.gym, S.hmGymYear, 'gym');
-    el.innerHTML = `<article class="ax-panel">
-      ${panelHead('Consistencia', select('hm-gym-year', String(S.hmGymYear), yearOpts(S.gym), 'Año del mapa de rocódromo'))}
-      ${S.gym.length ? h.html : '<p class="ax-empty">Sin sesiones de rocódromo registradas.</p>'}
-      <div class="ax-hm-foot"><span>${plural(h.days, 'día', 'días')} de rocódromo</span>${heatLegend}</div>
-    </article>`;
+  function markDay() {
+    document.querySelectorAll('#ax-consistency [data-ax="cal-day"]').forEach(b => b.classList.toggle('is-sel', b.dataset.k === S.cal.day));
   }
 
-  function daySheet(k, which) {
-    const pool = which === 'gym' ? S.gym : (S.hmFilter === 'roca' ? S.rock : S.hmFilter === 'gym' ? S.gym : S.items);
-    const list = pool.filter(i => i.d && dkey(i.d) === k);
+  // Sesiones de un día en la vista abierta
+  function daySheet(k) {
     const d = fromInput(k);
-    const groups = groupSessions(list);
+    const groups = S.groups.filter(g => g.day === k && (!scopeKind() || g.kind === scopeKind()));
+    const nAsc = groups.reduce((s, g) => s + g.items.length, 0);
+    S.cal.day = k; markDay();
     openSheet({
       title: `${d.getDate()} de ${MONTHS_LONG[d.getMonth()]} de ${d.getFullYear()}`,
-      subtitle: `${plural(list.length, 'vía', 'vías')} · ${plural(groups.length, 'sesión', 'sesiones')}`,
-      html: groups.map(g => `<section class="ax-day-sess"><h3>${esc(g.title)}</h3><p>${esc(g.subtitle)}</p>${ascentRows(g.items)}</section>`).join('') || '<p class="ax-empty">Sin actividad este día.</p>',
+      subtitle: groups.length ? `${plural(groups.length, 'sesión', 'sesiones')} · ${plural(nAsc, 'ascensión', 'ascensiones')}` : 'Sin actividad',
+      onClose: () => { S.cal.day = null; markDay(); },
+      html: groups.map(g => {
+        const name = g.sector || g.school || 'Sesión';
+        const i = g.clock ? S.climb.findIndex(c => c.id === g.clock.id) : -1;
+        const sub = [S.scope === 'global' ? (g.kind === 'gym' ? 'Rocódromo' : 'Roca') : '', g.sector ? g.school : '', plural(g.items.length, 'ascensión', 'ascensiones')].filter(Boolean).join(' · ');
+        // Con cronómetro, la tarjeta ya lleva el nombre: encima solo hace falta la modalidad, y solo en Global
+        const head = i >= 0 ? (S.scope === 'global' ? `<h3>${g.kind === 'gym' ? 'Rocódromo' : 'Roca'}</h3>` : '') : `<h3>${esc(name)}</h3><p>${esc(sub)}</p>`;
+        return `<section class="ax-day-sess">${head}
+          ${i >= 0 ? climbCard(S.climb[i], i) : ''}
+          ${g.items.length ? ascentRows(g.items.map(x => S.itemOf.get(x.a)).filter(Boolean)) : ''}</section>`;
+      }).join('') || '<p class="ax-empty">No hay sesiones registradas este día.</p>',
     });
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // RESÚMENES (Global y Rocódromo) del periodo compartido
+  // ══════════════════════════════════════════════════════════════════
+  function summary(kind) {
+    const rng = currentRange();
+    const { from, to } = rng ? dayRange(rng.from, rng.to) : { from: null, to: null };
+    const { items, groups } = pick(kind, { from, to });
+    const today = dkey(new Date());
+    const dated = groups.filter(g => g.day);
+    const start = from || (dated.length ? dated[dated.length - 1].day : today);
+    return {
+      sends: items.filter(i => i.send).length, sessions: groups.length,
+      days: Stats.activeDays(groups).size, max: Stats.maxGrade(items), flash: Stats.flashRate(items).pct,
+      week: Stats.perWeek(groups.length, start, to && to < today ? to : today),
+    };
+  }
+  const moreBar = (action, id, open, rows) => `<button type="button" class="ax-more-bar" data-ax="${action}" aria-expanded="${open}" aria-controls="${id}"><span>Estadísticas adicionales</span>${I.down}</button>
+       <dl class="ax-kv-list ax-kv-more" id="${id}"${open ? '' : ' hidden'}>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+  const summaryPanel = (title, rows, extra = '') => `<article class="ax-panel">${panelHead(title, periodSelect())}
+      <div class="ax-metrics">${rows.map(([v, l]) => `<div class="ax-metric"><strong class="ax-metric-val">${v}</strong><span class="ax-metric-lbl">${l}</span></div>`).join('')}</div>${extra}</article>`;
+
+  // Grado medio: cálculo original de la app, solo con vías de grado exacto (su escala no se ha podido revisar)
+  function routeAvg(items) {
+    const grades = items.filter(i => i.send && i.type === 'route' && i.rank != null).map(i => i.a.grade);
+    return grades.length && typeof _rocoAvgGrade === 'function' ? _rocoAvgGrade(grades) : null;
+  }
+  const places = groups => new Set(groups.map(g => g.school.toLowerCase() || g.schoolId).filter(Boolean)).size;
+
+  // Roca y vías indoor usan la misma graduación y se pueden juntar; Boulder no tiene equivalencia y va aparte.
+  function renderGlobalSummary() {
+    const el = $('ax-global-summary');
+    if (!el) return;
+    const rock = pickPeriod('rock'), gym = pickPeriod('gym'), items = [...rock.items, ...gym.items], groups = [...rock.groups, ...gym.groups];
+    const routes = items.filter(i => i.type === 'route'), sent = t => items.filter(i => i.send && i.type === t).length;
+    const max = Stats.maxGrade(items), maxR = Stats.maxGrade(rock.items), maxG = Stats.maxGrade(gym.items);
+    const from = [maxR === max ? 'Roca' : '', maxG === max ? 'Rocódromo' : ''].filter(Boolean).join(' y ');
+    const flash = Stats.flashRate(items).pct;
+    const days = g => Stats.activeDays(g).size;
+    const boulders = sent('boulder'), untyped = sent('unknown');
+    const more = [
+      ['Sesiones', groups.length], ['Flash rate', flash == null ? '—' : `${flash}%`],
+      ['Intentos totales', Stats.attempts(items)], ['Bloques encadenados', boulders],
+      ['Vías en Roca', routes.filter(i => i.send && i.kind === 'rock').length], ['Vías en Rocódromo', routes.filter(i => i.send && i.kind === 'gym').length],
+      ['Máximo en Roca', maxR || '—'], ['Máximo en Rocódromo', maxG || '—'],
+      ['Días en Roca', days(rock.groups)], ['Días en Rocódromo', days(gym.groups)],
+      ['Escuelas visitadas', places(rock.groups)], ['Rocódromos visitados', places(gym.groups)],
+    ];
+    const notes = [
+      boulders ? `${plural(boulders, 'bloque va', 'bloques van')} aparte: Boulder no tiene equivalencia con los grados de vía.` : '',
+      untyped ? `${plural(untyped, 'encadenada antigua', 'encadenadas antiguas')} sin tipo (vía o bloque) no ${untyped === 1 ? 'cuenta' : 'cuentan'} como vía.` : '',
+    ].filter(Boolean).join(' ');
+    el.innerHTML = summaryPanel('Rendimiento global', [[sent('route'), 'Vías encadenadas'], [max || '—', `Grado máximo${from ? ` <small>(${from})</small>` : ''}`], [routeAvg(items) || '—', 'Grado medio <small>(vías)</small>'], [days(groups), 'Días activos']],
+      `${notes ? `<p class="ax-caption ax-caption--muted"><span>${notes}</span></p>` : ''}${moreBar('global-more', 'ax-global-more', S.globalMore, more)}`);
+  }
+
+  // Suma de Roca y Rocódromo. El rocódromo no guarda longitudes: se dice, no se estima.
+  function renderGlobalMeters() {
+    const el = $('ax-global-meters');
+    if (!el) return;
+    const head = panelHead('Metros escalados', periodSelect());
+    if (!S.metersReady) { el.innerHTML = `<article class="ax-panel">${head}<div class="ax-skel" style="height:64px"></div></article>`; return; }
+    const of = kind => Stats.meters(pickPeriod(kind).items, it => mOf(S.itemOf.get(it.a)));
+    const rock = of('rock'), gym = of('gym');
+    const val = m => (m.known ? `${nf.format(m.total)} m` : '—');
+    const notes = [
+      rock.unknown ? `${plural(rock.unknown, 'vía', 'vías')} de roca sin longitud verificada no ${rock.unknown === 1 ? 'suma' : 'suman'}.` : '',
+      gym.unknown ? 'En rocódromo la app no guarda la longitud de las vías.' : '',
+      !rock.known && !rock.unknown && !gym.known && !gym.unknown ? 'Encadena vías con longitud en el mapa para ver tus metros.' : '',
+    ].filter(Boolean).join(' ');
+    el.innerHTML = `<article class="ax-panel">${head}
+      <div class="ax-gm"><strong class="ax-gm-num">${nf.format(rock.total + gym.total)}<span> m</span></strong>
+        <dl class="ax-gm-split"><div>${ico(SCOPES.rock[1], 18)}<dt>Roca</dt><dd>${val(rock)}</dd></div><div>${ico(SCOPES.gym[1], 18)}<dt>Rocódromo</dt><dd>${val(gym)}</dd></div></dl></div>
+      ${notes ? `<p class="ax-caption ax-caption--muted"><span>${notes}</span></p>` : ''}
+    </article>`;
+  }
+
+  function renderGymSummary() {
+    const el = $('ax-gym-summary');
+    if (!el) return;
+    const s = summary('gym'), { items, groups } = pickPeriod('gym');
+    const n = t => items.filter(i => i.type === t).length;
+    const more = [
+      ['Vías indoor', n('route')], ['Bloques', n('boulder')], ...(n('unknown') ? [['Sin tipo guardado', n('unknown')]] : []),
+      ['Grado medio (vías)', routeAvg(items) || '—'], ['Días de rocódromo', s.days],
+      ['Rocódromos visitados', places(groups)],
+    ];
+    el.innerHTML = summaryPanel('Resumen de entrenamiento', [[s.sessions, 'Sesiones'], [s.max || '—', 'Grado máximo <small>(vías)</small>'], [s.sessions ? nf1.format(s.week) : '—', 'Sesiones / semana'], [s.flash == null ? '—' : `${s.flash}%`, 'Flash rate']],
+      moreBar('gym-more', 'ax-gym-more', S.gymMore, more));
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // SELECTOR GLOBAL / ROCA / ROCÓDROMO
+  // ══════════════════════════════════════════════════════════════════
+  const SCOPES = {
+    global: ['Global', '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 17 9 5 9-5"/>', null],
+    rock: ['Roca', '<path d="m3 19 6.5-11 4 6.5 2.5-3.5 5 8z"/>', 'btn-roca'],
+    gym: ['Rocódromo', '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>', 'btn-rocodromo'],
+  };
+  let scopeSync = false;
+  function setScope(v) {
+    if (!SCOPES[v]) return;
+    const root = $('activity-view'), changed = S.scope !== v;
+    const [label, icon, legacy] = SCOPES[v];
+    S.scope = v;
+    root.dataset.axScope = v;   // qué contenido se ve lo decide el CSS con este atributo
+    $('ax-scope-label').textContent = label;
+    $('ax-scope-ico').innerHTML = ico(icon, 20);
+    $('ax-scope-select').value = v;
+    if (legacy && !scopeSync) { scopeSync = true; try { $(legacy)?.click(); } finally { scopeSync = false; } }
+    if (!S.loaded) return;
+    if (changed) { closePage(); S.cal.day = null; [root, root.querySelector('.activity-scroll-container')].forEach(x => { if (x) x.scrollTop = 0; }); }
+    renderConsistency();
   }
 
   // ══════════════════════════════════════════════════════════════════
@@ -828,13 +1099,14 @@
       const k = dkey(i.d), mk = `${i.d.getFullYear()}-${pad(i.d.getMonth() + 1)}`;
       dayMap.set(k, (dayMap.get(k) || 0) + 1);
       monthMap.set(mk, (monthMap.get(mk) || 0) + 1);
-      if (!monthDays.has(mk)) monthDays.set(mk, new Set());
-      monthDays.get(mk).add(k);
     });
+    // Días escalando: los mismos que el calendario y «Tu rendimiento», también si ese día solo hubo intentos
+    const climbDays = [...Stats.activeDays(S.groups, { kind: 'rock' }).keys()];
+    climbDays.forEach(k => { const mk = k.slice(0, 7); if (!monthDays.has(mk)) monthDays.set(mk, new Set()); monthDays.get(mk).add(k); });
     const maxOf = map => { let b = null; map.forEach((v, k) => { const n = v instanceof Set ? v.size : v; if (!b || n > b.n) b = { n, k }; }); return b; };
     const bd = maxOf(dayMap), bm = maxOf(monthMap), bmd = maxOf(monthDays);
     const mLabel = k => { const [y, m] = k.split('-').map(Number); return `${cap(MONTHS_LONG[m - 1])} ${y}`; };
-    const streak = bestStreak(sends);
+    const streak = bestStreak(climbDays.map(k => ({ d: fromInput(k) })));
     const rm = S.metersReady ? metersRecords() : { day: null, session: null };
     const route = i => [i.a.routeName, place(i.a).school].filter(Boolean).join(' · ');
     // [etiqueta, valor, detalle, icono, tono, id heredado]
@@ -899,52 +1171,105 @@
   // ══════════════════════════════════════════════════════════════════
   // SESIONES
   // ══════════════════════════════════════════════════════════════════
-  function groupSessions(items) {
-    const map = new Map();
-    items.slice().sort((a, b) => (b.d || 0) - (a.d || 0)).forEach(i => {
-      const pl = place(i.a);
-      const k = `${i.d ? dkey(i.d) : 'x'}|${i.a.schoolId || pl.school}|${pl.sector}`;
-      if (!map.has(k)) map.set(k, { key: k, d: i.d, schoolId: i.a.schoolId, school: pl.school, sector: pl.sector, items: [] });
-      map.get(k).items.push(i);
-    });
-    return [...map.values()].map(g => {
-      const grades = g.items.map(i => i.a.grade).filter(Boolean);
-      g.max = typeof _rocoMaxGrade === 'function' ? _rocoMaxGrade(grades) : null;
-      g.avg = typeof _rocoAvgGrade === 'function' ? _rocoAvgGrade(grades) : null;
-      g.title = g.sector || g.school || 'Sesión';
-      g.subtitle = [g.d ? fmtDayYear(g.d) : '', g.sector ? g.school : ''].filter(Boolean).join(' · ');
-      return g;
-    });
+  // Sesión de activity-stats.js (cronometrada o agrupada por día y lugar) con lo que necesita la interfaz
+  function sessionView(g) {
+    const items = oldItems(g.items);
+    // Máximo y medio, solo con vías: boulder usa otra escala
+    const grades = g.items.filter(i => i.type === 'route').map(i => i.a.grade).filter(Boolean);
+    const n = t => g.items.filter(i => i.type === t).length;
+    const sector = g.sector || (items.find(i => place(i.a).sector) ? place(items.find(i => place(i.a).sector).a).sector : '');
+    return {
+      kind: g.kind, boulders: n('boulder'),
+      count: [n('route') ? plural(n('route'), 'vía', 'vías') : '', n('boulder') ? plural(n('boulder'), 'bloque', 'bloques') : '', n('unknown') ? plural(n('unknown'), 'registro', 'registros') : ''].filter(Boolean).join(' · ') || 'Sin ascensiones',
+      key: g.key, clock: g.clock, items, d: g.day ? fromInput(g.day) : null, schoolId: g.schoolId, photoSector: sector,
+      name: [g.school, g.sector].filter(Boolean).join(' · ') || 'Sesión',
+      title: g.sector || g.school || 'Sesión', subtitle: [g.day ? fmtDayYear(fromInput(g.day)) : '', g.sector ? g.school : ''].filter(Boolean).join(' · '),
+      max: grades.length && typeof _rocoMaxGrade === 'function' ? _rocoMaxGrade(grades) : null,
+      avg: grades.length && typeof _rocoAvgGrade === 'function' ? _rocoAvgGrade(grades) : null,
+    };
   }
 
-  function sessionCard(g, i, kind) {
-    return `<button type="button" class="ax-sess" data-ax="sess-open" data-kind="${kind}" data-i="${i}">
-      <span class="ax-thumb ax-thumb--lg ax-datetile"${kind === 'rock' ? photoAttr(g.schoolId, g.sector) : ''}>${g.d ? `<b>${g.d.getDate()}</b><small>${MONTHS[g.d.getMonth()]}</small>` : ''}</span>
-      <span class="ax-sess-text">
-        <small>${g.d ? fmtDayYear(g.d) : ''}${g.school && g.sector ? ' · ' + esc(g.school) : ''}</small>
-        <strong>${esc(g.sector || g.school || 'Sesión')}</strong>
-        <span class="ax-sess-chips"><em>${plural(g.items.length, 'vía', 'vías')}</em>${g.max ? `<em class="ax-chip-grade" style="--c:${gcolor(g.max)}">${esc(g.max)}${g.items.length > 1 && g.avg ? ` · ${esc(g.avg)} medio` : ''}</em>` : ''}</span>
-      </span>
+  // tag: antepone Roca o Rocódromo donde se mezclan
+  const KIND_TXT = { rock: 'Roca', gym: 'Rocódromo' };
+  function sessionCard(g, { face = false, tag = false } = {}) {
+    const v = sessionView(g);
+    const meta = [v.d ? fmtDayYear(v.d) : 'Sin fecha', v.count, v.avg ? `${v.avg} medio` : ''].filter(Boolean).join(' · ');
+    const mood = face && g.clock && g.clock.mood && g.clock.mood.overall;
+    return `<button type="button" class="ax-sess ax-sess--row" data-ax="sess-open" data-k="${esc(g.key)}">
+      <span class="ax-thumb ax-datetile"${g.kind === 'rock' ? photoAttr(v.schoolId, v.photoSector) : ''}>${v.d ? `<b>${v.d.getDate()}</b><small>${MONTHS[v.d.getMonth()]}</small>` : ''}</span>
+      <span class="ax-sess-text"><strong>${tag ? `${KIND_TXT[g.kind]} · ` : ''}${esc(v.name)}</strong><span class="ax-sess-meta">${esc(meta)}</span></span>
+      ${mood && typeof kxsMoodFace === 'function' ? `<span class="ax-sess-mood" role="img" aria-label="Sensaciones: ${esc(KXS_MOOD_OVERALL[mood])}">${kxsMoodFace(mood, 28)}</span>` : ''}
       <span class="ax-sess-go">${I.chevron}</span>
     </button>`;
   }
 
+  // Las dos más recientes, sin depender del periodo
   function renderSessions() {
-    const el = $('activity-list');
-    if (!el) return;
-    const f = S.sessFilter;
-    const pool = S.rock.filter(i => f === 'all' || i.a.style === f);
-    S.sessions = groupSessions(pool);
-    if (!S.sessions.length) {
-      el.innerHTML = `<div class="ax-panel ax-empty-state">
-        <h3>${S.rock.length ? 'Sin ascensiones para este filtro' : 'Sin ascensiones registradas'}</h3>
-        <p>${S.rock.length ? 'Prueba con otro filtro.' : 'Registra tu primera ascensión desde el mapa.'}</p></div>`;
-      return;
-    }
-    const shown = S.sessions.slice(0, S.sessShown);
-    el.innerHTML = shown.map((g, i) => sessionCard(g, i, 'rock')).join('')
-      + (S.sessions.length > shown.length ? `<button type="button" class="ax-btn ax-btn--soft" data-ax="sess-more">Ver todas las sesiones</button>` : '');
+    [['global', 'Registra tu primera ascensión y aparecerá aquí.'], ['rock', 'Registra tu primera ascensión desde el mapa y aparecerá aquí.'], ['gym', 'Empieza una sesión o registra una ascensión en un rocódromo y aparecerá aquí.']].forEach(([kind, empty]) => {
+      const el = $(`ax-last-${kind}`);
+      if (!el) return;
+      const list = kind === 'global' ? S.groups : S.groups.filter(g => g.kind === kind);
+      el.innerHTML = `<article class="ax-panel">${panelHead('Últimas sesiones')}${list.length
+        ? `<div class="ax-sess-list">${list.slice(0, 2).map(g => sessionCard(g, { tag: kind === 'global' })).join('')}</div><button type="button" class="ax-btn ax-btn--soft" data-ax="page-open" data-kind="${kind}">Ver todas las sesiones</button>`
+        : `<p class="ax-empty">${empty}</p>`}</article>`;
+      hydrateThumbs(el);
+    });
+  }
+
+  // ── Listado completo de sesiones ─────────────────────────────────────
+  // Modalidad que se está listando: en Global la elige el filtro (null = las dos)
+  const pageKind = () => (S.page === 'global' ? S.sessKind || null : S.page);
+  function pageGroups() {
+    const { groups } = pickPeriod(pageKind());
+    if (S.sessState === 'all' && !S.sessStyle && !S.sessType) return groups;
+    // Con filtro, cada sesión muestra solo sus ascensiones que lo cumplen
+    return groups.map(g => ({ ...g, items: g.items.filter(i => (S.sessState === 'all' || (S.sessState === 'sent') === i.send) && (!S.sessStyle || i.style === S.sessStyle) && (!S.sessType || i.type === S.sessType)) })).filter(g => g.items.length);
+  }
+
+  function renderPage() {
+    const el = $('ax-page');
+    if (!el || !S.page) return;
+    const list = pageGroups(), shown = list.slice(0, S.sessShown), kind = pageKind(), climb = climbOf(kind);
+    const filtered = S.sessState !== 'all' || S.sessStyle || S.sessType;
+    const undated = S.period !== 'todo' ? S.groups.filter(g => (!kind || g.kind === kind) && !g.day).length : 0;
+    el.innerHTML = `<header class="ax-page-head">
+        <button type="button" class="ax-icon-btn" data-ax="page-close" aria-label="Volver a Actividad">${ico('<path d="m15 18-6-6 6-6"/>', 24)}</button>
+        <h1 tabindex="-1">Todas las sesiones</h1>
+      </header>
+      ${moodTrendHTML(climb)}
+      ${S.page === 'global' ? seg('sess-kind', S.sessKind, [['', 'Todos'], ['rock', 'Roca'], ['gym', 'Rocódromo']], 'Modalidad de las sesiones') : ''}
+      <div class="ax-page-bar"><h2 class="ax-h2" aria-live="polite">${plural(list.length, 'sesión', 'sesiones')}</h2>${periodSelect()}</div>
+      <div class="ax-page-filters">
+        ${kind === 'gym' ? pill(select('sess-type', S.sessType, [['', 'Vías y bloques'], ['route', 'Vías indoor'], ['boulder', 'Boulder']], 'Tipo')) : ''}
+        ${pill(select('sess-state', S.sessState, [['all', 'Todos los estados'], ['sent', 'Encadenadas'], ['tried', 'Intentos']], 'Estado'))}
+        ${S.sessState === 'tried' ? '' : pill(select('sess-style', S.sessStyle, [['', 'Todas las modalidades'], ...STYLES.slice(1)], 'Modalidad de ascensión'))}
+      </div>
+      ${shown.length ? `<div class="ax-sess-list">${shown.map(g => sessionCard(g, { face: true, tag: S.page === 'global' && !kind })).join('')}</div>` : `<p class="ax-empty">${filtered ? 'Ninguna sesión con estos filtros.' : 'No hay sesiones en este periodo.'}</p>`}
+      ${list.length > shown.length ? `<button type="button" class="ax-btn ax-btn--soft" data-ax="page-more">Mostrar más (${list.length - shown.length})</button>` : ''}
+      ${undated ? `<p class="ax-note">${I.info}<span>${plural(undated, 'sesión', 'sesiones')} sin fecha: elige «Todo» para verlas.</span></p>` : ''}
+      ${climb.length ? '<button type="button" class="ax-btn ax-btn--soft" data-ax="climb-export">Exportar mis sesiones</button>' : ''}`;
     hydrateThumbs(el);
+  }
+
+  const scrollers = () => [$('activity-view'), document.querySelector('#activity-view .activity-scroll-container')].filter(Boolean);
+  function openPage(kind) {
+    S.pageScroll = scrollers().map(x => x.scrollTop);
+    S.page = kind; S.sessShown = 20; S.sessState = 'all'; S.sessStyle = ''; S.sessType = ''; S.sessKind = '';
+    $('activity-view').dataset.axPage = 'sessions';
+    $('ax-page').hidden = false;
+    renderPage();
+    scrollers().forEach(x => { x.scrollTop = 0; });
+    $('ax-page').querySelector('h1')?.focus({ preventScroll: true });
+  }
+  function closePage() {
+    if (!S.page) return;
+    const kind = S.page;
+    S.page = null;
+    delete $('activity-view').dataset.axPage;
+    $('ax-page').hidden = true;
+    $('ax-page').innerHTML = '';
+    scrollers().forEach((x, i) => { x.scrollTop = S.pageScroll[i] || 0; });
+    document.querySelector(`#ax-last-${kind} [data-ax="page-open"]`)?.focus({ preventScroll: true });
   }
 
   // ── Sesiones de escalada (reales, iniciadas desde el mapa) ───────────
@@ -953,6 +1278,8 @@
   function climbCard(c, i) {
     const d = new Date(c.startedAt);
     const st = c.stats || {};
+    // El máximo guardado en la sesión mezcla vías y bloques: si hay bloques no se muestra
+    const mixed = S.groups.some(g => g.clock && g.clock.id === c.id && g.items.some(x => x.type === 'boulder'));
     const dur = typeof kxsFormatDuration === 'function' ? kxsFormatDuration(c.activeMs || 0) : '';
     const bits = [dur, c.type === 'gym' ? plural(st.routes || 0, 'registro', 'registros') : plural(st.routes || 0, 'vía', 'vías'), st.meters > 0 ? `${nf.format(st.meters)} m` : '', c.gps && c.gps.enabled && c.gps.distanceM > 0 && typeof kxsFormatDistance === 'function' ? kxsFormatDistance(c.gps.distanceM) : ''].filter(Boolean);
     return `<button type="button" class="ax-sess" data-ax="climb-open" data-i="${i}">
@@ -960,7 +1287,7 @@
       <span class="ax-sess-text">
         <small>${fmtDayYear(d)}</small>
         <strong>${esc(c.schoolName || 'Sesión de escalada')}</strong>
-        <span class="ax-sess-chips">${bits.map(t => `<em>${esc(t)}</em>`).join('')}${st.maxGrade ? `<em class="ax-chip-grade" style="--c:${gcolor(st.maxGrade)}">${esc(st.maxGrade)}</em>` : ''}</span>
+        <span class="ax-sess-chips">${bits.map(t => `<em>${esc(t)}</em>`).join('')}${st.maxGrade && !mixed ? `<em class="ax-chip-grade" style="--c:${gcolor(st.maxGrade)}">${esc(st.maxGrade)}</em>` : ''}</span>
       </span>
       <span class="ax-sess-go">${I.chevron}</span>
     </button>`;
@@ -972,7 +1299,7 @@
     const t = kxsMoodTrend(list.map(([c]) => c), 10);
     if (!t.count) return '';
     const pos = new Map(list.map(([c, i]) => [c.id, i]));
-    const fmt = v => String(v).replace('.', ',');
+    const fmt = v => Number(v).toFixed(1).replace('.', ',');
     const faces = t.series.map(p => {
       const d = new Date(p.at);
       const label = `${fmtDayYear(d)}: ${p.overall ? KXS_MOOD_OVERALL[p.overall] : 'sin valoración general'}`;
@@ -987,70 +1314,8 @@
     </div>`;
   }
 
-  // Roca (#ax-climb) y rocódromo (#ax-gym-climb) por separado; data-i es la posición en S.climb (lista completa).
-  // Cada sección es un calendario mensual con un punto en los días con sesión: al tocar un día salen debajo sus
-  // sesiones y cada tarjeta abre el resumen completo.
-  const climbOf = gym => S.climb.map((c, i) => [c, i]).filter(([c]) => (c.type === 'gym') === gym);
-  const dayKey = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-  function calState(gym) {
-    const k = gym ? 'gym' : 'rock';
-    if (!S.cal[k]) {
-      const list = climbOf(gym);
-      const last = list.length ? new Date(list[0][0].startedAt) : new Date();
-      S.cal[k] = { y: last.getFullYear(), m: last.getMonth(), day: list.length ? dayKey(last) : null };
-    }
-    return S.cal[k];
-  }
-
-  function calendarHTML(gym) {
-    const C = calState(gym), list = climbOf(gym), g = gym ? 1 : 0;
-    const byDay = new Map();
-    list.forEach(([c]) => { const k = dayKey(new Date(c.startedAt)); byDay.set(k, (byDay.get(k) || 0) + 1); });
-    const first = new Date(C.y, C.m, 1), days = new Date(C.y, C.m + 1, 0).getDate();
-    const lead = (first.getDay() + 6) % 7;   // la semana empieza en lunes
-    const today = dayKey(new Date());
-    const inMonth = [...byDay.keys()].filter(k => k.startsWith(`${C.y}-${C.m + 1}-`)).length;
-    const cells = [];
-    for (let i = 0; i < lead; i++) cells.push('<span class="ax-cal-pad" aria-hidden="true"></span>');
-    for (let d = 1; d <= days; d++) {
-      const k = `${C.y}-${C.m + 1}-${d}`, n = byDay.get(k) || 0;
-      const label = `${d} de ${MONTHS_LONG[C.m]}${n ? `: ${plural(n, 'sesión', 'sesiones')}` : ''}`;
-      cells.push(n
-        ? `<button type="button" class="ax-cal-day has-sess${C.day === k ? ' is-sel' : ''}${k === today ? ' is-today' : ''}" data-ax="cal-day" data-gym="${g}" data-k="${k}" aria-pressed="${C.day === k}" aria-label="${esc(label)}">${d}<i aria-hidden="true"></i></button>`
-        : `<span class="ax-cal-day${k === today ? ' is-today' : ''}">${d}</span>`);
-    }
-    const earliest = list.length ? new Date(list[list.length - 1][0].startedAt) : new Date();
-    const canPrev = C.y > earliest.getFullYear() || (C.y === earliest.getFullYear() && C.m > earliest.getMonth());
-    const now = new Date(), canNext = C.y < now.getFullYear() || (C.y === now.getFullYear() && C.m < now.getMonth());
-    const sel = C.day ? list.filter(([c]) => dayKey(new Date(c.startedAt)) === C.day) : [];
-    return `<div class="ax-cal">
-        <div class="ax-cal-head">
-          <button type="button" class="ax-icon-btn ax-cal-nav" data-ax="cal-move" data-gym="${g}" data-v="-1" aria-label="Mes anterior"${canPrev ? '' : ' disabled'}>${ico('<path d="m15 18-6-6 6-6"/>', 20)}</button>
-          <div class="ax-cal-title"><h3>${cap(MONTHS_LONG[C.m])} ${C.y}</h3><small>${inMonth ? plural(inMonth, 'día entrenado', 'días entrenados') : 'Sin sesiones este mes'}</small></div>
-          <button type="button" class="ax-icon-btn ax-cal-nav" data-ax="cal-move" data-gym="${g}" data-v="1" aria-label="Mes siguiente"${canNext ? '' : ' disabled'}>${ico('<path d="m9 18 6-6-6-6"/>', 20)}</button>
-        </div>
-        <div class="ax-cal-week" aria-hidden="true">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(w => `<span>${w}</span>`).join('')}</div>
-        <div class="ax-cal-grid">${cells.join('')}</div>
-      </div>
-      <div class="ax-cal-dayview" aria-live="polite">${sel.length
-        ? `<div class="activity-list ax-sess-list">${sel.map(([c, i]) => climbCard(c, i)).join('')}</div>`
-        : `<p class="ax-cal-hint">Toca un día con punto para ver su sesión.</p>`}</div>`;
-  }
-
-  function renderClimbSessions() {
-    const draw = (id, gym, title) => {
-      const el = $(id);
-      if (!el) return;
-      const list = climbOf(gym);
-      if (!list.length) { el.innerHTML = ''; return; }   // sin sesiones no se muestra nada (no hay estado vacío engañoso)
-      el.innerHTML = `<div class="ax-bare-head"><h2 class="ax-h2 ax-h2--lg">${title}</h2></div>
-        ${calendarHTML(gym)}
-        ${moodTrendHTML(list)}
-        <button type="button" class="ax-btn ax-btn--soft" data-ax="climb-export">Exportar mis sesiones</button>`;
-    };
-    draw('ax-climb', false, 'Sesiones de escalada');
-    draw('ax-gym-climb', true, 'Sesiones en tiempo real');
-  }
+  // Sesiones cronometradas de roca o de rocódromo, con su posición en S.climb
+  const climbOf = kind => S.climb.map((c, i) => [c, i]).filter(([c]) => !kind || (c.type === 'gym') === (kind === 'gym'));
 
   async function loadClimbSessions() {
     const token = ++S.climbToken;
@@ -1058,11 +1323,11 @@
     try {
       const list = await KruxSession.list(50);
       if (token !== S.climbToken) return;
-      // Una sesión nueva lleva el calendario a su día
-      if ((list[0] && list[0].id) !== (S.climb[0] && S.climb[0].id)) S.cal = { rock: null, gym: null };
       S.climb = list;
     } catch (e) { return; }
-    renderClimbSessions();
+    if (!S.loaded) return;
+    regroup();
+    renderConsistency(); renderPeriod(); renderSessions(); renderRecords();
   }
 
   async function openClimbSession(id) {
@@ -1074,34 +1339,28 @@
     KruxSessionUI.openSummary({ session: c, entries }, { history: true });
   }
 
-  function renderGymSessions() {
-    const el = $('activity-list-gym');
-    if (!el) return;
-    S.gymSessions = groupSessions(S.gym);
-    if (!S.gymSessions.length) {
-      el.innerHTML = '<div class="ax-panel ax-empty-state"><h3>Sin sesiones en rocódromo</h3><p>Añade «Rocódromo» al registrar una ascensión.</p></div>';
-      return;
-    }
-    const shown = S.gymSessions.slice(0, S.gymSessShown);
-    el.innerHTML = shown.map((g, i) => sessionCard(g, i, 'gym')).join('')
-      + (S.gymSessions.length > shown.length ? `<button type="button" class="ax-btn ax-btn--soft" data-ax="gsess-more">Ver todas las sesiones</button>` : '');
+  function openSessionSheet(key) {
+    // Desde el listado con filtros se ve lo mismo que en su tarjeta
+    const g = (S.page && pageGroups().find(x => x.key === key)) || S.groups.find(x => x.key === key);
+    if (g) sessionSheet(sessionView(g));
   }
 
-  function sessionSheet(kind, i) {
-    const g = (kind === 'gym' ? S.gymSessions : S.sessions)[i];
-    if (!g) return;
+  function sessionSheet(g) {
+    const rock = g.kind === 'rock';
+    const clockI = g.clock ? S.climb.findIndex(c => c.id === g.clock.id) : -1;
     const sends = g.items.filter(x => x.send).length;
-    const mTot = kind === 'rock' && S.metersReady ? g.items.reduce((s, x) => s + (mOf(x) > 0 ? mOf(x) : 0), 0) : 0;
+    const mTot = rock && S.metersReady ? g.items.reduce((s, x) => s + (mOf(x) > 0 ? mOf(x) : 0), 0) : 0;
     openSheet({
       title: g.title,
-      subtitle: g.subtitle,
-      html: `<div class="ax-mini-grid ax-mini-grid--4">
-          <div class="ax-mini"><span>Vías</span><strong>${g.items.length}</strong></div>
+      subtitle: [S.scope === 'global' ? KIND_TXT[g.kind] : '', g.subtitle].filter(Boolean).join(' · '),
+      html: `${clockI >= 0 ? climbCard(S.climb[clockI], clockI) : ''}<div class="ax-mini-grid ax-mini-grid--4">
+          <div class="ax-mini"><span>${g.boulders ? 'Registros' : 'Vías'}</span><strong>${g.items.length}</strong></div>
           <div class="ax-mini"><span>Máximo</span><strong>${g.max || '—'}</strong></div>
           <div class="ax-mini"><span>Medio</span><strong>${g.avg || '—'}</strong></div>
           <div class="ax-mini"><span>${mTot > 0 ? 'Metros' : 'Encadenadas'}</span><strong>${mTot > 0 ? nf.format(mTot) + ' m' : sends}</strong></div>
         </div>
-        ${ascentRows(g.items)}
+        ${g.boulders ? `<p class="ax-note">${I.info}<span>Máximo y medio cuentan solo las vías: Boulder va aparte.</span></p>` : ''}
+        ${g.items.length ? ascentRows(g.items) : '<p class="ax-empty">Sin ascensiones anotadas en esta sesión.</p>'}
         ${knownSchool(g.schoolId) ? `<button type="button" class="ax-btn ax-btn--soft" data-ax="place-go" data-school="${esc(g.schoolId)}">Ver en el mapa</button>` : ''}`,
     });
   }
@@ -1148,7 +1407,7 @@
   // Rango personalizado
   // ══════════════════════════════════════════════════════════════════
   function customRangeSheet(target) {
-    const cur = target === 'meters' ? S.metersCustom : S.evoCustom;
+    const cur = target === 'period' ? S.periodCustom : S.evoCustom;
     const today = dkey(new Date());
     const from = cur ? dkey(cur.from) : dkey(addDays(new Date(), -30));
     const to = cur ? dkey(cur.to) : today;
@@ -1156,7 +1415,7 @@
       title: 'Rango personalizado',
       subtitle: 'Elige el periodo a analizar',
       // Al cancelar se vuelve a pintar la sección para que el selector recupere su valor anterior
-      onClose: () => (target === 'meters' ? renderMeters() : renderEvolution()),
+      onClose: () => (target === 'period' ? renderPeriod() : renderEvolution()),
       html: `<div class="ax-presets">${[[7, 'Últimos 7 días'], [30, 'Últimos 30 días'], [90, 'Últimos 3 meses']].map(([n, l]) => `<button type="button" class="ax-seg-btn ax-preset" data-preset="${n}">${l}</button>`).join('')}</div>
         <div class="ax-date-row"><label>Desde<input type="date" id="ax-d-from" value="${from}" max="${today}"></label><label>Hasta<input type="date" id="ax-d-to" value="${to}" max="${today}"></label></div>
         <p class="ax-form-err" id="ax-d-err" role="alert" hidden>La fecha de inicio debe ser anterior a la de fin.</p>
@@ -1171,12 +1430,15 @@
       if (!f || !t || f > t) { sheet.querySelector('#ax-d-err').hidden = false; return; }
       const range = { from: fromInput(f), to: fromInput(t) };
       closeSheet(true);
-      if (target === 'meters') { S.metersCustom = range; S.metersPeriod = 'custom'; renderMeters(); }
+      if (target === 'period') { S.periodCustom = range; S.period = 'custom'; renderPeriod(); }
       else { S.evoCustom = range; S.evoPeriod = 'custom'; S.evoSel = null; renderEvolution(); }
     });
   }
 
   // ── Eventos ──────────────────────────────────────────────────────────
+  // Tras volver a dibujar un bloque, el foco vuelve al mismo control
+  const refocus = (box, action, v) => document.querySelector(`${box} [data-ax="${action}"]${v == null ? '' : `[data-v="${v}"]`}`)?.focus({ preventScroll: true });
+
   function onClick(e) {
     const t = e.target.closest('[data-ax]');
     if (!t || !t.closest('#activity-view, .ax-sheet-overlay')) return;
@@ -1186,19 +1448,25 @@
       case 'meters-hitos': hitosSheet(); break;
       case 'evo-view': S.evoView = v; renderEvolution(); break;
       case 'evo-bar': S.evoSel = parseInt(t.dataset.i, 10); renderEvolution(); break;
-      case 'pyr-row': pyramidSheet(t.dataset.g); break;
-      case 'hm-filter': S.hmFilter = v; renderConsistency(); break;
-      case 'hm-day': daySheet(t.dataset.k, t.dataset.hm); break;
+      case 'pyr-row': (t.dataset.kind === 'gym' ? gymPyramidSheet : pyramidSheet)(t.dataset.g); break;
+      case 'cal-mode': S.cal.mode = v; renderConsistency(); document.querySelector(`#ax-consistency [data-ax="cal-mode"][data-v="${v}"]`)?.focus({ preventScroll: true }); break;
+      case 'cal-move': moveCal(parseInt(v, 10)); break;
+      case 'cal-day': daySheet(t.dataset.k); break;
       case 'rec-more': S.recMore = !S.recMore; renderRecords(); break;
       case 'place-go': closeSheet(true); if (typeof _navigateToGymOnMap === 'function') _navigateToGymOnMap(t.dataset.school); break;
       case 'goto-map': if (typeof switchView === 'function') switchView('map-view'); break;
       case 'climb-export': if (window.KruxSessionUI) KruxSessionUI.openExport(); break;
-      case 'sess-open': sessionSheet(t.dataset.kind, parseInt(t.dataset.i, 10)); break;
-      case 'climb-open': openClimbSession(S.climb[parseInt(t.dataset.i, 10)] && S.climb[parseInt(t.dataset.i, 10)].id); break;
-      case 'cal-move': { const C = calState(t.dataset.gym === '1'), d = new Date(C.y, C.m + parseInt(v, 10), 1); C.y = d.getFullYear(); C.m = d.getMonth(); renderClimbSessions(); break; }
-      case 'cal-day': { const C = calState(t.dataset.gym === '1'); C.day = C.day === t.dataset.k ? null : t.dataset.k; renderClimbSessions(); break; }
-      case 'sess-more': S.sessShown += 10; renderSessions(); break;
-      case 'gsess-more': S.gymSessShown += 10; renderGymSessions(); break;
+      case 'sess-open': openSessionSheet(t.dataset.k); break;
+      case 'global-more': S.globalMore = !S.globalMore; renderGlobalSummary(); refocus('#ax-global-summary', 'global-more'); break;
+      case 'sess-kind': S.sessKind = v; S.sessType = ''; S.sessShown = 20; renderPage(); refocus('#ax-page', 'sess-kind', v); break;
+      case 'gym-more': S.gymMore = !S.gymMore; renderGymSummary(); refocus('#ax-gym-summary', 'gym-more'); break;
+      case 'gym-type': { const host = t.closest('.ax-sec'); S.gymType = v; if (v === 'boulder' && S.gymStyle === 'toprope') S.gymStyle = ''; renderGymComfort(); renderGymPyramid(); if (host) refocus(`#${host.id}`, 'gym-type', v); break; }
+      case 'gym-style': S.gymStyle = v; renderGymPyramid(); refocus('#ax-gym-pyramid', 'gym-style', v); break;
+      case 'pyr-style': S.pyrStyle = v; renderPyramid(); document.querySelector(`#ax-pyramid [data-ax="pyr-style"][data-v="${v}"]`)?.focus({ preventScroll: true }); break;
+      case 'page-open': openPage(t.dataset.kind); break;
+      case 'page-close': closePage(); break;
+      case 'page-more': S.sessShown += 20; renderPage(); break;
+      case 'climb-open': closeSheet(); openClimbSession(S.climb[parseInt(t.dataset.i, 10)] && S.climb[parseInt(t.dataset.i, 10)].id); break;
       case 'retry': if (typeof loadActivityData === 'function') { showLoading(); loadActivityData(); } break;
     }
   }
@@ -1208,53 +1476,58 @@
     if (!t || !t.closest('#activity-view')) return;
     const v = t.value;
     switch (t.dataset.axChange) {
-      case 'perf-period': S.perfPeriod = v; renderPerf(); break;
-      case 'meters-period': if (v === 'custom') customRangeSheet('meters'); else { S.metersPeriod = v; renderMeters(); } break;
+      case 'period': if (v === 'custom') customRangeSheet('period'); else { S.period = v; renderPeriod(); } break;
       case 'evo-period': if (v === 'custom') customRangeSheet('evo'); else { S.evoPeriod = v; S.evoSel = null; renderEvolution(); } break;
-      case 'hm-year': S.hmYear = parseInt(v, 10); renderConsistency(); break;
-      case 'hm-gym-year': S.hmGymYear = parseInt(v, 10); renderGymConsistency(); break;
       case 'places-tab': S.placesTab = v; renderPlaces(); break;
-      case 'pyr-view': S.pyrView = v; renderPyramid(); break;
+      case 'pyr-state': S.pyrState = v; renderPyramid(); break;
+      case 'gym-state': S.gymState = v; renderGymPyramid(); break;
+      case 'sess-type': S.sessType = v; S.sessShown = 20; renderPage(); break;
+      case 'sess-state': S.sessState = v; if (v === 'tried') S.sessStyle = ''; S.sessShown = 20; renderPage(); break;
+      case 'sess-style': S.sessStyle = v; S.sessShown = 20; renderPage(); break;
     }
   }
 
   // ── Estados globales ────────────────────────────────────────────────
-  const SECTIONS = ['ax-project', 'ax-perf', 'ax-meters', 'ax-evolution', 'ax-pyramid', 'ax-consistency', 'ax-records', 'ax-places', 'ax-gym-consistency', 'ax-physical'];
+  const SECTIONS = ['ax-consistency', 'ax-global-meters', 'ax-global-summary', 'ax-last-global', 'ax-perf', 'ax-comfort', 'ax-pyramid', 'ax-meters', 'ax-last-rock', 'ax-project', 'ax-evolution', 'ax-records', 'ax-places', 'ax-gym-summary', 'ax-gym-comfort', 'ax-gym-pyramid', 'ax-last-gym', 'ax-physical'];
 
   function showLoading() {
-    SECTIONS.forEach(id => { const el = $(id); if (el) el.innerHTML = `<div class="ax-panel"><div class="ax-skel" style="height:${id === 'ax-project' ? 220 : 110}px"></div></div>`; });
+    SECTIONS.forEach(id => { const el = $(id); if (el) el.innerHTML = `<div class="ax-panel"><div class="ax-skel" style="height:${id === 'ax-project' ? 220 : id === 'ax-consistency' ? 300 : 110}px"></div></div>`; });
   }
 
   function showError() {
-    const el = $('ax-project');
+    const el = $('ax-consistency');   // visible en las tres vistas
     if (el) el.innerHTML = '<div class="ax-panel ax-error" role="alert"><p>No se han podido cargar tus datos de actividad.</p><button type="button" class="ax-btn" data-ax="retry">Reintentar</button></div>';
-    if (!S.loaded) SECTIONS.filter(id => id !== 'ax-project').forEach(id => { const x = $(id); if (x) x.innerHTML = ''; });
+    if (!S.loaded) SECTIONS.filter(id => id !== 'ax-consistency').forEach(id => { const x = $(id); if (x) x.innerHTML = ''; });
   }
 
   function render(all) {
     S.loaded = true;
     normalize(all);
-    renderProject();
-    renderPerf();
-    renderMeters();
-    renderEvolution();
-    renderPyramid();
     renderConsistency();
+    renderProject();
+    renderPeriod();
+    renderEvolution();
     renderRecords();
     renderPlaces();
-    renderClimbSessions();
     loadClimbSessions();
     renderSessions();
-    renderGymConsistency();
-    renderGymSessions();
     renderPhysical();
     resolveMeters();
   }
 
+  // La llama el módulo principal al pulsar los filtros anteriores ('all' | 'flash' | 'redpoint' | 'project')
   function setSessionFilter(f) {
-    S.sessFilter = f;
-    S.sessShown = 5;
-    renderSessions();
+    if (S.page !== 'rock') return;
+    S.sessState = f === 'project' ? 'tried' : 'all';
+    S.sessStyle = f === 'flash' || f === 'redpoint' ? f : '';
+    renderPage();
+  }
+
+  // Botón «atrás» de Android (capacitor-init.js): cierra la hoja o el listado si Actividad está a la vista
+  function handleBack() {
+    if (sheetEl) { closeSheet(); return true; }
+    if (S.page && $('activity-view')?.classList.contains('active')) { closePage(); return true; }
+    return false;
   }
 
   function init() {
@@ -1263,6 +1536,13 @@
     root.dataset.axReady = '1';
     document.addEventListener('click', onClick);
     document.addEventListener('change', onChange);
+    $('ax-scope-select')?.addEventListener('change', e => setScope(e.target.value));
+    // Al terminar una sesión de rocódromo, climb-session-ui.js pulsa el botón anterior para ir a esa vista
+    $('btn-rocodromo')?.addEventListener('click', () => {
+      if (scopeSync) return;
+      scopeSync = true; try { setScope('gym'); } finally { scopeSync = false; }
+    });
+    setScope(S.scope);
     if (!S.loaded) showLoading();   // si los datos ya llegaron no se tapan con el esqueleto
     // Al finalizar una sesión de escalada, su tarjeta aparece sin recargar la pestaña
     if (window.KruxSession) {
@@ -1274,8 +1554,8 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
   window.KruxActivity = {
-    render, showError, setSessionFilter, renderPhysical, openClimbSession,
+    render, showError, setSessionFilter, handleBack, renderPhysical, openClimbSession,
     // Funciones puras expuestas para las pruebas
-    _test: { milestoneState, lengthOf, MILESTONES, periodRange, bestStreak, groupSessions, delta },
+    _test: { milestoneState, lengthOf, MILESTONES, periodRange, bestStreak, delta },
   };
 })();

@@ -69,8 +69,8 @@ describe('inventario de componentes: cifras de lo pendiente', () => {
     expect(n(/<button[^>]*\bkx-btn\b/g)).toBe(3);
   });
 
-  it('controles de formulario: 3 de 72 usan el campo común', () => {
-    expect(n(/<(?:input|select|textarea)\b/g)).toBe(72);   // +2 (2026-11-26): foto del bloque, cámara y galería
+  it('controles de formulario: 3 de 73 usan el campo común', () => {
+    expect(n(/<(?:input|select|textarea)\b/g)).toBe(73);   // +2 (2026-11-26): foto del bloque, cámara y galería · +1 (2026-12-27): selector de vista de Actividad
     expect(n(/<(?:input|select|textarea)[^>]*\bkx-field\b/g)).toBe(3);
   });
 
