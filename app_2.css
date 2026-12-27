@@ -37478,3 +37478,11 @@ body.session-open #ex-library-modal { z-index: 100020; }
 @media (max-width: 359px) {
   #activity-view #ax-global-summary .ax-metrics { grid-template-columns: 1fr 1fr; }
   #activity-view .ax-gm-split { grid-template-columns: 1fr; gap: 8px; }}
+
+/* Mis bloques: una fila de tres en la vista y la galería entera en su propia página */
+#activity-view .kxb-grid--row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#activity-view #kxb-all .kxb-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px 10px; }
+#activity-view #kxb-all .ax-page-bar { margin-top: 4px; }
+#activity-view #kxb-all .kxb-mini { flex: none; }
+@media (max-width: 359px) {
+  #activity-view .kxb-panel-head { flex-wrap: wrap; }}
