@@ -822,13 +822,18 @@ body.pwa-standalone .feed-header {
 
 .platform-mobile .bottom-nav .nav-item span {
   display: block !important;
-  font-size: 0.6875rem !important;
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
 }
 
-/* Mismo tamaño que en web: icono de 21px dentro de su cápsula */
+/* Mismo tamaño que en web: icono de 25px dentro de su cápsula */
 .platform-mobile .bottom-nav .nav-item svg {
-  width: 21px !important;
-  height: 21px !important;
+  width: 25px !important;
+  height: 25px !important;
 }
 
 .platform-mobile .bottom-nav .nav-item.active {

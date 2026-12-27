@@ -21740,7 +21740,7 @@ body.plan-editor-open { overflow: hidden; }
 /* ====================================================================
    NAVEGACIÓN INFERIOR — cristal flotante (móvil y tablet)
    Piedra clara translúcida; la sección activa se marca con una cápsula
-   verde tras el icono y la etiqueta en verde bosque.
+   verde tras el icono, en verde bosque. Sin texto visible.
    ==================================================================== */
 @media (max-width: 1024px) {
   .bottom-nav,
@@ -21773,19 +21773,23 @@ body.plan-editor-open { overflow: hidden; }
     background: transparent !important;
   }
 
+  /* Barra solo con iconos: el nombre queda oculto a la vista, pero lo lee el lector de pantalla */
   .bottom-nav .nav-item span {
-    font-size: 0.6875rem !important;
-    font-weight: 500 !important;
-    line-height: 1.2;
-    letter-spacing: 0.01em;
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
   }
 
   /* El icono lleva su propia cápsula (transparente salvo en la sección activa) */
   .bottom-nav .nav-item svg {
     box-sizing: content-box;
-    width: 21px !important;
-    height: 21px !important;
-    padding: 4px clamp(7px, 4.4vw - 2px, 17px);
+    width: 25px !important;
+    height: 25px !important;
+    padding: 8px clamp(7px, 4.4vw - 2px, 17px);
+    overflow: visible;   /* sin esto, el redondeo de la cápsula recorta las esquinas del icono */
     border-radius: 999px;
     stroke: currentColor !important;
     stroke-width: 1.75px !important;
@@ -21814,10 +21818,6 @@ body.plan-editor-open { overflow: hidden; }
   body.map-active .bottom-nav .nav-item.active {
     background: transparent !important;
     color: var(--kx-forest) !important;
-  }
-
-  .bottom-nav .nav-item.active span {
-    font-weight: 700 !important;
   }
 
   .bottom-nav .nav-item.active svg {
