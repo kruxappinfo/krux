@@ -116,7 +116,7 @@
     recMore: false,
     placesTab: 'school',
     gymType: 'route', gymState: 'sent', gymStyle: '', gymMore: false,   // vías indoor y boulder, siempre por separado
-    page: null, pageScroll: 0, sessState: 'all', sessStyle: '', sessType: '', sessKind: '', sessShown: 20,   // page: null | 'global' | 'rock' | 'gym'
+    page: null, pageScroll: 0, sessState: 'all', sessStyle: '', sessType: '', sessKind: '', sessShown: 20,   // page: null | 'global' | 'rock' | 'gym' | 'blocks'
     globalMore: false,
     thumbs: new Map(),
     climb: [], climbToken: 0,
@@ -423,11 +423,9 @@
   function comfortPanel(items, type, tools = '') {
     const r = Stats.comfortRange(items, { type });
     const head = panelHead('Rango de comodidad', `<span class="ax-panel-note">${esc(periodTxt())}</span>`) + tools;
-    if (type === 'boulder') {
-      return `<article class="ax-panel">${head}<p class="ax-empty">Pendiente: para calcular tu rango de Boulder hay que confirmar antes su escala de grados. Tus bloques siguen contando en la pirámide.</p></article>`;
-    }
+    const boulder = type === 'boulder', unit = n => (boulder ? plural(n, 'bloque', 'bloques') : plural(n, 'vía', 'vías'));
     if (!r.enough) {
-      return `<article class="ax-panel">${head}<p class="ax-empty">Encadena al menos ${Stats.MIN_FOR_RANGE} vías con grado para ver tu rango. ${r.n ? `Llevas ${r.n} en este periodo.` : 'Aún no hay ninguna en este periodo.'}</p></article>`;
+      return `<article class="ax-panel">${head}<p class="ax-empty">Encadena al menos ${unit(Stats.MIN_FOR_RANGE)} con grado para ver tu rango. ${r.n ? `Llevas ${r.n} en este periodo.` : 'Aún no hay nada en este periodo.'}</p></article>`;
     }
     // Esquema: las posiciones son fijas y lo que cambia son los grados
     const stop = (q, v) => `<span class="ax-cft-q"><small>${q}</small><b>${esc(v)}</b></span>`;
@@ -438,7 +436,8 @@
         <div class="ax-cft-mid"><div class="ax-cft-qs">${stop('Q1', r.q1)}${stop('Q2', r.q2)}${stop('Q3', r.q3)}</div><div class="ax-cft-line"><i></i></div></div>
         ${end('Máx', r.max)}
       </div>
-      <p class="ax-caption"><span>${r.q1 === r.q3 ? `La mayoría de lo que encadenas es <strong>${esc(r.q1)}</strong>` : `Te mueves cómodamente entre <strong>${esc(r.q1)}</strong> y <strong>${esc(r.q3)}</strong>`} · ${plural(r.n, 'vía', 'vías')}</span></p>
+      <p class="ax-caption"><span>${r.q1 === r.q3 ? `La mayoría de lo que encadenas es <strong>${esc(r.q1)}</strong>` : `Te mueves cómodamente entre <strong>${esc(r.q1)}</strong> y <strong>${esc(r.q3)}</strong>`} · ${unit(r.n)}</span></p>
+      ${r.other ? `<p class="ax-caption ax-caption--muted"><span>${unit(r.other)} con otra notación de grados no ${r.other === 1 ? 'cuenta' : 'cuentan'} aquí.</span></p>` : ''}
     </article>`;
   }
   function renderComfort() { const el = $('ax-comfort'); if (el) el.innerHTML = comfortPanel(pickPeriod('rock').items, 'route'); }
@@ -751,16 +750,7 @@
   const gymStyles = () => STYLES.filter(([v]) => v !== 'toprope' || S.gymType === 'route');   // no hay top rope en boulder
 
   function gymPyramidData() {
-    const p = Stats.pyramid(pickPeriod('gym').items, { type: S.gymType, state: S.gymState, style: S.gymState === 'sent' ? S.gymStyle || null : null });
-    if (S.gymType === 'boulder') {
-      // Sin escala confirmada no se ordena por dificultad: se sigue la lista de grados con la que la app deja registrar
-      const list = (typeof GYM_BOULDER_GRADES !== 'undefined' && Array.isArray(GYM_BOULDER_GRADES) ? GYM_BOULDER_GRADES : [])
-        .map(g => String(typeof g === 'string' ? g : g.value || g.grade || g.label || '').trim().toLowerCase());
-      p.listed = p.rows.length > 0 && p.rows.every(r => list.includes(r.grade));
-      p.rows.sort((a, b) => (p.listed ? list.indexOf(b.grade) - list.indexOf(a.grade) : b.count - a.count));
-      p.rows.forEach(r => { r.label = String(r.routes[0].items[0].a.grade).trim(); });
-    }
-    return p;
+    return Stats.pyramid(pickPeriod('gym').items, { type: S.gymType, state: S.gymState, style: S.gymState === 'sent' ? S.gymStyle || null : null });
   }
 
   function renderGymComfort() {
@@ -774,11 +764,11 @@
     const p = gymPyramidData(), boulder = S.gymType === 'boulder', sent = S.gymState === 'sent';
     const [one, many] = boulder ? ['bloque', 'bloques'] : ['vía', 'vías'];
     const untyped = pickPeriod('gym').items.filter(i => i.type === 'unknown' && i.send === sent && (!sent || !S.gymStyle || i.style === S.gymStyle)).length;
-    // Misma regla que en Roca, solo para vías: en boulder haría falta saber qué grado es más difícil
+    // Misma regla que en Roca, solo para vías
     const conso = boulder ? null : Stats.pyramid(S.all.filter(i => i.kind === 'gym'), { type: 'route' }).rows.find(r => r.count >= 5)?.grade || null;
     const notes = [
       'cada registro cuenta por separado: en rocódromo no se guarda un identificador de vía.',
-      boulder && p.rows.length ? (p.listed ? 'Grados en el orden de la lista de la app.' : 'Grados ordenados por cantidad, no por dificultad.') : '',
+      boulder && p.rows.length && !p.ordered ? 'Hay grados de otra notación o sin reconocer: van al final.' : '',
       p.ungraded ? `${plural(p.ungraded, 'registro', 'registros')} sin grado exacto no ${p.ungraded === 1 ? 'aparece' : 'aparecen'}.` : '',
       untyped ? `${plural(untyped, 'registro antiguo', 'registros antiguos')} sin tipo (vía o bloque) no ${untyped === 1 ? 'aparece' : 'aparecen'}.` : '',
     ].filter(Boolean).join(' ');
@@ -984,7 +974,7 @@
 
   // Grado medio: cálculo original de la app, solo con vías de grado exacto (su escala no se ha podido revisar)
   function routeAvg(items) {
-    const grades = items.filter(i => i.send && i.type === 'route' && i.rank != null).map(i => i.a.grade);
+    const grades = items.filter(i => i.send && i.type === 'route' && Number.isInteger(i.rank)).map(i => i.a.grade);
     return grades.length && typeof _rocoAvgGrade === 'function' ? _rocoAvgGrade(grades) : null;
   }
   const places = groups => new Set(groups.map(g => g.school.toLowerCase() || g.schoolId).filter(Boolean)).size;
@@ -1230,16 +1220,26 @@
     return groups.map(g => ({ ...g, items: g.items.filter(i => (S.sessState === 'all' || (S.sessState === 'sent') === i.send) && (!S.sessStyle || i.style === S.sessStyle) && (!S.sessType || i.type === S.sessType)) })).filter(g => g.items.length);
   }
 
+  const pageHead = title => `<header class="ax-page-head">
+        <button type="button" class="ax-icon-btn" data-ax="page-close" aria-label="Volver a Actividad">${ico('<path d="m15 18-6-6 6-6"/>', 24)}</button>
+        <h1 tabindex="-1">${title}</h1>
+      </header>`;
+
   function renderPage() {
     const el = $('ax-page');
     if (!el || !S.page) return;
+    if (S.page === 'blocks') {
+      // La galería la dibuja y la refresca gym-blocks.js; aquí solo su marco (sin repetirlo, para no perder el scroll)
+      if (!$('kxb-all')) {
+        el.innerHTML = `${pageHead('Mis bloques')}<div id="kxb-all"></div>`;
+        if (window.KruxGymBlocks) KruxGymBlocks.renderAll();
+      }
+      return;
+    }
     const list = pageGroups(), shown = list.slice(0, S.sessShown), kind = pageKind(), climb = climbOf(kind);
     const filtered = S.sessState !== 'all' || S.sessStyle || S.sessType;
     const undated = S.period !== 'todo' ? S.groups.filter(g => (!kind || g.kind === kind) && !g.day).length : 0;
-    el.innerHTML = `<header class="ax-page-head">
-        <button type="button" class="ax-icon-btn" data-ax="page-close" aria-label="Volver a Actividad">${ico('<path d="m15 18-6-6 6-6"/>', 24)}</button>
-        <h1 tabindex="-1">Todas las sesiones</h1>
-      </header>
+    el.innerHTML = `${pageHead('Todas las sesiones')}
       ${moodTrendHTML(climb)}
       ${S.page === 'global' ? seg('sess-kind', S.sessKind, [['', 'Todos'], ['rock', 'Roca'], ['gym', 'Rocódromo']], 'Modalidad de las sesiones') : ''}
       <div class="ax-page-bar"><h2 class="ax-h2" aria-live="polite">${plural(list.length, 'sesión', 'sesiones')}</h2>${periodSelect()}</div>
@@ -1273,7 +1273,7 @@
     $('ax-page').hidden = true;
     $('ax-page').innerHTML = '';
     scrollers().forEach((x, i) => { x.scrollTop = S.pageScroll[i] || 0; });
-    document.querySelector(`#ax-last-${kind} [data-ax="page-open"]`)?.focus({ preventScroll: true });
+    document.querySelector(`[data-ax="page-open"][data-kind="${kind}"]`)?.focus({ preventScroll: true });
   }
 
   // ── Sesiones de escalada (reales, iniciadas desde el mapa) ───────────
@@ -1387,7 +1387,7 @@
     const charts = defs.filter(d => { const k = d.templateKey || d.id; if (seen.has(k)) return false; seen.add(k); return true; })
       .map(d => ({ d, s: testSeries(d) })).filter(x => x.s.length >= 3);
     if (!charts.length) {
-      el.innerHTML = `<article class="ax-panel">${panelHead('Evolución física')}<p class="ax-empty">Registra al menos 3 mediciones de un test para ver su progresión.</p></article>`;
+      el.innerHTML = '';   // los tests ya no están en esta vista: sin mediciones no hay nada que mostrar ni que pedir
       return;
     }
     el.innerHTML = `<article class="ax-panel">${panelHead('Evolución física')}<div class="ax-phys">${charts.map(({ d, s }) => {

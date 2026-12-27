@@ -1448,13 +1448,26 @@ const KruxGymBlocks = (() => {
       console.warn('[Bloques] No se pudieron cargar:', e);
       cache = [];
     }
+    // En la vista, solo una fila; la galería entera se abre aparte (activity-ui.js, data-ax="page-open")
     el.innerHTML = `<article class="ax-panel kxb-panel">
-        <header class="ax-panel-head kxb-panel-head"><h2 class="ax-h2">Mis bloques${cache.length ? ` <span class="kxb-count">${cache.length}</span>` : ''}</h2>
-          <button type="button" class="kxb-mini kxb-mini--primary" data-kxb-new="1">${kxIcon('camera', { size: 16 })}Registrar bloque</button></header>
-        ${cache.length
-          ? `<div class="kxb-grid">${cache.map(thumbHTML).join('')}</div>`
-          : '<p class="ax-empty kxb-empty">Haz una foto del bloque al registrarlo y marca sus presas: aquí tendrás todos tus bloques. Los que muestres en la ficha del rocódromo también los verán otros escaladores.</p>'}
+        <header class="ax-panel-head kxb-panel-head"><h2 class="ax-h2">Mis bloques${countHTML()}</h2>${newBtnHTML()}</header>
+        ${cache.length ? `<div class="kxb-grid kxb-grid--row">${cache.slice(0, KXB_ROW).map(thumbHTML).join('')}</div>` : EMPTY_HTML}
+        ${cache.length > KXB_ROW ? '<button type="button" class="ax-btn ax-btn--soft" data-ax="page-open" data-kind="blocks">Ver todos</button>' : ''}
       </article>`;
+    renderAll();
+  }
+
+  const KXB_ROW = 3;
+  const EMPTY_HTML = '<p class="ax-empty kxb-empty">Haz una foto del bloque al registrarlo y marca sus presas: aquí tendrás todos tus bloques. Los que muestres en la ficha del rocódromo también los verán otros escaladores.</p>';
+  const countHTML = () => (cache.length ? ` <span class="kxb-count">${cache.length}</span>` : '');
+  const newBtnHTML = () => `<button type="button" class="kxb-mini kxb-mini--primary" data-kxb-new="1">${kxIcon('camera', { size: 16 })}Registrar bloque</button>`;
+
+  // Galería completa, si está abierta. Se vuelve a dibujar al registrar, editar o borrar un bloque.
+  function renderAll() {
+    const el = document.getElementById('kxb-all');
+    if (!el) return;
+    el.innerHTML = `<div class="ax-page-bar"><h2 class="ax-h2">${cache.length} ${cache.length === 1 ? 'bloque' : 'bloques'}</h2>${newBtnHTML()}</div>
+      ${cache.length ? `<div class="kxb-grid">${cache.map(thumbHTML).join('')}</div>` : EMPTY_HTML}`;
   }
 
   // ---------- Ficha del rocódromo (gym-info.js): «Bloques y vías» de la comunidad ----------
@@ -1868,7 +1881,7 @@ const KruxGymBlocks = (() => {
     return false;
   }
 
-  return { attach, detach, hasPending, beforeAscentSave, lastSaved, afterAscentSave, renderActivity, gymCardHTML, hydrateGymCard, openViewer, handleBack, syncShared };
+  return { attach, detach, hasPending, beforeAscentSave, lastSaved, afterAscentSave, renderActivity, renderAll, gymCardHTML, hydrateGymCard, openViewer, handleBack, syncShared };
 })();
 
 window.KruxGymBlocks = KruxGymBlocks;
