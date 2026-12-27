@@ -352,6 +352,12 @@ const KX_GRADE_ORDER = ['3', '3a', '3b', '3c', '4a', '4b', '4c', '4+', '5a', '5a
   '6a', '6a+', '6b', '6b+', '6c', '6c+', '7a', '7a+', '7b', '7b+', '7c', '7c+', '8a', '8a+', '8b', '8b+', '8c', '8c+',
   '9a', '9a+', '9b', '9b+', '9c', '9c+'];
 
+// Cómo se escribe un grado en toda la app: siempre en minúscula (el 6A de rocódromo es el 6a de roca). La escala V no se toca.
+function kxGradeText(grade) {
+  const g = String(grade ?? '').trim();
+  return /^\d/.test(g) ? g.toLowerCase() : g;
+}
+
 // Posición de un grado en la escala. Los genéricos o dudosos («5», «7?») van al principio de su familia.
 // Sin número («no info», «?», vacío) → null: no es un grado y no se dibuja como barra.
 function kxGradeRank(grade) {

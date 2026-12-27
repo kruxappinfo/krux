@@ -1050,13 +1050,16 @@ const KruxBlockEditor = (() => {
 // ============================================
 // DATOS: Firestore + Storage
 // ============================================
+// Grados en minúscula en toda la app, también los de bloques antiguos (kxGradeText, map-ui.js)
+const kxbGrade = g => (typeof kxGradeText === 'function' ? kxGradeText(g) : String(g || ''));
+
 const KruxGymBlocksData = {
   col(uid) { return db.collection('users').doc(uid).collection('gym_blocks'); },
 
   async list(uid, { gymId = null, limit = 60 } = {}) {
     const col = this.col(uid);
     const snap = gymId ? await col.where('gymId', '==', gymId).limit(limit).get() : await col.orderBy('createdAt', 'desc').limit(limit).get();
-    const out = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const out = snap.docs.map(d => ({ id: d.id, ...d.data(), grade: kxbGrade(d.data().grade) }));
     const ms = (b) => (b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : 0);
     return out.sort((a, b) => ms(b) - ms(a) || String(b.date || '').localeCompare(String(a.date || '')));
   },
@@ -1095,7 +1098,7 @@ const KruxGymBlocksData = {
     await this.pubCol().doc(block.id).set({
       userId: uid, authorName: String((u && u.displayName) || 'Usuario').slice(0, 80),
       gymId: String(block.gymId || ''), gymName: String(block.gymName || '').slice(0, 200), ascentId: String(block.ascentId || '').slice(0, 60),
-      type: block.type === 'boulder' ? 'boulder' : 'via', grade: String(block.grade || '').slice(0, 12),
+      type: block.type === 'boulder' ? 'boulder' : 'via', grade: kxbGrade(block.grade).slice(0, 12),
       name: String(block.name || '').slice(0, 120), color: String(block.color || '').slice(0, 20), date: String(block.date || '').slice(0, 10),
       photoUrl: block.photoUrl, thumbUrl: block.thumbUrl || block.photoUrl,
       w: Number(block.w) || 1000, h: Number(block.h) || 1000, holds: block.holds || [],
@@ -1116,7 +1119,7 @@ const KruxGymBlocksData = {
   async listGym(gymId, limit = 300) {
     const snap = await this.pubCol().where('gymId', '==', String(gymId)).limit(limit).get();
     const ms = (b) => (b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : Date.now());
-    return snap.docs.map(d => ({ id: d.id, ...d.data(), public: true })).sort((a, b) => ms(b) - ms(a));
+    return snap.docs.map(d => ({ id: d.id, ...d.data(), grade: kxbGrade(d.data().grade), public: true })).sort((a, b) => ms(b) - ms(a));
   }
 };
 
@@ -1199,7 +1202,7 @@ const KruxGymBlocks = (() => {
 
   function itemHTML(it, i, many) {
     const n = it.holds.length;
-    const opts = mainGrade() ? mainGrade().innerHTML : '';
+    const opts = mainGrade() ? [...mainGrade().options].map(o => `<option value="${esc(kxbGrade(o.value))}">${esc(kxbGrade(o.textContent))}</option>`).join('') : '';
     return `<div class="kxb-item" data-kxb-item="${it.key}">
         <div class="kxb-prev">
           <button type="button" class="kxb-prev-img" data-kxb-form="edit" aria-label="Editar las presas del bloque ${i + 1}">
@@ -1242,6 +1245,24 @@ const KruxGymBlocks = (() => {
       sel.value = it === form.items[0] ? (mainGrade() ? mainGrade().value : '') : it.grade;
     });
   }
+
+  // La lista de Boulder del formulario viene en mayúscula («6A»). Se muestra y se devuelve en minúscula, y acepta las dos al
+  // rellenarla (editar un ascenso antiguo o uno nuevo).
+  function lowerGradeSelect() {
+    const sel = mainGrade();
+    if (!sel || sel.dataset.kxLower) return;
+    sel.dataset.kxLower = '1';
+    const native = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+    Object.defineProperty(sel, 'value', {
+      configurable: true,
+      get() { return kxbGrade(native.get.call(this)); },
+      set(v) { const o = [...this.options].find(x => kxbGrade(x.value) === kxbGrade(v)); native.set.call(this, o ? o.value : v); }
+    });
+    const lower = () => [...sel.options].forEach(o => { const t = kxbGrade(o.textContent); if (o.textContent !== t) o.textContent = t; });
+    lower();
+    new MutationObserver(lower).observe(sel, { childList: true });
+  }
+  document.addEventListener('DOMContentLoaded', lowerGradeSelect);   // el script es defer: siempre llega antes
 
   const itemOf = (el) => { const k = el.closest('[data-kxb-item]'); return k ? form.items.find(it => String(it.key) === k.dataset.kxbItem) : null; };
 
@@ -1313,7 +1334,7 @@ const KruxGymBlocks = (() => {
     });
     // Vía indoor / Boulder cambia la escala de grados de todos los bloques
     document.getElementById('gm-type-seg')?.addEventListener('click', () => setTimeout(() => {
-      const opts = mainGrade() ? [...mainGrade().options].map(o => o.value) : [];
+      const opts = mainGrade() ? [...mainGrade().options].map(o => kxbGrade(o.value)) : [];
       form.items.forEach((it, i) => { if (i && !opts.includes(it.grade)) it.grade = mainGrade().value; });
       renderSlot();
     }, 0));
@@ -1365,7 +1386,7 @@ const KruxGymBlocks = (() => {
         ascentId: it.ascentId,
         ascentRouteId: it.routeId.slice(0, 300),
         type,
-        grade: String(i === 0 ? ascentData.grade || '' : it.grade || ascentData.grade || '').slice(0, 12),
+        grade: kxbGrade(i === 0 ? ascentData.grade : it.grade || ascentData.grade).slice(0, 12),
         name: String(name).slice(0, 120),
         color: it.color || '',
         date: String(ascentData.date || '').slice(0, 10),

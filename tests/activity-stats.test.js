@@ -64,9 +64,10 @@ describe('normalizar registros', () => {
     expect(r[0]).toBeLessThan(r[1]);
     expect(r[2]).toBeNull();
   });
-  it('un grado dudoso o vacío no cuenta como grado, y boulder no usa la escala de vías', () => {
+  it('un grado dudoso o vacío no cuenta como grado, y el 6A de boulder es el 6a de vía', () => {
     expect(N(['7?', '5', '', '6b+'].map(grade => asc({ grade }))).map(x => x.rank != null)).toEqual([false, false, false, true]);
-    expect(N([gym({ climbType: 'boulder', grade: '6a' })])[0]).toMatchObject({ scale: 'font', rank: S.boulderRank('6A').rank });
+    expect(N([gym({ climbType: 'boulder', grade: '6a' })])[0]).toMatchObject({ scale: 'common', rank: N([asc({ grade: '6a' })])[0].rank });
+    expect(N([gym({ climbType: 'boulder', grade: '6A' })])[0].grade).toBe('6a');
   });
 });
 
@@ -145,9 +146,10 @@ describe('flash rate', () => {
 });
 
 describe('resumen', () => {
-  it('grado máximo: solo vías encadenadas con grado exacto, sin boulder', () => {
-    const items = N([asc({ grade: '6b' }), gym({ grade: '6c' }), asc({ grade: '7a', style: 'project' }), asc({ grade: '8?' }), gym({ grade: '8a', climbType: 'boulder' })]);
+  it('grado máximo: vías y bloques encadenados con grado exacto; la escala V no entra', () => {
+    const items = N([asc({ grade: '6b' }), gym({ grade: '6c' }), asc({ grade: '7a', style: 'project' }), asc({ grade: '8?' }), gym({ grade: 'V9', climbType: 'boulder' })]);
     expect(S.maxGrade(items)).toBe('6c');
+    expect(S.maxGrade([...items, ...N([gym({ grade: '6C+', climbType: 'boulder' })])])).toBe('6c+');
     expect(S.maxGrade([])).toBeNull();
   });
   it('intentos: suma los anotados, también los no encadenados; sin dato cuenta uno', () => {
@@ -198,31 +200,26 @@ describe('pirámide', () => {
     const p = S.pyramid(items, { type: 'route', state: 'project', projects, gradeRank });
     expect(p.rows.map(r => [r.grade, r.count])).toEqual([['7b', 1], ['7a', 1]]);
   });
-  it('boulder y vías nunca se mezclan', () => {
+  it('cada pirámide es de un tipo, vías o bloques', () => {
     const items = N([gym({ grade: '6a' }), gym({ grade: '6A', climbType: 'boulder' }), gym({ grade: '5+', climbType: 'boulder' }), gym({ grade: '7A', climbType: 'boulder' }), gym({ climbType: undefined })]);
     expect(S.pyramid(items, { type: 'route' }).total).toBe(1);
     const p = S.pyramid(items, { type: 'boulder' });
     expect(p).toMatchObject({ total: 3, ordered: true });
-    expect(p.rows.map(r => r.label)).toEqual(['7A', '6A', '5+']);
-    expect(() => S.pyramid(items, {})).toThrow(/no se mezclan/);
+    expect(p.rows.map(r => r.label)).toEqual(['7a', '6a', '5+']);
+    expect(() => S.pyramid(items, {})).toThrow(/de un tipo/);
   });
   it('boulder con dos notaciones o un grado desconocido: no pierde ninguno y avisa de que no hay un orden único', () => {
     const p = S.pyramid(N(['V4', '6A', 'rosa', 'V5'].map(grade => gym({ grade, climbType: 'boulder' }))), { type: 'boulder' });
-    expect(p.rows.map(r => r.label)).toEqual(['6A', 'V5', 'V4', 'rosa']);
+    expect(p.rows.map(r => r.label)).toEqual(['6a', 'V5', 'V4', 'rosa']);
     expect(p.ordered).toBe(false);
   });
 });
 
-describe('escala de boulder', () => {
-  const order = list => list.map(g => S.boulderRank(g).rank);
-  const rising = list => order(list).every((r, i, a) => !i || r > a[i - 1]);
-  it('ordena cada notación por sí misma', () => {
-    expect(rising(['3', '4', '5', '5A', '5A+', '5B', '5C', '5C+', '5+', '6A', '6A+', '6B', '6B+', '6C', '6C+', '7A', '8C+', '9A'])).toBe(true);
-    expect(rising(['VB', 'V0-', 'V0', 'V0+', 'V1', 'V2', 'V10', 'V17'])).toBe(true);
-    expect(S.boulderRank('6a+')).toEqual(S.boulderRank(' 6A+ '));
-  });
-  it('lo que no reconoce no se inventa', () => {
-    ['', '?', '7?', '6A/B', 'V4-5', 'rosa', '10', null, undefined].forEach(g => expect(S.boulderRank(g)).toBeNull());
+describe('escala V', () => {
+  it('se ordena por sí misma y no reconoce otras', () => {
+    const o = ['VB', 'V0-', 'V0', 'V0+', 'V1', 'V2', 'V10', 'V17'].map(S.vRank);
+    expect(o.every((x, i) => !i || x > o[i - 1])).toBe(true);
+    ['', '6A', 'V4-5', 'rosa', null].forEach(g => expect(S.vRank(g)).toBeNull());
   });
 });
 
@@ -237,14 +234,14 @@ describe('rango de comodidad', () => {
     expect(range(['6a', '6a', '6a', '6a'], { routeId: 'misma' })).toMatchObject({ n: 1, enough: false });
     expect(range([])).toMatchObject({ n: 0, min: null, max: null });
   });
-  it('boulder: su propio rango, con los grados tal como se guardaron', () => {
+  it('boulder: su propio rango, siempre en minúscula', () => {
     const b = (grades, o) => N(grades.map(grade => gym({ grade, climbType: 'boulder', ...o })));
     const r = S.comfortRange([...b(['5', '6A', '5+', '6A+', '6A', '6B', '7A', '5A']), ...N([gym({ grade: '8a' })])], { type: 'boulder' });
-    expect(r).toEqual({ n: 8, enough: true, min: '5', max: '7A', q1: '5A', q2: '6A', q3: '6A+' });
-    expect(S.comfortRange(b(['6A', '6B', '6C']), { type: 'boulder' })).toMatchObject({ n: 3, enough: false, reason: 'pocas-vias', min: '6A', max: '6C' });
+    expect(r).toEqual({ n: 8, enough: true, min: '5', max: '7a', q1: '5a', q2: '6a', q3: '6a+' });
+    expect(S.comfortRange(b(['6A', '6B', '6C']), { type: 'boulder' })).toMatchObject({ n: 3, enough: false, reason: 'pocas-vias', min: '6a', max: '6c' });
   });
   it('boulder: dos bloques con el mismo nombre y grado cuentan los dos', () => {
-    expect(S.comfortRange(N([1, 2, 3, 4].map(() => gym({ grade: '6A', climbType: 'boulder', routeId: 'Techo', routeName: 'Techo' }))), { type: 'boulder' })).toMatchObject({ n: 4, enough: true, q2: '6A' });
+    expect(S.comfortRange(N([1, 2, 3, 4].map(() => gym({ grade: '6A', climbType: 'boulder', routeId: 'Techo', routeName: 'Techo' }))), { type: 'boulder' })).toMatchObject({ n: 4, enough: true, q2: '6a' });
   });
   it('boulder con dos notaciones: usa la mayoritaria y dice cuántos deja fuera', () => {
     const r = S.comfortRange(N(['V2', 'V3', 'V4', 'V5', '6A', 'rosa'].map(grade => gym({ grade, climbType: 'boulder' }))), { type: 'boulder' });

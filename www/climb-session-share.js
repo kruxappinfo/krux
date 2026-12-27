@@ -65,7 +65,7 @@ function kxsFitTrack(points, w, h, pad) {
 // Grados de mayor a menor dificultad con su número de vías (para la franja de colores)
 function kxsGradeStrip(gradeCounts) {
   const rank = typeof kxGradeRank === 'function' ? kxGradeRank : () => 0;
-  return Object.entries(gradeCounts || {}).filter(([, n]) => n > 0).sort((a, b) => rank(b[0]) - rank(a[0]));
+  return Object.entries((kxsLowerStats({ gradeCounts }) || {}).gradeCounts).filter(([, n]) => n > 0).sort((a, b) => rank(b[0]) - rank(a[0]));
 }
 
 const kxsFmtKm = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m)} m`);
@@ -268,7 +268,7 @@ function kxsFeedCardHTML(cs) {
         <circle class="kxs-fc-start" cx="${fitted[0][0].toFixed(1)}" cy="${fitted[0][1].toFixed(1)}" r="5"/>
         <circle class="kxs-fc-end" cx="${fitted[fitted.length - 1][0].toFixed(1)}" cy="${fitted[fitted.length - 1][1].toFixed(1)}" r="5"/>
       </svg>`
-    : `<div class="kxs-fc-hero">${cs.maxGrade ? `<strong style="--c:${kxGradeColor(cs.maxGrade)}">${kxEsc(cs.maxGrade)}</strong><small>Grado máximo</small>` : `<strong>${cs.routes || 0}</strong><small>${cs.kind === 'gym' ? (cs.routes === 1 ? 'Ascenso' : 'Ascensos') : (cs.routes === 1 ? 'Vía' : 'Vías')}</small>`}</div>`;
+    : `<div class="kxs-fc-hero">${cs.maxGrade ? `<strong style="--c:${kxGradeColor(cs.maxGrade)}">${kxEsc(kxsGrade(cs.maxGrade))}</strong><small>Grado máximo</small>` : `<strong>${cs.routes || 0}</strong><small>${cs.kind === 'gym' ? (cs.routes === 1 ? 'Ascenso' : 'Ascensos') : (cs.routes === 1 ? 'Vía' : 'Vías')}</small>`}</div>`;
   return `<div class="kxs-fc">
       <div class="kxs-fc-top">
         <span class="kxs-fc-kicker">${cs.kind === 'gym' ? `${kxIcon('gym', { size: 14 })}Sesión de rocódromo` : `${kxIcon('mountain', { size: 14 })}Sesión de roca`}</span>
