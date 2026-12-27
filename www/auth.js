@@ -520,6 +520,24 @@ function updateAuthUI(user) {
     }
 }
 
+// Foto que manda: la que subió la persona, luego la de la sesión, luego la guardada en su perfil.
+// La sesión puede no traer foto (correo, Apple) aunque el perfil sí la tenga.
+function kxResolveUserPhoto(authPhoto, savedPhoto) {
+    if (savedPhoto && savedPhoto.includes('profile-photos')) return savedPhoto;
+    return authPhoto || savedPhoto || null;
+}
+
+// Iguala la foto de la sesión a la del perfil y repinta "¿Qué quieres compartir?" y el menú
+async function kxSyncSessionPhoto(user, photo) {
+    if (!photo || user.photoURL === photo) return;
+    try {
+        await user.updateProfile({ photoURL: photo });
+        if (currentUser && currentUser.uid === user.uid) updateAuthUI(currentUser);
+    } catch (error) {
+        console.warn('[Cuenta] Foto de la sesión sin actualizar:', error);
+    }
+}
+
 // Create or update user document
 async function createUserDocument(user) {
     try {
@@ -548,12 +566,11 @@ async function createUserDocument(user) {
 
             // No pisar una foto subida por el usuario (Storage: profile-photos/) con la de Auth:
             // si el guardado del perfil falló a medias, Auth aún podría tener la foto antigua
-            const currentPhoto = doc.data().photoURL || '';
-            const hasCustomPhoto = currentPhoto.includes('profile-photos');
-            if (!hasCustomPhoto) {
-                updateData.photoURL = user.photoURL;
-            }
+            // Y nunca borrarla porque la sesión venga sin foto
+            const photo = kxResolveUserPhoto(user.photoURL, doc.data().photoURL);
+            if (photo) updateData.photoURL = photo;
 
+            await kxSyncSessionPhoto(user, photo);
             await userRef.update(updateData);
         }
     } catch (error) {

@@ -934,3 +934,30 @@ const KXMapSheet = (() => {
 
   return { create, anyOpen };
 })();
+
+// El gráfico «Evolución por grado» sin vías escaladas pinta el marcador de su plantilla en vez del texto.
+// Se sustituye en pantalla en cuanto aparece.
+const KX_EMPTY_CHART_TEXT = '¡Estrena tu gráfico!';
+const KX_EMPTY_CHART_MARK = '${kxEsc(emptyLabel)}';
+
+function kxFixEmptyChartLabel(root) {
+  if (!root) return;
+  if (root.nodeType === 3) {
+    if (root.nodeValue.includes(KX_EMPTY_CHART_MARK)) {
+      root.nodeValue = root.nodeValue.split(KX_EMPTY_CHART_MARK).join(KX_EMPTY_CHART_TEXT);
+    }
+    return;
+  }
+  (root.childNodes || []).forEach(kxFixEmptyChartLabel);
+}
+
+if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+  const watch = () => {
+    kxFixEmptyChartLabel(document.body);
+    new MutationObserver(records => records.forEach(r => {
+      if (r.type === 'characterData') kxFixEmptyChartLabel(r.target);
+      else r.addedNodes.forEach(kxFixEmptyChartLabel);
+    })).observe(document.body, { childList: true, characterData: true, subtree: true });
+  };
+  if (document.body) watch(); else document.addEventListener('DOMContentLoaded', watch);
+}
