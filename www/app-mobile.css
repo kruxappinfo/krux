@@ -217,56 +217,77 @@
 .onboarding-actions {
   position: relative;
   z-index: 2;
-  padding: 24px 28px calc(32px + env(safe-area-inset-bottom, 0px));
+  padding: 24px 16px calc(32px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.onboarding-btn-primary {
+/* Panel de cristal ahumado: el vídeo se intuye detrás */
+.onboarding-panel {
   width: 100%;
-  padding: 18px 28px;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(40, 40, 40, 0.55);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+.onboarding-social {
+  display: flex;
+  gap: 12px;
+}
+
+/* :hover repetido porque el button:hover general (fondo blanco) se queda pegado al tocar */
+.onboarding-panel .onboarding-btn,
+.onboarding-panel .onboarding-btn:hover {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  margin: 0;
+  padding: 12px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   border: none;
-  border-radius: 16px;
-  font-size: 16px;
+  border-radius: 14px;
+  font-size: 15px;
+  white-space: nowrap;
   font-weight: 600;
   cursor: pointer;
   background: #ffffff;
   color: #0a0a0a;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  letter-spacing: 0.2px;
-  box-shadow: 0 4px 20px rgba(255, 255, 255, 0.15);
+  box-shadow: none;
+  transform: none;
 }
 
-/* El estilo general de button:hover (fondo blanco) se queda pegado al tocar: aquí no debe aplicarse */
-.onboarding-actions .onboarding-btn-primary:hover { background: #ffffff; transform: none; }
-.onboarding-actions .onboarding-btn-secondary:hover { background: rgba(0, 0, 0, 0.25); transform: none; box-shadow: none; }
-
-.onboarding-btn-primary:active {
-  transform: scale(0.98);
-  background: #f0f0f0;
+.onboarding-panel .onboarding-btn-apple,
+.onboarding-panel .onboarding-btn-apple:hover {
+  background: #000000;
+  color: #ffffff;
 }
 
-.onboarding-btn-secondary {
-  width: 100%;
-  padding: 18px 28px;
-  border: 1.5px solid rgba(255, 255, 255, 0.25);
-  border-radius: 16px;
-  font-size: 16px;
-  font-weight: 500;
-  cursor: pointer;
-  background: rgba(0, 0, 0, 0.25);
-  color: rgba(255, 255, 255, 0.9);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  letter-spacing: 0.2px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+.onboarding-panel .onboarding-btn svg {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
 }
 
-.onboarding-btn-secondary:active {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.4);
-}
+.onboarding-panel .onboarding-btn:active { opacity: 0.8; }
+.onboarding-panel .onboarding-btn:focus-visible { outline: 2px solid #ffffff; outline-offset: 3px; }
+
+/* Con los dos, solo el icono; si queda uno (Android), se muestra el texto */
+.onboarding-social .onboarding-btn span { display: none; }
+.onboarding-social.solo .onboarding-btn span { display: inline; }
+.onboarding-panel .onboarding-btn[hidden] { display: none; }
 
 /* ================================
    LOGIN MODAL MÓVIL - Bottom Sheet Moderno

@@ -19,7 +19,7 @@ if (isNative) {
   // Cargar CSS específico de móvil
   const mobileCSS = document.createElement('link');
   mobileCSS.rel = 'stylesheet';
-  mobileCSS.href = './app-mobile.css?v=7';
+  mobileCSS.href = './app-mobile.css?v=8';
   document.head.appendChild(mobileCSS);
   console.log('[Capacitor] CSS móvil cargado');
 } else {

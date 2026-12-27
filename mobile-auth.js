@@ -327,17 +327,17 @@
         // Intentar con el plugin @capacitor-community/apple-sign-in si está disponible
         if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SignInWithApple) {
           try {
-            const result = await window.Capacitor.Plugins.SignInWithApple.authorize({
-              clientId: 'es.kruxapp.app',
-              redirectURI: 'https://climbmaps-80cae.firebaseapp.com/__/auth/handler',
-              scopes: 'email name',
-            });
+            const result = await window.Capacitor.Plugins.SignInWithApple.authorize();
             const provider = new firebase.auth.OAuthProvider('apple.com');
             const credential = provider.credential({
-              idToken: result.response.identityToken,
-              rawNonce: result.response.authorizationCode,
+              idToken: result.identityToken,
+              rawNonce: result.nonce,
             });
-            await firebase.auth().signInWithCredential(credential);
+            const signed = await firebase.auth().signInWithCredential(credential);
+            // Apple solo entrega el nombre la primera vez
+            if (result.name && signed.user && !signed.user.displayName) {
+              await signed.user.updateProfile({ displayName: result.name }).catch(() => {});
+            }
             onLoginSuccess();
           } catch (error) {
             console.error('[MobileAuth] Error en Apple login nativo:', error);
@@ -347,7 +347,7 @@
           }
         } else {
           // Plugin no disponible: informar al usuario
-          showError('Usa email/contraseña o Google para iniciar sesión en la app');
+          showError('Apple no está disponible aquí. Usa Google o tu correo electrónico');
         }
         return;
       }
@@ -556,6 +556,11 @@
       }
 
       if (mobileAppleBtn) {
+        // En Android, Apple solo ofrece acceso por ventana emergente y el WebView no la admite
+        if (!window.kruxPlatform.isIOS) {
+          mobileAppleBtn.hidden = true;
+          mobileAppleBtn.parentElement.classList.add('solo');
+        }
         mobileAppleBtn.addEventListener('click', handleAppleLogin);
       }
 
