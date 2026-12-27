@@ -20775,7 +20775,12 @@ body.plan-editor-open { overflow: hidden; }
   --kx-dur: 250ms;             /* cambios de estado y selección */
   --kx-dur-slow: 400ms;        /* hojas y paneles */
   --kx-nav-h: 64px;
+  /* Barra flotante a 22 px del borde; en iPhone entra en el área segura (34 - 12 = 22) */
+  --kx-nav-bottom: max(22px, calc(env(safe-area-inset-bottom, 0px) - 12px));
 }
+
+/* Android: el área segura son los botones del sistema, así que se suma entera */
+.platform-android { --kx-nav-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
 
 /* ---------- Navegador: selección y barras de la vista del feed ---------- */
 :is(#feed-view, #view-post-modal, #create-post-modal, #chat-modal) ::selection {
@@ -21745,9 +21750,9 @@ body.plan-editor-open { overflow: hidden; }
 @media (max-width: 1024px) {
   .bottom-nav,
   body.map-active .bottom-nav {
-    left: 12px !important;
-    right: 12px !important;
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 22px !important;
+    right: 22px !important;
+    bottom: var(--kx-nav-bottom) !important;
     width: auto !important;
     max-width: 560px !important;
     min-height: var(--kx-nav-h) !important;
@@ -30122,7 +30127,7 @@ body.map-active {
   --map-ctrl: 44px;
   --map-r: 14px;
   --map-top: calc(env(safe-area-inset-top, 0px) + 12px);
-  --map-bottom: calc(env(safe-area-inset-bottom, 0px) + 86px);   /* 12 px por encima de la navegación flotante */
+  --map-bottom: calc(var(--kx-nav-bottom) + var(--kx-nav-h) + 12px);   /* 12 px por encima de la navegación flotante */
 }
 
 @media (min-width: 1025px) {
@@ -31024,10 +31029,12 @@ body.map-active #map-view .legend-panel .lp-pane {
 
 /* La hoja ocupa la parte baja: la navegación inferior se retira mientras está abierta */
 @media (max-width: 1024px) {
-  .bottom-nav { transition: transform 0.3s var(--kx-ease), opacity 0.2s ease; }
+  .bottom-nav { transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease; }
+  /* Encogida al bajar por la sección (nav-scroll.js) */
+  body:not(.kx-map-sheet-open) .bottom-nav.is-compact { transform: scale(0.84) !important; }
   body.kx-map-sheet-open .bottom-nav,
   body.kx-map-sheet-open.map-active .bottom-nav {
-    transform: translateY(calc(100% + 24px + env(safe-area-inset-bottom, 0px))) !important;
+    transform: translateY(calc(100% + 16px + var(--kx-nav-bottom))) !important;
     opacity: 0;
     pointer-events: none;
   }}

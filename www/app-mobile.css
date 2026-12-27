@@ -793,9 +793,9 @@ body.pwa-standalone .feed-header {
    Los tokens --kx-* viven en app_2.css (:root).
    ================================ */
 .platform-mobile .bottom-nav {
-  left: 12px !important;
-  right: 12px !important;
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  left: 22px !important;
+  right: 22px !important;
+  bottom: var(--kx-nav-bottom, 22px) !important;
   width: auto !important;
   max-width: 560px !important;
   min-height: var(--kx-nav-h, 64px) !important;
