@@ -260,6 +260,16 @@ function kxsPickMeters(candidates, routeName) {
 // Una tanda encadenada cuenta como encadenada salvo que sea un intento (project)
 const kxsIsSend = e => e.style !== 'project';
 
+// Grados en minúscula en toda la app (kxGradeText, map-ui.js)
+const kxsGrade = g => (typeof kxGradeText === 'function' ? kxGradeText(g) : String(g || ''));
+// Estadísticas guardadas antes de unificar los grados: «6A» y «6a» se suman
+function kxsLowerStats(st) {
+  if (!st) return null;
+  const gradeCounts = {};
+  Object.entries(st.gradeCounts || {}).forEach(([g, n]) => { const k = kxsGrade(g); gradeCounts[k] = (gradeCounts[k] || 0) + n; });
+  return { ...st, gradeCounts, maxGrade: kxsGrade(st.maxGrade) };
+}
+
 // Estadísticas de la sesión a partir de sus ascensos.
 // METROS ESCALADOS = longitud de las vías que se escalaron enteras hasta la reunión: encadenadas en cualquier estilo
 // (redpoint, a vista, flash y top rope) y con longitud conocida. Los intentos («proyecto», no encadenada) no suman:
@@ -271,13 +281,13 @@ function kxsStats(entries) {
   const gradeCounts = {};
   let ungraded = 0;
   list.forEach(e => {
-    const g = e.grade && e.grade !== '?' ? e.grade : '';
+    const g = e.grade && e.grade !== '?' ? kxsGrade(e.grade) : '';
     if (g) gradeCounts[g] = (gradeCounts[g] || 0) + 1; else ungraded++;
   });
   let meters = 0, metersKnown = 0;
   sends.forEach(e => { if (e.meters > 0) { meters += e.meters; metersKnown++; } });
   const rank = typeof kxGradeRank === 'function' ? kxGradeRank : () => -1;
-  const sentGrades = sends.map(e => e.grade).filter(g => g && g !== '?');
+  const sentGrades = sends.map(e => kxsGrade(e.grade)).filter(g => g && g !== '?');
   const maxGrade = sentGrades.length ? sentGrades.reduce((a, b) => (rank(b) > rank(a) ? b : a)) : '';
   return {
     routes: list.length, sends: sends.length, attempts: list.length - sends.length,
@@ -332,7 +342,7 @@ function kxsCleanEdit(patch, entry) {
   const out = {};
   if (!patch) return out;
   if (KXS_STYLES.includes(patch.style)) out.style = patch.style;
-  if ('grade' in patch) out.grade = String(patch.grade || '').slice(0, 12);
+  if ('grade' in patch) out.grade = kxsGrade(patch.grade).slice(0, 12);
   if ('routeName' in patch) { const n = String(patch.routeName || '').trim().slice(0, 120); if (n) out.routeName = n; }
   if ('tries' in patch) out.tries = Math.max(1, Math.min(999, parseInt(patch.tries, 10) || 1));
   if ('rating' in patch) out.rating = [1, 2, 3, 4, 5].includes(Number(patch.rating)) ? Number(patch.rating) : 0;
@@ -565,7 +575,7 @@ const KruxSession = (() => {
       id, type: d.type || 'rock', status: d.status, companions: d.companions || [], startedAt: ms(d.startedAt), endedAt: ms(d.endedAt),
       pauses: d.pauses || [], activeMs: d.activeMs || 0, gps: d.gps || { enabled: false, status: 'off', distanceM: 0 },
       schoolId: d.schoolId || '', schoolName: d.schoolName || '', ascentIds: d.ascentIds || [],
-      stats: d.stats || null, rev: d.rev || 1, updatedAt: ms(d.updatedAt) || 0, postId: d.postId || null, mood: d.mood || null
+      stats: kxsLowerStats(d.stats), rev: d.rev || 1, updatedAt: ms(d.updatedAt) || 0, postId: d.postId || null, mood: d.mood || null
     };
   }
 
@@ -679,7 +689,7 @@ const KruxSession = (() => {
       const a = doc.data();
       const at = a.loggedAt && a.loggedAt.toMillis ? a.loggedAt.toMillis() : (a.date && a.date.toMillis ? a.date.toMillis() : nowMs());
       return {
-        ascentId: doc.id, routeId: a.routeId, routeName: a.routeName, grade: a.grade || '', style: a.style, sector: a.sector || '',
+        ascentId: doc.id, routeId: a.routeId, routeName: a.routeName, grade: kxsGrade(a.grade), style: a.style, sector: a.sector || '',
         schoolId: a.schoolId, schoolName: a.schoolName, at, meters: null, companions: a.companions || [], synced: true,
         climbType: a.climbType || '', tries: a.tries || 1,
         // Sin esto el resumen de una sesión ya subida salía sin apuntes y al editar se guardaban vacíos
@@ -884,7 +894,7 @@ const KruxSession = (() => {
       const style = KXS_STYLES.includes(info.style) ? info.style : 'redpoint';
       const entry = {
         ascentId: info.ascentId || db.collection('ascents').doc().id,
-        routeId: info.routeId, routeName: info.routeName, grade: info.grade || '', style, sector: info.sector || '',
+        routeId: info.routeId, routeName: info.routeName, grade: kxsGrade(info.grade), style, sector: info.sector || '',
         schoolId: info.schoolId, schoolName: info.schoolName,
         at: nowMs(), meters: null, companions: (info.companions || []).slice(0, 10), synced: !!info.synced,
         ...(info.climbType ? { climbType: info.climbType } : {}),

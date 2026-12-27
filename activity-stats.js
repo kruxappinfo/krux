@@ -8,7 +8,7 @@
 //   metersOf(registro) → longitud verificada en el mapa (kxsPickMeters de climb-session.js) o null
 //
 // PENDIENTE (depende del módulo principal, sin revisar): grado medio; no se calcula aquí.
-// Boulder tiene su propia escala (boulderRank), con el orden de su notación y sin equivalencia con los grados de vía.
+// Vías y Boulder comparten escala por decisión del producto: el 6A de rocódromo es el 6a de roca. Solo la escala V va aparte.
 const KruxActivityStats = (() => {
   'use strict';
 
@@ -61,19 +61,10 @@ const KruxActivityStats = (() => {
     return Number.isInteger(r) || (plain && /^\d$/.test(grade)) ? r : null;
   };
 
-  // Escala propia de Boulder: { scale, rank } o null. Solo ordena grados de la misma notación:
-  //   'font' → 4 · 5 · 5A · 5A+ … 5+ · 6A · 6A+ …   (da igual mayúscula o minúscula; el número solo abre su familia)
-  //   'v'    → VB · V0 · V1 …
-  function boulderRank(grade) {
-    const g = norm(grade);
-    const f = g.match(/^([1-9])([abc]?)(\+?)$/);
-    if (f) {
-      const letter = f[2] ? 'abc'.indexOf(f[2]) * 2 + 1 : f[3] ? 7 : 0;   // «5+» cierra la familia, como en la escala de vías
-      return { scale: 'font', rank: Number(f[1]) * 10 + letter + (f[2] && f[3] ? 1 : 0) };
-    }
-    const v = g.match(/^v(b|\d{1,2})([+-]?)$/);
-    if (v) return { scale: 'v', rank: (v[1] === 'b' ? -1 : Number(v[1])) * 3 + (v[2] === '+' ? 1 : v[2] === '-' ? -1 : 0) };
-    return null;
+  // Escala V de Boulder (VB · V0 · V1 …): no tiene igualdad con los demás grados, solo se ordena entre sí
+  function vRank(grade) {
+    const v = norm(grade).match(/^v(b|\d{1,2})([+-]?)$/);
+    return v ? (v[1] === 'b' ? -1 : Number(v[1])) * 3 + (v[2] === '+' ? 1 : v[2] === '-' ? -1 : 0) : null;
   }
 
   // kind: 'rock' | 'gym' | 'unknown' · type: 'route' | 'boulder' | 'unknown' (rocódromo antiguo sin climbType)
@@ -91,11 +82,10 @@ const KruxActivityStats = (() => {
       const type = ct === 'boulder' ? 'boulder' : ct === 'indoor' || kind === 'rock' ? 'route' : 'unknown';
       const style = norm(a.style);
       const grade = norm(a.grade);
-      const b = type === 'boulder' ? boulderRank(grade) : null;
+      const v = kind === 'gym' ? vRank(grade) : null;
       out.push({
         a, id: a.id || `sin-id-${i}`, kind, type, style, grade,
-        rank: type === 'route' ? exactRank(gradeRank, grade, kind === 'gym') : b ? b.rank : null,
-        scale: type === 'route' ? 'route' : b ? b.scale : null,
+        rank: v != null ? v : kind === 'unknown' ? null : exactRank(gradeRank, grade, kind === 'gym'), scale: v != null ? 'v' : kind === 'unknown' ? null : 'common',
         send: style !== 'project',   // misma regla que el resto de la app
         day: dayOf(a), at: toMs(a.loggedAt) ?? toMs(a.date),
         sessionId: a.sessionId || null,
@@ -224,14 +214,14 @@ const KruxActivityStats = (() => {
       r.items.sort((x, y) => (y.at || 0) - (x.at || 0));
       const g = r.items.find(x => x.rank != null) || r.items.find(x => x.grade) || r.items[0];
       r.grade = g.grade; r.rank = g.rank; r.scale = g.scale;
-      r.label = g.type === 'boulder' ? text(g.a.grade) : g.grade;   // Boulder se muestra como lo escribió la persona
+      r.label = g.scale === 'v' ? g.grade.toUpperCase() : g.grade;   // siempre en minúscula, salvo la escala V
       r.name = text(r.items[0].a.routeName);
     });
     return [...map.values()];
   }
 
   const onlyType = (items, type) => {
-    if (type !== 'route' && type !== 'boulder') throw new Error('type debe ser route o boulder: no se mezclan escalas');
+    if (type !== 'route' && type !== 'boulder') throw new Error('type debe ser route o boulder: cada pirámide es de un tipo');
     return (items || []).filter(it => it.type === type);
   };
 
@@ -283,10 +273,10 @@ const KruxActivityStats = (() => {
     return { type, state, rows, total: routes.length, ungraded, unidentified: routes.filter(r => !r.identified).length, ordered };
   }
 
-  // Grado máximo encadenado en vías. Boulder no entra: otra escala.
+  // Grado máximo encadenado, en vías o en bloque. La escala V no entra.
   function maxGrade(items) {
     let best = null;
-    (items || []).forEach(it => { if (it.send && it.type === 'route' && it.rank != null && (!best || it.rank > best.rank)) best = it; });
+    (items || []).forEach(it => { if (it.send && it.scale === 'common' && it.rank != null && (!best || it.rank > best.rank)) best = it; });
     return best ? best.grade : null;
   }
 
@@ -302,14 +292,14 @@ const KruxActivityStats = (() => {
   }
 
   // Q1, mediana y Q3 de lo encadenado (vías distintas, o bloques registrados). Siempre un grado que la persona ha escalado
-  // (rango más cercano), no una media. Vías y Boulder nunca se mezclan; si en Boulder hay dos notaciones, se usa la que tiene
+  // (rango más cercano), no una media. Vías y bloques van en rangos distintos; si en Boulder hay dos notaciones, se usa la que tiene
   // más bloques y las demás se cuentan en other.
   function comfortRange(items, { type } = {}) {
     let s = uniqueRoutes(onlyType(items, type).filter(it => it.send)).filter(r => r.rank != null);
     let other = 0;
     if (type === 'boulder') {
       const by = k => s.filter(r => r.scale === k);
-      const main = by('v').length > by('font').length ? by('v') : by('font');
+      const main = by('v').length > by('common').length ? by('v') : by('common');
       other = s.length - main.length; s = main;
     }
     s.sort((x, y) => x.rank - y.rank);
@@ -320,7 +310,7 @@ const KruxActivityStats = (() => {
     return { ...base, enough: true, q1: q(0.25), q2: q(0.5), q3: q(0.75) };
   }
 
-  return { MIN_FOR_RANGE, dayOf, inPeriod, normalize, boulderRank, routeKey, groupSessions, activeDays, meters, flashRate, maxGrade, attempts, perWeek, uniqueRoutes, pyramid, comfortRange };
+  return { MIN_FOR_RANGE, dayOf, inPeriod, normalize, vRank, routeKey, groupSessions, activeDays, meters, flashRate, maxGrade, attempts, perWeek, uniqueRoutes, pyramid, comfortRange };
 })();
 
 if (typeof window !== 'undefined') window.KruxActivityStats = KruxActivityStats;

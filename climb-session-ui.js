@@ -88,7 +88,7 @@ function kxsStyleSelectHTML(value, { ascentId, none = false, name = '' } = {}) {
 // compartida (el estilo es el tuyo, con «No la hice»).
 function kxsEntryRowHTML(e, { edit = false, pick = null } = {}) {
   const send = e.style !== 'project';
-  const grade = e.grade && e.grade !== '?' ? e.grade : '';
+  const grade = e.grade && e.grade !== '?' ? kxsGrade(e.grade) : '';
   const sub = [kxsGymKind(e), e.sector, kxsTime(e.at), e.tries > 1 ? `${e.tries} intentos` : '', e.rating ? '★'.repeat(e.rating) : ''].filter(Boolean).join(' · ');
   const note = e.notes ? `<span class="kxs-entry-note">${kxEsc(e.notes)}</span>` : '';
   const thumb = e.thumbUrl ? `<span class="kxs-entry-thumb"><img src="${kxEsc(e.thumbUrl)}" alt="" loading="lazy"></span>` : '';
@@ -673,8 +673,8 @@ const KruxSessionUI = (() => {
   const gymGrades = (e) => {
     const list = e.climbType === 'boulder' ? (typeof GYM_BOULDER_GRADES !== 'undefined' ? GYM_BOULDER_GRADES : [])
       : (typeof GYM_VIA_GRADES !== 'undefined' ? GYM_VIA_GRADES : []);
-    const out = list.map(g => (typeof g === 'string' ? g : g.value || g.grade || g.label)).filter(Boolean);
-    if (e.grade && !out.includes(e.grade)) out.unshift(e.grade);
+    const out = list.map(g => kxsGrade(typeof g === 'string' ? g : g.value || g.grade || g.label)).filter(Boolean);
+    if (e.grade && !out.includes(kxsGrade(e.grade))) out.unshift(kxsGrade(e.grade));
     return out;
   };
   Object.assign(VIEWS, {
@@ -687,7 +687,7 @@ const KruxSessionUI = (() => {
         meta: kxEsc([e.schoolName, kxsTime(e.at)].filter(Boolean).join(' · ')),
         body: `${gym
             ? `<div class="kxs-field">${kxFieldHTML({ id: 'kxs-e-name', label: 'Nombre', value: e.routeName || '', attrs: { maxlength: '120', autocomplete: 'off' } })}</div>
-               ${grades.length ? `<div class="kxs-field">${kxFieldHTML({ id: 'kxs-e-grade', label: 'Grado', type: 'select', value: e.grade || '', options: grades.map(g => ({ value: g, label: g })) })}</div>` : ''}`
+               ${grades.length ? `<div class="kxs-field">${kxFieldHTML({ id: 'kxs-e-grade', label: 'Grado', type: 'select', value: kxsGrade(e.grade), options: grades.map(g => ({ value: g, label: g })) })}</div>` : ''}`
             : `<div class="kxs-field"><h3 class="kxs-label">Vía</h3><p class="kxs-lead">${kxEsc(e.routeName || 'Vía')}${e.grade ? ` · ${kxEsc(e.grade)}` : ''}</p></div>`}
           <div class="kxs-field"><h3 class="kxs-label">Cómo la hiciste</h3>
             ${kxSegmentedHTML({ items: KXS_STYLES.map(v => ({ value: v, label: KXS_STYLE_LABEL[v] })), value: e.style, label: 'Estilo', attrs: { id: 'kxs-e-style' } })}</div>
@@ -745,7 +745,7 @@ const KruxSessionUI = (() => {
       const entries = own.docs.map(d => {
         const a = d.data();
         return {
-          ascentId: d.id, routeId: a.routeId, routeName: a.routeName, grade: a.grade || '', style: a.style, sector: a.sector || '',
+          ascentId: d.id, routeId: a.routeId, routeName: a.routeName, grade: kxsGrade(a.grade), style: a.style, sector: a.sector || '',
           schoolId: a.schoolId, schoolName: a.schoolName, schoolCity: a.schoolCity || '', climbType: a.climbType || '',
           at: ms(a.loggedAt) || ms(a.date) || 0, date: a.date && a.date.toDate ? a.date.toDate() : null, thumbUrl: thumbs.get(d.id) || ''
         };

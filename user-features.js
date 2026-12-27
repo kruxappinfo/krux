@@ -880,6 +880,7 @@ async function getUserAscentsByUserId(userId, limit = 100, strict = false) {
             return {
                 id: doc.id,
                 ...data,
+                ...(typeof kxGradeText === 'function' && data.grade ? { grade: kxGradeText(data.grade) } : {}),
                 // Handle both Firestore Timestamp and regular Date strings/objects
                 date: data.date && data.date.toDate ? data.date.toDate() : new Date(data.date)
             };
