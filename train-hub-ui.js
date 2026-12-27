@@ -6,7 +6,7 @@
 //   · Progreso: resumen de 4 semanas, evolución de cargas, regularidad, tests e historial. Solo datos reales.
 // La biblioteca de ejercicios es contextual (sesión libre, editor de plan, menú): ya no es un apartado propio.
 //
-// Solo se activa con KRUX_COACH (desactivado por defecto; ver train-coach-ui.js). Sin él, Entrena queda como estaba.
+// Depende de KRUX_COACH (encendido por defecto; ver train-coach-ui.js). Con ?coach=0, Entrena queda como antes.
 (function () {
   'use strict';
   if (!window.KRUX_COACH) return;
