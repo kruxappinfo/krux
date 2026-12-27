@@ -21816,7 +21816,7 @@ body.plan-editor-open { overflow: hidden; }
   }
 
   .bottom-nav .nav-item:active svg {
-    background: rgba(32, 41, 35, 0.06);
+    background: var(--kx-sage);
   }
 
   .bottom-nav .nav-item.active,
@@ -21840,13 +21840,28 @@ body.plan-editor-open { overflow: hidden; }
   body.feed-active #app {
     padding-bottom: 0 !important;
     background: var(--kx-bg);
+  }
+
+  /* Igual en Perfil, Actividad y Entrena: la reserva de .content dejaba una franja blanca tras la
+     barra. El hueco final va dentro de cada zona de scroll */
+  .content:has(> :is(#profile-view, #activity-view, #train-view).active) {
+    padding-bottom: 0 !important;
+    background: var(--kx-bg);
+  }
+  #profile-view { padding-bottom: 0 !important; }
+  #activity-view,
+  #train-view:not(.cxh-on) {
+    padding-bottom: calc(var(--kx-nav-h) + var(--kx-nav-bottom) + 12px) !important;
   }}
 
 /* Al tocar una sección no se dibuja el anillo de foco antiguo (se veía como un segundo selector
-   alrededor de la cápsula); el foco de teclado conserva su contorno */
-.bottom-nav .nav-item:focus,
-.bottom-nav .nav-item:focus-visible {
+   alrededor de la cápsula); el foco de teclado conserva su contorno. Tampoco la sombra ni la
+   elevación del button:hover global, que en táctil se queda puesta tras el toque */
+.bottom-nav .nav-item,
+.bottom-nav .nav-item:is(:hover, :active, :focus, :focus-visible) {
   box-shadow: none;
+  transform: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -34537,6 +34552,7 @@ body.kx-forecast-open #school-bottom-sheet .kx-msheet-body { overflow: hidden; t
 
 #profile-view .profile-scroll-container {
   max-width: 640px;
+  flex-shrink: 0;   /* si encoge, el relleno final se pierde y la última publicación queda bajo la barra */
   padding: 0 20px calc(var(--kx-nav-h) + 40px + env(safe-area-inset-bottom, 0px));
   background: transparent;
 }
