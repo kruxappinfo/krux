@@ -1,6 +1,7 @@
 // ================== BARRA INFERIOR: TAMAÑO SEGÚN EL SCROLL ==================
 // Al bajar por una sección la barra se encoge; al subir (o al llegar arriba, o al
-// cambiar de sección) recupera su tamaño. El aspecto está en app_2.css (.is-compact).
+// cambiar de sección) recupera su tamaño. La cápsula verde se desliza entre secciones.
+// El aspecto está en app_2.css (.is-compact, .nav-pill).
 
 (function (root) {
   'use strict';
@@ -51,4 +52,40 @@
   document.addEventListener('click', (e) => {
     if (e.target instanceof Element && e.target.closest('.bottom-nav .nav-item')) setCompact(false);
   }, true);
+
+  // ---------- Cápsula verde que se desliza hasta la sección activa ----------
+  function initPill() {
+    const nav = document.querySelector('.bottom-nav');
+    if (!nav) return;
+    const pill = document.createElement('div');
+    pill.className = 'nav-pill';
+    pill.setAttribute('aria-hidden', 'true');
+    nav.prepend(pill);
+
+    let current = null;
+    function place() {
+      const item = nav.querySelector('.nav-item.active');
+      pill.classList.toggle('is-off', !item);
+      if (!item || !item.offsetWidth) return;
+      // Solo se anima al cambiar de sección, no al arrancar ni al girar la pantalla
+      pill.classList.toggle('is-moving', !!current && current !== item);
+      // offset*: medidas sin la escala de .is-compact
+      pill.style.setProperty('--kx-pill-x', (item.offsetLeft + item.offsetWidth / 2) + 'px');
+      current = item;
+    }
+
+    place();
+    nav.classList.add('has-pill');
+    // Al navegar se quita y se pone .active; el observador agrupa ambos cambios en un solo paso
+    new MutationObserver((list) => {
+      if (list.some((m) => m.target.classList.contains('nav-item'))) {
+        const item = nav.querySelector('.nav-item.active');
+        if (item !== current || pill.classList.contains('is-off')) place();
+      }
+    }).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    root.addEventListener('resize', place);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initPill);
+  else initPill();
 })(typeof window !== 'undefined' ? window : globalThis);

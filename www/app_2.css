@@ -21831,6 +21831,32 @@ body.plan-editor-open { overflow: hidden; }
     stroke-width: 2px !important;
   }
 
+  /* Cápsula única que se desliza entre secciones (nav-scroll.js); sin JS, cada icono lleva la suya.
+     Mide lo mismo que el icono con su relleno */
+  .nav-pill {
+    --kx-pill-x: 0px;   /* centro de la sección activa; lo pone nav-scroll.js */
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    left: 0;
+    width: calc(25px + 2 * clamp(7px, 4.4vw - 2px, 17px));
+    height: 41px;
+    border-radius: 999px;
+    background: var(--kx-sage);
+    transform: translate(calc(var(--kx-pill-x) - 50%), -50%);
+    pointer-events: none;
+  }
+  .nav-pill.is-moving { transition: transform 0.38s cubic-bezier(0.3, 1.25, 0.5, 1); }
+  .nav-pill.is-off { opacity: 0; }
+
+  .bottom-nav.has-pill .nav-item svg,
+  .bottom-nav.has-pill .nav-item.active svg,
+  .bottom-nav.has-pill .nav-item:active svg {
+    background: transparent;
+    transition: color 0.25s var(--kx-ease), transform 0.25s var(--kx-ease);
+  }
+  .bottom-nav.has-pill .nav-item:active svg { transform: scale(0.88); }
+
   /* El feed se desplaza por debajo del cristal: sin reserva de espacio en la vista ni en el contenedor */
   #feed-view {
     padding-bottom: 0 !important;
@@ -21863,6 +21889,13 @@ body.plan-editor-open { overflow: hidden; }
   transform: none;
   -webkit-tap-highlight-color: transparent;
 }
+
+@media (min-width: 1025px) {
+  .nav-pill { display: none; }}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-pill.is-moving,
+  .bottom-nav.has-pill .nav-item svg { transition: none !important; }}
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .bottom-nav { background: rgba(247, 246, 240, 0.97); }
