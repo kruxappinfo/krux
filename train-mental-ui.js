@@ -2,7 +2,7 @@
 // Interfaz sobre el catálogo empaquetado (train-mental-data.js): categorías, fichas de lecciones y ejercicios,
 // ejercicios guiados paso a paso y ejercicios mentales dentro de las sesiones (sessions[].mental[], aparte de exercises[]).
 //
-// Solo se activa con KRUX_COACH (desactivado por defecto; ?coach=1 lo enciende en este navegador).
+// Solo se activa con KRUX_COACH (encendido por defecto; ?coach=0 lo apaga en este navegador).
 // El contenido es orientativo y está pendiente de revisión profesional: el aviso se muestra siempre.
 //
 // Persistencia: el catálogo va empaquetado (funciona sin conexión). Lo completado se guarda solo en este dispositivo

@@ -2,8 +2,8 @@
 // Interfaz y persistencia del perfil de entrenamiento (users/{uid}/training_profile/current) y de la evaluación
 // mental inicial (users/{uid}/mental_profile/current). El modelo y la validación viven en train-profile.js.
 //
-// La tarjeta «Para ti», la bienvenida y el menú del perfil solo se activan con KRUX_COACH (desactivado por defecto; ?coach=1 lo enciende en
-// este navegador y ?coach=0 lo apaga). El cuestionario como asistente de «Crear plan» (startAssistant) está disponible siempre.
+// La tarjeta «Para ti», la bienvenida y el menú del perfil dependen de KRUX_COACH: encendido por defecto en web y app desde v417
+// (?coach=0 lo apaga en este navegador y ?coach=1 lo vuelve a encender). El cuestionario como asistente de «Crear plan» (startAssistant) está disponible siempre.
 // No bloquea Entrena: se puede saltar, completar más tarde y editar siempre. Los datos solo los lee su propietario.
 //
 // Persistencia: se guarda cada paso (guardado progresivo). Hay una copia en este dispositivo (localStorage, por usuario)
@@ -17,10 +17,9 @@
   window.KRUX_COACH = (() => {
     try {
       const q = new URLSearchParams(location.search).get('coach');
-      if (q === '1') localStorage.setItem('krux.coach', '1');
-      else if (q === '0') localStorage.removeItem('krux.coach');
-      return q === '1' || (q !== '0' && localStorage.getItem('krux.coach') === '1');
-    } catch (_) { return new URLSearchParams(location.search).get('coach') === '1'; }
+      if (q === '1' || q === '0') localStorage.setItem('krux.coach', q);
+      return localStorage.getItem('krux.coach') !== '0';
+    } catch (_) { return new URLSearchParams(location.search).get('coach') !== '0'; }
   })();
 
   const PR = window.KruxProfile;
