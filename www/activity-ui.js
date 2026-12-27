@@ -422,7 +422,7 @@
   // ══════════════════════════════════════════════════════════════════
   function comfortPanel(items, type, tools = '') {
     const r = Stats.comfortRange(items, { type });
-    const head = panelHead('Rango de comodidad', `<span class="ax-panel-note">${esc(periodTxt())}</span>`) + tools;
+    const head = panelHead('Rango de comodidad', periodSelect()) + tools;
     const boulder = type === 'boulder', unit = n => (boulder ? plural(n, 'bloque', 'bloques') : plural(n, 'vía', 'vías'));
     if (!r.enough) {
       return `<article class="ax-panel">${head}<p class="ax-empty">Encadena al menos ${unit(Stats.MIN_FOR_RANGE)} con grado para ver tu rango. ${r.n ? `Llevas ${r.n} en este periodo.` : 'Aún no hay nada en este periodo.'}</p></article>`;
