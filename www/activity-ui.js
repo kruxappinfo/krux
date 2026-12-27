@@ -487,21 +487,9 @@
     }
   }
 
-  function renderMeters() {
-    const el = $('ax-meters');
-    if (!el) return;
-    const p = S.period;
-    const sel = periodSelect();
-    if (!S.metersReady) {
-      el.innerHTML = `<article class="ax-panel ax-meters">${panelHead('Metros escalados', sel)}<div class="ax-skel" style="height:132px"></div></article>`;
-      return;
-    }
-    const rng = currentRange();
-    const { total, unknown, known } = metersIn(rng);
-    const meters = Math.round(total);
-    const st = milestoneState(meters);
-    const prevR = rng ? metersIn({ from: rng.pf, to: rng.pt }) : { total: 0 };
-
+  // Cifra, ilustración del hito, equivalencia y progreso: igual en Roca y en Global
+  function metersBody({ total, unknown, known, prevTotal }) {
+    const p = S.period, meters = Math.round(total), st = milestoneState(meters);
     let eq;
     if (!known) eq = unknown ? 'Ninguna ascensión de este periodo tiene longitud verificada.' : 'Registra ascensiones para ver tus metros.';
     else if (st.cur) {
@@ -514,13 +502,11 @@
 
     const ref = st.cur || st.next;
     const photo = hitoPhoto(ref);
-    el.innerHTML = `<article class="ax-panel ax-meters">
-      ${panelHead('Metros escalados', sel)}
-      <div class="ax-meters-top">
+    return `<div class="ax-meters-top">
         <div class="ax-meters-body">
           <div class="ax-meters-num">${nf.format(meters)}<span> m</span></div>
           <p class="ax-meters-eq">${eq}</p>
-          ${prevR.total > 0 && known ? trend(delta(total, prevR.total), ` vs ${PREV_TXT[p]}`) : ''}
+          ${prevTotal > 0 && known ? trend(delta(total, prevTotal), ` vs ${PREV_TXT[p]}`) : ''}
         </div>
         ${photo ? `<img class="ax-meters-photo${hitoIsWide(ref) ? '' : ' is-tall'}" src="${photo}" alt="${esc(ref.short)}" width="${hitoIsWide(ref) ? 150 : 84}" height="120" decoding="async">` : ''}
       </div>
@@ -530,7 +516,25 @@
           ${nextTxt ? `<p class="ax-caption">${nextTxt}</p>` : ''}
         </div>
         <button type="button" class="ax-round" data-ax="meters-hitos" aria-label="Ver hitos y marcas de metros">${I.chevron}</button>
-      </div>
+      </div>`;
+  }
+
+  function renderMeters() {
+    const el = $('ax-meters');
+    if (!el) return;
+    const sel = periodSelect();
+    if (!S.metersReady) {
+      el.innerHTML = `<article class="ax-panel ax-meters">${panelHead('Metros escalados', sel)}<div class="ax-skel" style="height:132px"></div></article>`;
+      return;
+    }
+    const rng = currentRange();
+    const { total, unknown, known } = metersIn(rng);
+    const st = milestoneState(Math.round(total));
+    const prevR = rng ? metersIn({ from: rng.pf, to: rng.pt }) : { total: 0 };
+
+    el.innerHTML = `<article class="ax-panel ax-meters">
+      ${panelHead('Metros escalados', sel)}
+      ${metersBody({ total, unknown, known, prevTotal: prevR.total })}
       ${unknown ? `<p class="ax-caption ax-caption--muted">${I.info}<span>${plural(unknown, 'ascensión', 'ascensiones')} sin longitud verificada: cuentan como ascensión pero no suman metros.</span></p>` : ''}
     </article>`;
     celebrate(rng, st);
@@ -1017,18 +1021,18 @@
     const el = $('ax-global-meters');
     if (!el) return;
     const head = panelHead('Metros escalados', periodSelect());
-    if (!S.metersReady) { el.innerHTML = `<article class="ax-panel">${head}<div class="ax-skel" style="height:64px"></div></article>`; return; }
+    if (!S.metersReady) { el.innerHTML = `<article class="ax-panel">${head}<div class="ax-skel" style="height:180px"></div></article>`; return; }
     const of = kind => Stats.meters(pickPeriod(kind).items, it => mOf(S.itemOf.get(it.a)));
     const rock = of('rock'), gym = of('gym');
+    const rng = currentRange(), prev = rng ? metersIn({ from: rng.pf, to: rng.pt }).total : 0;   // en rocódromo no hay longitudes
     const val = m => (m.known ? `${nf.format(m.total)} m` : '—');
     const notes = [
       rock.unknown ? `${plural(rock.unknown, 'vía', 'vías')} de roca sin longitud verificada no ${rock.unknown === 1 ? 'suma' : 'suman'}.` : '',
       gym.unknown ? 'En rocódromo la app no guarda la longitud de las vías.' : '',
-      !rock.known && !rock.unknown && !gym.known && !gym.unknown ? 'Encadena vías con longitud en el mapa para ver tus metros.' : '',
     ].filter(Boolean).join(' ');
     el.innerHTML = `<article class="ax-panel">${head}
-      <div class="ax-gm"><strong class="ax-gm-num">${nf.format(rock.total + gym.total)}<span> m</span></strong>
-        <dl class="ax-gm-split"><div>${ico(SCOPES.rock[1], 18)}<dt>Roca</dt><dd>${val(rock)}</dd></div><div>${ico(SCOPES.gym[1], 18)}<dt>Rocódromo</dt><dd>${val(gym)}</dd></div></dl></div>
+      ${metersBody({ total: rock.total + gym.total, known: rock.known + gym.known, unknown: rock.unknown + gym.unknown, prevTotal: prev })}
+      <dl class="ax-gm-split"><div>${ico(SCOPES.rock[1], 18)}<dt>Roca</dt><dd>${val(rock)}</dd></div><div>${ico(SCOPES.gym[1], 18)}<dt>Rocódromo</dt><dd>${val(gym)}</dd></div></dl>
       ${notes ? `<p class="ax-caption ax-caption--muted"><span>${notes}</span></p>` : ''}
     </article>`;
   }
