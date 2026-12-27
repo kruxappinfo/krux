@@ -20842,7 +20842,7 @@ body.plan-editor-open { overflow: hidden; }
   transform: none;
 }
 
-/* Símbolo de Lumo, sin texto */
+/* Símbolo de Roka, sin texto */
 .feed-wordmark {
   color: var(--kx-forest);
 }
@@ -37305,7 +37305,7 @@ body.session-open #ex-library-modal { z-index: 100020; }
 .kxs-export-row { display: grid; margin: 0 0 16px; }
 .kxs-export-text { box-sizing: border-box; width: 100%; margin: 8px 0; padding: 12px; border: 1px solid var(--kx-line); border-radius: var(--kx-radius-sm); background: var(--kx-stone-card); color: var(--kx-ink); font: 12px/1.5 ui-monospace, Menlo, monospace; resize: vertical; }
 
-/* Logotipo Lumo: mayúsculas muy espaciadas */
+/* Logotipo Roka: mayúsculas muy espaciadas */
 #activity-view .ax-wordmark { text-transform: uppercase; letter-spacing: 0.32em; }
 
 /* ====================================================================
