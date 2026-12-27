@@ -507,6 +507,10 @@
       ? `<strong>${Math.round(st.pct)}%</strong> hacia ${esc(st.next.name)} · faltan ${nf.format(st.missing)} m`
       : (known ? 'Has superado todos los hitos' : '');
 
+    const hitosBtn = `<button type="button" class="ax-round" data-ax="meters-hitos" data-block="${block}" aria-label="Ver hitos y marcas de metros">${I.chevron}</button>`;
+    // Sin metros no hay hito que ilustrar: solo la cifra, el motivo y el acceso a los hitos
+    if (!known) return `<div class="ax-meters-top is-empty"><div class="ax-meters-num">0<span> m</span></div>${hitosBtn}<p class="ax-meters-eq">${eq}</p></div>`;
+
     const ref = st.cur || st.next;
     const photo = hitoPhoto(ref);
     return `<div class="ax-meters-top">
@@ -522,7 +526,7 @@
           ${known && st.next ? `<div class="ax-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(st.pct)}" aria-label="Progreso hacia ${esc(st.next.short)}"><i style="width:${st.pct.toFixed(1)}%"></i></div>` : ''}
           ${nextTxt ? `<p class="ax-caption">${nextTxt}</p>` : ''}
         </div>
-        <button type="button" class="ax-round" data-ax="meters-hitos" data-block="${block}" aria-label="Ver hitos y marcas de metros">${I.chevron}</button>
+        ${hitosBtn}
       </div>`;
   }
 
@@ -995,7 +999,7 @@
     const rock = pickPeriod('rock', 'global-summary'), gym = pickPeriod('gym', 'global-summary'), items = [...rock.items, ...gym.items], groups = [...rock.groups, ...gym.groups];
     const routes = items.filter(i => i.type === 'route'), sent = t => items.filter(i => i.send && i.type === t).length;
     const max = Stats.maxGrade(items), maxR = Stats.maxGrade(rock.items), maxG = Stats.maxGrade(gym.items);
-    const from = [maxR === max ? 'Roca' : '', maxG === max ? 'Rocódromo' : ''].filter(Boolean).join(' y ');
+    const from = !max ? '' : [maxR === max ? 'Roca' : '', maxG === max ? 'Rocódromo' : ''].filter(Boolean).join(' y ');
     const flash = Stats.flashRate(items).pct;
     const days = g => Stats.activeDays(g).size;
     const boulders = sent('boulder'), untyped = sent('unknown');
