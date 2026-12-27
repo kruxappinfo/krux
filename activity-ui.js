@@ -162,7 +162,8 @@
 
   const PERIOD_TXT = { week: 'Esta semana', month: 'Este mes', year: 'Este año', todo: 'Todo', custom: 'Personalizado' };
   const PREV_TXT = { week: 'semana anterior', month: 'mes anterior', year: 'año anterior', custom: 'periodo anterior' };
-  const customTxt = c => (c ? `${fmtDay(c.from)} – ${fmtDay(c.to)}` : 'Personalizado');
+  const shortDay = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+  const customTxt = c => (c ? `${shortDay(c.from)} - ${shortDay(c.to)}` : 'Personalizado');
 
   function delta(cur, prev) {
     if (!prev) return null;

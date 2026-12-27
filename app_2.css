@@ -37486,3 +37486,13 @@ body.session-open #ex-library-modal { z-index: 100020; }
 #activity-view #kxb-all .kxb-mini { flex: none; }
 @media (max-width: 359px) {
   #activity-view .kxb-panel-head { flex-wrap: wrap; }}
+
+/* Rango de comodidad: título y periodo siempre en la misma línea */
+#activity-view :is(#ax-comfort, #ax-gym-comfort) .ax-panel-head { gap: 8px; }
+#activity-view :is(#ax-comfort, #ax-gym-comfort) .ax-panel-head .ax-h2 { white-space: nowrap; }
+@media (max-width: 389px) {
+  #activity-view :is(#ax-comfort, #ax-gym-comfort) .ax-panel-head .ax-h2 { font-size: 1.0625rem; }
+  #activity-view :is(#ax-comfort, #ax-gym-comfort) .ax-select select { padding-right: 18px; font-size: var(--kx-fs-caption); }}
+@media (max-width: 359px) {
+  #activity-view :is(#ax-comfort, #ax-gym-comfort) .ax-panel-head .ax-h2 { font-size: 0.9375rem; }
+  #activity-view :is(#ax-comfort, #ax-gym-comfort) .ax-select select { font-size: 0.75rem; }}
