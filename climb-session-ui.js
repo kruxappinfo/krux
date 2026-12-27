@@ -32,15 +32,15 @@ function kxsGpsNoteText() {
   const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.BackgroundGeolocation);
   const android = native && cap.getPlatform && cap.getPlatform() === 'android';
   return native
-    ? `Al iniciar, KRUX te pedirá permiso de ubicación. Sigue registrando el recorrido con el móvil bloqueado hasta que pauses o finalices la sesión${android ? ' (verás una notificación mientras graba)' : ''}. Si lo deniegas, la sesión sigue igual con cronómetro y vías.`
-    : 'Al iniciar, KRUX te pedirá permiso de ubicación. En el navegador solo registra con la app abierta: con la pantalla bloqueada el recorrido sale en línea recta. Si lo deniegas, la sesión sigue igual con cronómetro y vías.';
+    ? `Al iniciar, Lumo te pedirá permiso de ubicación. Sigue registrando el recorrido con el móvil bloqueado hasta que pauses o finalices la sesión${android ? ' (verás una notificación mientras graba)' : ''}. Si lo deniegas, la sesión sigue igual con cronómetro y vías.`
+    : 'Al iniciar, Lumo te pedirá permiso de ubicación. En el navegador solo registra con la app abierta: con la pantalla bloqueada el recorrido sale en línea recta. Si lo deniegas, la sesión sigue igual con cronómetro y vías.';
 }
 
 // Comparte el texto como archivo (hoja del sistema en el móvil) o lo descarga
 async function kxsShareText(text, filename) {
   const cap = window.Capacitor;
   const P = cap && cap.isNativePlatform && cap.isNativePlatform() ? cap.Plugins || {} : {};
-  const title = 'Mi entrenamiento en KRUX';
+  const title = 'Mi entrenamiento en Lumo';
   const cancelled = (e) => e && (e.name === 'AbortError' || /cancel/i.test(e.message || ''));
   try {
     if (P.Filesystem && P.Share) {
@@ -968,7 +968,7 @@ const KruxSessionUI = (() => {
     },
     async 'export-file'() {
       try {
-        const r = await kxsShareText(ctx.text, `krux-entrenamiento-${kxLocalISODate(new Date())}.txt`);
+        const r = await kxsShareText(ctx.text, `lumo-entrenamiento-${kxLocalISODate(new Date())}.txt`);
         if (r === 'saved') toast('Archivo descargado', 'success');
       } catch (e) {
         console.warn('[sesión] exportar:', e);
@@ -1018,7 +1018,7 @@ const KruxSessionUI = (() => {
       if (!ctx.canvas || btn.getAttribute('aria-busy') === 'true') return;
       btn.setAttribute('aria-busy', 'true');
       try {
-        const name = `krux-sesion-${kxsDate(ctx.item.session.startedAt).replace(/\s+/g, '-')}${ctx.transparent ? '-transparente' : ''}.png`;
+        const name = `lumo-sesion-${kxsDate(ctx.item.session.startedAt).replace(/\s+/g, '-')}${ctx.transparent ? '-transparente' : ''}.png`;
         const r = await KruxSessionShare.shareImage(ctx.canvas, { filename: name });
         if (r === 'saved') toast('Imagen guardada. Súbela a tu historia de Instagram desde la galería.', 'success');
       } catch (e) { toast('No se pudo preparar la imagen', 'error'); }

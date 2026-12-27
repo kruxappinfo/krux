@@ -20728,8 +20728,8 @@ body.plan-editor-open { overflow: hidden; }
   --kx-heart: var(--kx-coral-ink);
   --kx-accent: var(--kx-coral);
 
-  /* Tipografía: Manrope (Inter y la del sistema como respaldo) */
-  --kx-font: 'Manrope', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Tipografía: Inter (Inter y la del sistema como respaldo) */
+  --kx-font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --kx-fs-display: 1.5rem;     /* marca y títulos de hoja */
   --kx-fs-title: 1.25rem;      /* encabezados */
   --kx-fs-lead: 1.0625rem;     /* texto principal y nombres */
@@ -20775,7 +20775,12 @@ body.plan-editor-open { overflow: hidden; }
   --kx-dur: 250ms;             /* cambios de estado y selección */
   --kx-dur-slow: 400ms;        /* hojas y paneles */
   --kx-nav-h: 64px;
+  /* Barra flotante a 22 px del borde; en iPhone entra en el área segura (34 - 12 = 22) */
+  --kx-nav-bottom: max(22px, calc(env(safe-area-inset-bottom, 0px) - 12px));
 }
+
+/* Android: el área segura son los botones del sistema, así que se suma entera */
+.platform-android { --kx-nav-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
 
 /* ---------- Navegador: selección y barras de la vista del feed ---------- */
 :is(#feed-view, #view-post-modal, #create-post-modal, #chat-modal) ::selection {
@@ -20837,15 +20842,11 @@ body.plan-editor-open { overflow: hidden; }
   transform: none;
 }
 
+/* Símbolo de Lumo, sin texto */
 .feed-wordmark {
-  display: block;
-  font-family: var(--kx-font);
-  font-size: 1.5rem;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0.16em;
   color: var(--kx-forest);
 }
+.feed-wordmark svg { display: block; height: 1.75rem; width: auto; }
 
 #feed-view .feed-actions {
   gap: 0;
@@ -21744,14 +21745,14 @@ body.plan-editor-open { overflow: hidden; }
 /* ====================================================================
    NAVEGACIÓN INFERIOR — cristal flotante (móvil y tablet)
    Piedra clara translúcida; la sección activa se marca con una cápsula
-   verde tras el icono y la etiqueta en verde bosque.
+   verde tras el icono, en verde bosque. Sin texto visible.
    ==================================================================== */
 @media (max-width: 1024px) {
   .bottom-nav,
   body.map-active .bottom-nav {
-    left: 12px !important;
-    right: 12px !important;
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 22px !important;
+    right: 22px !important;
+    bottom: var(--kx-nav-bottom) !important;
     width: auto !important;
     max-width: 560px !important;
     min-height: var(--kx-nav-h) !important;
@@ -21777,19 +21778,23 @@ body.plan-editor-open { overflow: hidden; }
     background: transparent !important;
   }
 
+  /* Barra solo con iconos: el nombre queda oculto a la vista, pero lo lee el lector de pantalla */
   .bottom-nav .nav-item span {
-    font-size: 0.6875rem !important;
-    font-weight: 500 !important;
-    line-height: 1.2;
-    letter-spacing: 0.01em;
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
   }
 
   /* El icono lleva su propia cápsula (transparente salvo en la sección activa) */
   .bottom-nav .nav-item svg {
     box-sizing: content-box;
-    width: 21px !important;
-    height: 21px !important;
-    padding: 4px clamp(7px, 4.4vw - 2px, 17px);
+    width: 25px !important;
+    height: 25px !important;
+    padding: 8px clamp(7px, 4.4vw - 2px, 17px);
+    overflow: visible;   /* sin esto, el redondeo de la cápsula recorta las esquinas del icono */
     border-radius: 999px;
     stroke: currentColor !important;
     stroke-width: 1.75px !important;
@@ -21811,7 +21816,7 @@ body.plan-editor-open { overflow: hidden; }
   }
 
   .bottom-nav .nav-item:active svg {
-    background: rgba(32, 41, 35, 0.06);
+    background: var(--kx-sage);
   }
 
   .bottom-nav .nav-item.active,
@@ -21820,15 +21825,37 @@ body.plan-editor-open { overflow: hidden; }
     color: var(--kx-forest) !important;
   }
 
-  .bottom-nav .nav-item.active span {
-    font-weight: 700 !important;
-  }
-
   .bottom-nav .nav-item.active svg {
     background: var(--kx-sage);
     stroke: currentColor !important;
     stroke-width: 2px !important;
   }
+
+  /* Cápsula única que se desliza entre secciones (nav-scroll.js); sin JS, cada icono lleva la suya.
+     Mide lo mismo que el icono con su relleno */
+  .nav-pill {
+    --kx-pill-x: 0px;   /* centro de la sección activa; lo pone nav-scroll.js */
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    left: 0;
+    width: calc(25px + 2 * clamp(7px, 4.4vw - 2px, 17px));
+    height: 41px;
+    border-radius: 999px;
+    background: var(--kx-sage);
+    transform: translate(calc(var(--kx-pill-x) - 50%), -50%);
+    pointer-events: none;
+  }
+  .nav-pill.is-moving { transition: transform 0.38s cubic-bezier(0.3, 1.25, 0.5, 1); }
+  .nav-pill.is-off { opacity: 0; }
+
+  .bottom-nav.has-pill .nav-item svg,
+  .bottom-nav.has-pill .nav-item.active svg,
+  .bottom-nav.has-pill .nav-item:active svg {
+    background: transparent;
+    transition: color 0.25s var(--kx-ease), transform 0.25s var(--kx-ease);
+  }
+  .bottom-nav.has-pill .nav-item:active svg { transform: scale(0.88); }
 
   /* El feed se desplaza por debajo del cristal: sin reserva de espacio en la vista ni en el contenedor */
   #feed-view {
@@ -21839,14 +21866,36 @@ body.plan-editor-open { overflow: hidden; }
   body.feed-active #app {
     padding-bottom: 0 !important;
     background: var(--kx-bg);
+  }
+
+  /* Igual en Perfil, Actividad y Entrena: la reserva de .content dejaba una franja blanca tras la
+     barra. El hueco final va dentro de cada zona de scroll */
+  .content:has(> :is(#profile-view, #activity-view, #train-view).active) {
+    padding-bottom: 0 !important;
+    background: var(--kx-bg);
+  }
+  #profile-view { padding-bottom: 0 !important; }
+  #activity-view,
+  #train-view:not(.cxh-on) {
+    padding-bottom: calc(var(--kx-nav-h) + var(--kx-nav-bottom) + 12px) !important;
   }}
 
 /* Al tocar una sección no se dibuja el anillo de foco antiguo (se veía como un segundo selector
-   alrededor de la cápsula); el foco de teclado conserva su contorno */
-.bottom-nav .nav-item:focus,
-.bottom-nav .nav-item:focus-visible {
+   alrededor de la cápsula); el foco de teclado conserva su contorno. Tampoco la sombra ni la
+   elevación del button:hover global, que en táctil se queda puesta tras el toque */
+.bottom-nav .nav-item,
+.bottom-nav .nav-item:is(:hover, :active, :focus, :focus-visible) {
   box-shadow: none;
+  transform: none;
+  -webkit-tap-highlight-color: transparent;
 }
+
+@media (min-width: 1025px) {
+  .nav-pill { display: none; }}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-pill.is-moving,
+  .bottom-nav.has-pill .nav-item svg { transition: none !important; }}
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .bottom-nav { background: rgba(247, 246, 240, 0.97); }
@@ -26678,7 +26727,7 @@ body.kx-sheet-open #feed-view .feed-container {
 
 
 /* Pulsar el logo: sube el feed y el logo da un pequeño salto */
-.feed-wordmark { cursor: pointer; -webkit-tap-highlight-color: transparent; display: inline-block; }
+.feed-wordmark { cursor: pointer; -webkit-tap-highlight-color: transparent; display: inline-flex; align-items: center; min-height: 44px; }
 .feed-wordmark.is-tapped { animation: kxLogoHop .5s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes kxLogoHop {
   0% { transform: translateY(0) scale(1); }
@@ -30126,7 +30175,7 @@ body.map-active {
   --map-ctrl: 44px;
   --map-r: 14px;
   --map-top: calc(env(safe-area-inset-top, 0px) + 12px);
-  --map-bottom: calc(env(safe-area-inset-bottom, 0px) + 86px);   /* 12 px por encima de la navegación flotante */
+  --map-bottom: calc(var(--kx-nav-bottom) + var(--kx-nav-h) + 12px);   /* 12 px por encima de la navegación flotante */
 }
 
 @media (min-width: 1025px) {
@@ -31028,10 +31077,12 @@ body.map-active #map-view .legend-panel .lp-pane {
 
 /* La hoja ocupa la parte baja: la navegación inferior se retira mientras está abierta */
 @media (max-width: 1024px) {
-  .bottom-nav { transition: transform 0.3s var(--kx-ease), opacity 0.2s ease; }
+  .bottom-nav { transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease; }
+  /* Encogida al bajar por la sección (nav-scroll.js) */
+  body:not(.kx-map-sheet-open) .bottom-nav.is-compact { transform: scale(0.84) !important; }
   body.kx-map-sheet-open .bottom-nav,
   body.kx-map-sheet-open.map-active .bottom-nav {
-    transform: translateY(calc(100% + 24px + env(safe-area-inset-bottom, 0px))) !important;
+    transform: translateY(calc(100% + 16px + var(--kx-nav-bottom))) !important;
     opacity: 0;
     pointer-events: none;
   }}
@@ -33860,7 +33911,7 @@ body.kx-forecast-open #school-bottom-sheet .kx-msheet-body { overflow: hidden; t
   background: var(--kx-surface);
   box-shadow: var(--kx-shadow-pop);
   color: var(--kx-granite);
-  font-family: var(--kx-font, 'Manrope', sans-serif);
+  font-family: var(--kx-font, 'Inter', sans-serif);
   overflow: hidden;
   transform-origin: bottom right;
   animation: dev-pop-in var(--kx-dur-fast) var(--kx-ease);
@@ -34037,7 +34088,7 @@ body.kx-forecast-open #school-bottom-sheet .kx-msheet-body { overflow: hidden; t
   background: var(--kx-surface);
   box-shadow: var(--kx-shadow-pop);
   color: var(--kx-granite);
-  font-family: var(--kx-font, 'Manrope', sans-serif);
+  font-family: var(--kx-font, 'Inter', sans-serif);
   animation: dev-pop-in var(--kx-dur-fast) var(--kx-ease);
 }
 
@@ -34099,7 +34150,7 @@ body.kx-forecast-open #school-bottom-sheet .kx-msheet-body { overflow: hidden; t
   background: var(--kx-sage-soft);
   color: var(--kx-forest);
   font: inherit;
-  font-family: var(--kx-font, 'Manrope', sans-serif);
+  font-family: var(--kx-font, 'Inter', sans-serif);
   font-size: var(--kx-fs-meta);
   font-weight: 700;
   cursor: pointer;
@@ -34163,7 +34214,7 @@ body.kx-forecast-open #school-bottom-sheet .kx-msheet-body { overflow: hidden; t
   align-items: flex-end;
   justify-content: center;
   background: var(--kx-scrim);
-  font-family: var(--kx-font, 'Manrope', sans-serif);
+  font-family: var(--kx-font, 'Inter', sans-serif);
   animation: dev-fade-in var(--kx-dur-fast) var(--kx-ease);
 }
 
@@ -34534,6 +34585,7 @@ body.kx-forecast-open #school-bottom-sheet .kx-msheet-body { overflow: hidden; t
 
 #profile-view .profile-scroll-container {
   max-width: 640px;
+  flex-shrink: 0;   /* si encoge, el relleno final se pierde y la última publicación queda bajo la barra */
   padding: 0 20px calc(var(--kx-nav-h) + 40px + env(safe-area-inset-bottom, 0px));
   background: transparent;
 }
@@ -37252,3 +37304,181 @@ body.session-open #ex-library-modal { z-index: 100020; }
 .ax-sheet-overlay .ax-asc-note { margin: 4px 0 0; font-size: var(--kx-fs-meta); line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
 .kxs-export-row { display: grid; margin: 0 0 16px; }
 .kxs-export-text { box-sizing: border-box; width: 100%; margin: 8px 0; padding: 12px; border: 1px solid var(--kx-line); border-radius: var(--kx-radius-sm); background: var(--kx-stone-card); color: var(--kx-ink); font: 12px/1.5 ui-monospace, Menlo, monospace; resize: vertical; }
+
+/* Logotipo Lumo: mayúsculas muy espaciadas */
+#activity-view .ax-wordmark { text-transform: uppercase; letter-spacing: 0.32em; }
+
+/* ====================================================================
+   ACTIVIDAD · SELECTOR DE VISTA, PERIODO COMPARTIDO Y CALENDARIO COMÚN (dic-2026)
+   Global / Roca / Rocódromo: qué contenido se ve depende solo de data-ax-scope (activity-ui.js)
+   ==================================================================== */
+#activity-view .ax-legacy { display: none !important; }
+#activity-view[data-ax-scope="global"] :is(#content-roca, #content-rocodromo),
+#activity-view[data-ax-scope="rock"] :is(#content-global, #content-rocodromo),
+#activity-view[data-ax-scope="gym"] :is(#content-global, #content-roca),
+#activity-view:not([data-ax-scope="gym"]) .ax-only-gym { display: none !important; }
+#activity-view[data-ax-scope="rock"] #content-roca,
+#activity-view[data-ax-scope="gym"] #content-rocodromo { display: block !important; }
+
+#activity-view .activity-scroll-container { padding-left: 16px; padding-right: 16px; }
+#activity-view .ax-header { margin: 0 -16px 10px; padding-left: 16px; padding-right: 16px; }
+#activity-view .ax-header-row { align-items: center; }
+
+/* Selector: el desplegable nativo ocupa toda la píldora, invisible, sobre su aspecto */
+#activity-view .ax-scope { position: relative; display: block; margin: 0; }
+#activity-view .ax-scope-face {
+  display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 16px;
+  border-radius: 999px; background: var(--kx-forest); color: #fff; font-size: var(--kx-fs-body); font-weight: 700;
+}
+#activity-view .ax-scope-face > span { display: inline-flex; }
+#activity-view .ax-scope select {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
+  appearance: none; -webkit-appearance: none; font-size: 1rem;
+}
+#activity-view .ax-scope:active .ax-scope-face { background: var(--kx-primary-pressed); }
+#activity-view .ax-scope:has(select:focus-visible) .ax-scope-face { outline: 2px solid var(--ax-green); outline-offset: 2px; }
+
+/* Bloques como tarjetas */
+#activity-view .ax-panel,
+#activity-view #ax-project + .ax-sec .ax-panel,
+#activity-view #ax-project > .ax-panel,
+#activity-view #content-rocodromo > .ax-sec:first-child .ax-panel {
+  margin: 0 0 12px; padding: 16px; border: 1px solid var(--ax-line); border-radius: 20px; background: rgba(255, 255, 255, 0.45);
+}
+#activity-view .ax-panel-head { margin-bottom: 12px; }
+#activity-view .ax-panel-head .ax-h2 { min-width: 0; font-size: 1.1875rem; }
+#activity-view .ax-metric { padding: 2px 8px; }
+#activity-view .ax-metric-val { font-size: 1.75rem; }
+
+/* Calendario */
+#activity-view .ax-cons .ax-panel-head { margin-bottom: 4px; }
+#activity-view .ax-cons .ax-seg { margin: 0; }
+#activity-view .ax-cons-nav { display: flex; align-items: center; justify-content: space-between; margin: 0 -8px 2px; }
+#activity-view .ax-cons-nav h3 { margin: 0; font-size: 1.0625rem; font-weight: 700; color: var(--ax-ink); }
+#activity-view .ax-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+#activity-view .ax-days--head { margin-bottom: 4px; }
+#activity-view .ax-days--head span { text-align: center; font-size: var(--kx-fs-caption); font-weight: 500; color: var(--kx-ink-3); }
+#activity-view .ax-day {
+  display: grid; place-items: center; min-width: 0; height: 40px; border-radius: 12px;
+  font-size: var(--kx-fs-meta); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ax-ink); background: #ECEDE6;
+}
+#activity-view .ax-day.is-void { background: transparent; }
+#activity-view .ax-day.is-future { background: transparent; color: var(--kx-ink-3); font-weight: 500; }
+#activity-view button.ax-day { cursor: pointer; position: relative; }
+#activity-view button.ax-day::after { content: ''; position: absolute; inset: -2px; }   /* zona táctil de 44 px de alto */
+/* El hover global del botón (fondo blanco) se queda pegado al tocar: el color del día se mantiene */
+#activity-view button.ax-day.lv-0:is(:hover, :focus, :active) { background: #ECEDE6; }
+#activity-view button.ax-day.lv-1, #activity-view button.ax-day.lv-1:is(:hover, :focus, :active) { background: #CFE3D6; }
+#activity-view button.ax-day.lv-2, #activity-view button.ax-day.lv-2:is(:hover, :focus, :active) { background: #8DBBA1; }
+#activity-view button.ax-day.lv-3, #activity-view button.ax-day.lv-3:is(:hover, :focus, :active) { background: #3F8268; color: #fff; }
+#activity-view button.ax-day.lv-4, #activity-view button.ax-day.lv-4:is(:hover, :focus, :active) { background: var(--ax-deep); color: #fff; }
+#activity-view button.ax-day.is-today { box-shadow: inset 0 0 0 1.5px var(--ax-deep); }
+#activity-view button:is(.ax-day, .ax-hm-cell).is-sel { outline: 2px solid var(--ax-deep); outline-offset: 2px; }
+#activity-view .ax-cons .ax-hm { margin-top: 6px; }
+#activity-view .ax-cons .ax-hm-foot { color: var(--kx-ink-3); }
+.ax-sheet-overlay .ax-day-sess .ax-sess { margin-bottom: 4px; }
+#activity-view .ax-cons .ax-hm-legend { gap: 2px; }
+#activity-view .ax-cons .ax-hm-legend span { margin: 0 3px 0 0; }
+#activity-view .ax-cons .ax-hm-legend span:last-child { margin: 0 0 0 3px; }
+#activity-view :is(#ax-global-summary, #ax-perf) .ax-metrics { grid-template-columns: 1.25fr 1fr 1fr 1fr; }
+#activity-view #ax-gym-live { margin-bottom: 12px; }
+@media (max-width: 359px) {
+  #activity-view .ax-panel-head .ax-h2 { font-size: 1.125rem; }
+  #activity-view :is(#ax-global-summary, #ax-perf) .ax-metrics { grid-template-columns: 1fr 1fr; }}
+
+/* ====================================================================
+   ACTIVIDAD · ROCA Y LISTADO COMPLETO DE SESIONES (dic-2026)
+   ==================================================================== */
+#activity-view .ax-panel-note { flex: none; font-size: var(--kx-fs-caption); color: var(--kx-ink-3); }
+#activity-view .ax-link { gap: 4px; }
+#activity-view .ax-link[aria-expanded="true"] svg { transform: rotate(180deg); }
+#activity-view .ax-caption--muted { color: var(--kx-ink-3); }
+
+/* Desplegable como píldora (filtros) */
+#activity-view .ax-select--pill select { height: 36px; padding: 0 32px 0 14px; border-radius: 999px; background: #ECEDE6; font-size: var(--kx-fs-caption); font-weight: 600; text-align: left; }
+#activity-view .ax-select--pill svg { right: 12px; }
+
+/* Rango de comodidad */
+#activity-view .ax-cft { display: flex; align-items: center; gap: 0; padding: 4px 0 2px; }
+#activity-view .ax-cft small { font-size: var(--kx-fs-caption); font-weight: 500; line-height: 1.2; color: var(--kx-ink-3); }
+#activity-view .ax-cft b { font-size: 1.0625rem; font-weight: 700; line-height: 1.2; color: var(--ax-ink); }
+#activity-view .ax-cft-end { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 60px; height: 60px; border: 1.5px solid var(--ax-deep); border-radius: 50%; }
+#activity-view .ax-cft-mid { position: relative; flex: 1; min-width: 0; height: 60px; }
+#activity-view .ax-cft-qs { position: absolute; left: 14%; right: 14%; bottom: calc(50% + 10px); display: flex; justify-content: space-between; }
+#activity-view .ax-cft-q { display: flex; flex-direction: column; align-items: center; width: 0; white-space: nowrap; }
+#activity-view .ax-cft-line { position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px dashed rgba(32, 43, 39, 0.35); }
+#activity-view .ax-cft-line::before { content: ''; position: absolute; left: 14%; right: 14%; top: -6px; height: 10px; border-radius: 999px; background: #A9CDB8; }
+#activity-view .ax-cft-line i { position: absolute; left: 50%; top: -9px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--ax-deep); }
+#activity-view #ax-comfort .ax-panel-head { margin-bottom: 20px; }
+
+/* Pirámide */
+#activity-view #ax-pyramid .ax-seg--chips { margin: 0 -4px 8px; }
+#activity-view #ax-pyramid .ax-seg--chips .ax-seg-btn { padding: 0 11px; }
+#activity-view .ax-pyr-hint { margin: 0 0 8px; }
+#activity-view .ax-pyr-foot { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--ax-line); }
+
+/* Sesión en una fila: foto o fecha, lugar y resumen */
+#activity-view .ax-sess--row { gap: 12px; padding: 10px 0; }
+#activity-view .ax-sess--row .ax-thumb { flex: none; width: 60px; height: 60px; border-radius: 14px; }
+#activity-view .ax-sess--row strong { font-size: 1.0625rem; line-height: 1.25; }
+#activity-view .ax-sess-meta { font-size: var(--kx-fs-meta); line-height: 1.35; color: var(--kx-ink-3); }
+#activity-view .ax-sess-mood { flex: none; display: grid; color: var(--ax-deep); }
+#activity-view #ax-last-rock .ax-panel-head { margin-bottom: 4px; }
+
+/* Listado completo: ocupa la vista mientras está abierto */
+#activity-view[data-ax-page] .activity-scroll-container { display: none; }
+#activity-view .ax-page { max-width: 640px; margin: 0 auto; padding: 0 16px 28px; box-sizing: border-box; }
+#activity-view .ax-page-head { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 4px; margin: 0 -16px 8px; padding: max(8px, env(safe-area-inset-top, 0px)) 16px 8px 6px; background: rgba(245, 245, 239, 0.9); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+#activity-view .ax-page-head h1 { margin: 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; color: var(--ax-ink); outline: none; }
+#activity-view .ax-page .ax-mood { background: var(--kx-sage-soft); }
+#activity-view .ax-page .ax-mood-head h3 { font-size: 1.25rem; font-weight: 800; }
+#activity-view .ax-page-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
+#activity-view .ax-page-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+@media (max-width: 359px) {
+  #activity-view .ax-cft-end { width: 52px; height: 52px; }
+  #activity-view .ax-cft b { font-size: 0.9375rem; }}
+/* Evolución: dentro de la tarjeta hay menos ancho y las 12 columnas no se encogían */
+#activity-view .ax-chart { grid-template-columns: auto minmax(0, 1fr); }
+#activity-view .ax-chart-bars { gap: clamp(2px, 1.2vw, 6px); }
+#activity-view .ax-chart-bars .ax-col { min-width: 0; }
+#activity-view .ax-chart-x { gap: 2px; min-width: 0; }
+@media (max-width: 389px) {
+  #activity-view .ax-chart-x span { font-size: 0.5625rem; }
+  #activity-view #ax-evolution .ax-seg-btn { padding: 0 8px; }}
+#activity-view .ax-kv-list > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+#activity-view #ax-pyramid .ax-seg--chips { padding: 4px; }
+
+/* ====================================================================
+   ACTIVIDAD · ROCÓDROMO (dic-2026)
+   ==================================================================== */
+#activity-view .ax-more-bar { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; margin-top: 16px; padding: 0 14px; border-radius: 12px; background: #ECEDE6; color: var(--ax-ink); font-size: var(--kx-fs-meta); font-weight: 600; cursor: pointer; }
+#activity-view .ax-more-bar:is(:hover, :focus, :active) { background: #E4E6DD; }
+#activity-view .ax-more-bar[aria-expanded="true"] svg { transform: rotate(180deg); }
+#activity-view .ax-more-bar + .ax-kv-list { margin-top: 6px; }
+#activity-view .ax-more-bar + .ax-kv-list > div:nth-child(-n+2) { border-top: 0; }
+#activity-view :is(#ax-gym-comfort, #ax-gym-pyramid) .ax-seg:not(.ax-seg--chips) { margin-bottom: 12px; }
+#activity-view #ax-gym-comfort .ax-panel-head { margin-bottom: 10px; }
+#activity-view #ax-gym-comfort .ax-cft { padding-top: 12px; }
+#activity-view #ax-gym-pyramid .ax-seg--chips { margin: 0 -4px 8px; padding: 4px; }
+#activity-view #ax-gym-pyramid .ax-seg--chips .ax-seg-btn { padding: 0 11px; }
+/* El título recibe el foco al abrir el listado (lectores de pantalla): no es un control, sin contorno */
+#activity-view .ax-page-head h1:focus-visible { outline: none; }
+#activity-view .ax-kv-more dd { white-space: nowrap; overflow-wrap: normal; }
+
+/* ====================================================================
+   ACTIVIDAD · GLOBAL (dic-2026)
+   ==================================================================== */
+#activity-view .ax-gm { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+#activity-view .ax-gm-num { flex: none; font-size: 2.5rem; line-height: 1; font-weight: 800; letter-spacing: -0.04em; color: var(--ax-deep); font-variant-numeric: tabular-nums; }
+#activity-view .ax-gm-num span { font-size: 1.25rem; font-weight: 700; letter-spacing: 0; }
+#activity-view .ax-gm-split { flex: 0 1 190px; min-width: 0; display: grid; gap: 8px; margin: 0; padding-left: 16px; border-left: 1px solid var(--ax-line); }
+#activity-view .ax-gm-split > div { display: flex; align-items: center; gap: 8px; }
+#activity-view .ax-gm-split svg { flex: none; color: var(--kx-ink-3); }
+#activity-view .ax-gm-split dt { flex: 1; font-size: var(--kx-fs-meta); color: var(--kx-ink-3); }
+#activity-view .ax-gm-split dd { margin: 0; font-size: var(--kx-fs-meta); font-weight: 700; white-space: nowrap; }
+#activity-view #ax-global-summary .ax-metrics { grid-template-columns: 1.3fr 1.1fr 0.9fr 0.8fr; }
+#activity-view .ax-page > .ax-seg { margin: 16px 0 0; }
+@media (max-width: 359px) {
+  #activity-view #ax-global-summary .ax-metrics { grid-template-columns: 1fr 1fr; }
+  #activity-view .ax-gm { flex-wrap: wrap; }
+  #activity-view .ax-gm-split { flex: 1 1 100%; padding: 0; border: 0; }}

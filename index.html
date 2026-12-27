@@ -7,7 +7,7 @@
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#F7F6F0" />
   <meta name="color-scheme" content="light" />
-  <title>KRUX</title>
+  <title>Lumo</title>
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png">
@@ -19,8 +19,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="KRUX">
-  <meta name="application-name" content="KRUX">
+  <meta name="apple-mobile-web-app-title" content="Lumo">
+  <meta name="application-name" content="Lumo">
   <meta name="msapplication-TileColor" content="#6366f1">
   <meta name="msapplication-config" content="browserconfig.xml">
 
@@ -60,15 +60,15 @@
   <!-- Librerías servidas desde la propia app (vendor/): así la app arranca también sin conexión -->
   <link href="./vendor/maplibre-gl-4.1.0/maplibre-gl.css" rel="stylesheet" />
 
-  <!-- Google Fonts - Manrope (principal) e Inter (respaldo), con display swap -->
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Google Fonts - Inter (principal) e Inter (respaldo), con display swap -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <!-- CSS with cache busting -->
-  <link rel="stylesheet" href="./app_2.css?v=311" />
+  <link rel="stylesheet" href="./app_2.css?v=319" />
 
   <!-- Capacitor - debe cargarse primero para detectar plataforma -->
 
-  <script src="./capacitor-init.js"></script>
+  <script src="./capacitor-init.js?v=6"></script>
   <script src="./activity-heatmap.js"></script>
   <script src="./seed-gym-data.js"></script><!-- DEV ONLY: quitar antes de producción -->
 
@@ -93,24 +93,24 @@
   <!-- Fallos en los móviles de los usuarios → client_errors (sin datos personales) -->
   <script defer src="./error-log.js?v=1"></script>
 
-  <script defer src="./usernames.js?v=3"></script>
-  <script defer src="./auth.js?v=10"></script>
+  <script defer src="./usernames.js?v=4"></script>
+  <script defer src="./auth.js?v=11"></script>
 
   <!-- Escuelas descargadas y lecturas sin conexión (antes que quien las usa) -->
   <script defer src="./offline-packs.js?v=6"></script>
 
   <script defer src="./user-features.js?v=29"></script>
   <script defer src="./ascent-partners.js?v=3"></script>
-  <script defer src="./push.js?v=2"></script>
+  <script defer src="./push.js?v=3"></script>
 
   <script defer src="./route-photos.js?v=3"></script>
 
   <script defer src="./maplibre-config.js?v=15"></script>
 
-  <script defer src="./map-ui.js?v=25"></script>
-  <script defer src="./climb-session.js?v=9"></script>
-  <script defer src="./climb-session-ui.js?v=16"></script>
-  <script defer src="./climb-session-share.js?v=4"></script>
+  <script defer src="./map-ui.js?v=26"></script>
+  <script defer src="./climb-session.js?v=10"></script>
+  <script defer src="./climb-session-ui.js?v=17"></script>
+  <script defer src="./climb-session-share.js?v=5"></script>
   <script defer src="./gym-info.js?v=20"></script>
   <script defer src="./gym-blocks.js?v=10"></script>
   <script defer src="./climb-conditions.js?v=1"></script>
@@ -121,26 +121,28 @@
   <script defer src="./maplibre-map.js?v=116"></script>
   <script defer src="./terrain-3d.js?v=8"></script>
 
-  <script defer src="./train-age-gate.js?v=4"></script>
-  <script defer src="./train-catalog-data.js?v=8"></script>
+  <script defer src="./train-age-gate.js?v=5"></script>
+  <script defer src="./train-catalog-data.js?v=9"></script>
   <script defer src="./train-exercises.js?v=9"></script>
   <script defer src="./train-plans.js?v=7"></script>
-  <script defer src="./app_3.js?v=171"></script>
-  <script defer src="./activity-ui.js?v=15"></script>
+  <script defer src="./app_3.js?v=172"></script>
+  <script defer src="./activity-stats.js?v=1"></script>
+  <script defer src="./activity-ui.js?v=18"></script>
   <script defer src="./train-library.js?v=10"></script>
   <script defer src="./train-plans-ui.js?v=3"></script>
   <script defer src="./train-profile.js?v=5"></script>
-  <script defer src="./train-recommender.js?v=13"></script>
+  <script defer src="./train-recommender.js?v=14"></script>
   <script defer src="./train-methods-data.js?v=3"></script>
   <script defer src="./train-tests.js?v=4"></script>
-  <script defer src="./train-coach-ui.js?v=25"></script>
-  <script defer src="./train-hub-ui.js?v=9"></script>
+  <script defer src="./train-coach-ui.js?v=26"></script>
+  <script defer src="./train-hub-ui.js?v=10"></script>
   <script defer src="./train-free-ui.js?v=4"></script>
   <script defer src="./train-mental-data.js?v=1"></script>
   <script defer src="./train-mental-ops.js?v=1"></script>
   <script defer src="./train-mental-ui.js?v=3"></script>
 
-  <script defer src="./mobile-auth.js?v=4"></script>
+  <script defer src="./mobile-auth.js?v=6"></script>
+  <script defer src="./nav-scroll.js?v=2"></script>
 
   <script defer src="./spotter-approval.js?v=1"></script>
   <script defer src="./route-datos.js?v=1"></script>
@@ -165,7 +167,7 @@
         <div class="feed-top">
         <header class="feed-header">
           <div class="feed-logo-container">
-            <span class="feed-wordmark" id="feed-wordmark" role="button" tabindex="0" aria-label="KRUX, volver arriba">KRUX</span>
+            <span class="feed-wordmark" id="feed-wordmark" role="button" tabindex="0" aria-label="Lumo, volver arriba"><svg viewBox="0 0 768 404" fill="currentColor" aria-hidden="true"><path transform="translate(-128.5 713.5) scale(1 -1)" d="M533 712 c-16 -2 -30 -11 -53 -33 -62 -59 -330 -328 -340 -340 -13 -17 -15 -28 -4 -28 8 0 15 4 69 41 10 7 38 27 62 43 24 16 50 34 59 40 73 51 154 105 165 110 26 14 49 13 75 -4 4 -3 38 -28 74 -55 97 -72 121 -90 186 -137 48 -35 58 -41 65 -38 9 4 6 17 -8 38 -48 69 -263 324 -295 348 -17 13 -36 18 -55 15z"/></svg></span>
           </div>
           <div class="feed-actions">
             <button class="icon-btn feed-search-btn" id="nav-search-btn" type="button" aria-label="Buscar">
@@ -516,92 +518,74 @@
       </div>
 
       <!-- VISTA 4: ACTIVIDAD -->
-      <div id="activity-view" class="view hidden">
+      <div id="activity-view" class="view hidden" data-ax-scope="global">
+        <!-- Listado completo de sesiones (activity-ui.js); mientras está abierto sustituye al resto de la vista -->
+        <div class="ax-page" id="ax-page" hidden></div>
         <div class="activity-scroll-container">
 
-          <!-- Cabecera: título, nueva ascensión y selector Roca / Rocódromo -->
+          <!-- Cabecera: título, nueva ascensión y selector Global / Roca / Rocódromo (activity-ui.js) -->
           <header class="activity-header ax-header">
             <div class="ax-header-row">
-              <div class="ax-title-wrap">
-                <span class="ax-wordmark" aria-hidden="true">KRUX</span>
-                <h1 class="activity-title ax-title">Actividad</h1>
-              </div>
+              <h1 class="activity-title ax-title">Actividad</h1>
               <button class="ax-add" id="new-ascent-btn" type="button" aria-label="Nueva ascensión">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
               </button>
             </div>
-            <div class="act-mode-toggle ax-mode" id="activity-mode-toggle" role="group" aria-label="Tipo de escalada">
+            <label class="ax-scope">
+              <span class="ax-scope-face" aria-hidden="true"><span id="ax-scope-ico"></span><span id="ax-scope-label">Global</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+              <select id="ax-scope-select" aria-label="Vista de actividad">
+                <option value="global" selected>Global</option>
+                <option value="rock">Roca</option>
+                <option value="gym">Rocódromo</option>
+              </select>
+            </label>
+            <!-- Interruptor anterior, oculto: el selector lo pulsa para que siga funcionando lo que depende de él -->
+            <div class="act-mode-toggle ax-mode ax-legacy" id="activity-mode-toggle" role="group" aria-label="Tipo de escalada">
               <button class="act-mode-btn active" id="btn-roca" data-mode="roca" type="button" aria-pressed="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 19 6.5-11 4 6.5 2.5-3.5 5 8z"/></svg>Roca</button>
               <button class="act-mode-btn" id="btn-rocodromo" data-mode="rocodromo" type="button" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>Rocódromo</button>
             </div>
           </header>
 
+          <!-- Sesión de rocódromo en tiempo real: empezar o volver a la que está en curso (climb-session-ui.js) -->
+          <section class="ax-sec ax-only-gym" id="ax-gym-live" aria-label="Sesión en tiempo real"></section>
+
+          <!-- Consistencia: un solo calendario para las tres vistas -->
+          <section class="ax-sec" id="ax-consistency" aria-label="Consistencia"></section>
+
+          <!-- MODO GLOBAL -->
+          <div id="content-global">
+            <section class="ax-sec" id="ax-global-meters" aria-label="Metros escalados"></section>
+            <section class="ax-sec" id="ax-global-summary" aria-label="Rendimiento global"></section>
+            <section class="ax-sec" id="ax-last-global" aria-label="Últimas sesiones"></section>
+          </div>
+
           <!-- MODO ROCA -->
           <div id="content-roca">
-            <!-- Sesiones de escalada: lo primero de la vista de roca, para encontrarlas al terminar una sesión -->
-            <section class="ax-sec" id="ax-climb" aria-label="Sesiones de escalada"></section>
-            <section class="ax-sec" id="ax-project" aria-label="Proyecto activo"></section>
             <section class="ax-sec" id="ax-perf" aria-label="Tu rendimiento"></section>
-            <section class="ax-sec" id="ax-meters" aria-label="Metros escalados"></section>
-            <section class="ax-sec" id="ax-evolution" aria-label="Evolución"></section>
+            <section class="ax-sec" id="ax-comfort" aria-label="Rango de comodidad"></section>
             <section class="ax-sec" id="ax-pyramid" aria-label="Pirámide de grados"></section>
-            <section class="ax-sec" id="ax-consistency" aria-label="Consistencia anual"></section>
+            <section class="ax-sec" id="ax-meters" aria-label="Metros escalados"></section>
+            <section class="ax-sec" id="ax-last-rock" aria-label="Últimas sesiones"></section>
+            <section class="ax-sec" id="ax-project" aria-label="Proyecto activo"></section>
+            <section class="ax-sec" id="ax-evolution" aria-label="Evolución"></section>
             <section class="ax-sec" id="ax-records" aria-label="Tus mejores marcas"></section>
             <section class="ax-sec" id="ax-places" aria-label="Tus lugares favoritos"></section>
-
-            <section class="ax-sec" aria-label="Últimas sesiones">
-              <div class="ax-bare-head"><h2 class="ax-h2 ax-h2--lg">Últimas sesiones</h2></div>
-              <div class="ax-seg ax-seg--chips act-timeline-filters" id="act-timeline-filters" role="group" aria-label="Filtrar sesiones">
-                <button class="ax-seg-btn act-tf is-active active" data-filter="all" type="button" aria-pressed="true">Todo</button>
-                <button class="ax-seg-btn act-tf" data-filter="flash" type="button" aria-pressed="false">Flash</button>
-                <button class="ax-seg-btn act-tf" data-filter="redpoint" type="button" aria-pressed="false">Encadenadas</button>
-                <button class="ax-seg-btn act-tf" data-filter="project" type="button" aria-pressed="false">Proyectos</button>
-              </div>
-              <div class="activity-list ax-sess-list" id="activity-list"></div>
-            </section>
           </div><!-- /content-roca -->
 
           <!-- MODO ROCÓDROMO -->
           <div id="content-rocodromo" style="display:none;">
 
-            <!-- Sesión en tiempo real: empezar o volver a la que está en curso (climb-session-ui.js) -->
-            <section class="ax-sec" id="ax-gym-live" aria-label="Sesión en tiempo real"></section>
-            <!-- Sesiones en tiempo real ya terminadas (activity-ui.js) -->
-            <section class="ax-sec" id="ax-gym-climb" aria-label="Sesiones en tiempo real"></section>
-
-            <!-- 1. Resumen de entrenamiento -->
-            <section class="ax-sec" aria-label="Resumen de entrenamiento">
-              <article class="ax-panel">
-                <header class="ax-panel-head"><h2 class="ax-h2">Resumen de entrenamiento</h2></header>
-                <div class="ax-metrics">
-                  <div class="ax-metric"><strong class="ax-metric-val" id="gym-sessions-week">-</strong><span class="ax-metric-lbl">Sesiones por semana <small>(últimas 8)</small></span></div>
-                  <div class="ax-metric"><strong class="ax-metric-val" id="gym-flash-rate">-</strong><span class="ax-metric-lbl">Flash rate</span></div>
-                  <div class="ax-metric"><strong class="ax-metric-val" id="gym-max-grade">-</strong><span class="ax-metric-lbl">Grado máximo</span></div>
-                  <div class="ax-metric"><strong class="ax-metric-val" id="gym-total-sessions">-</strong><span class="ax-metric-lbl">Sesiones totales</span></div>
-                </div>
-              </article>
-            </section>
+            <section class="ax-sec" id="ax-gym-summary" aria-label="Resumen de entrenamiento"></section>
+            <section class="ax-sec" id="ax-gym-comfort" aria-label="Rango de comodidad"></section>
+            <section class="ax-sec" id="ax-gym-pyramid" aria-label="Pirámide de grados"></section>
+            <section class="ax-sec" id="ax-last-gym" aria-label="Últimas sesiones de rocódromo"></section>
 
             <!-- Mis bloques: fotos con las presas marcadas (gym-blocks.js) -->
             <section class="ax-sec" id="gym-blocks-wrap" aria-label="Mis bloques"></section>
-
-            <!-- 2. Tests de rendimiento -->
+            <!-- Tests de rendimiento y su evolución -->
             <div id="test-header-root" class="ax-sec"></div>
-
-            <!-- 3. Evolución física -->
             <section class="ax-sec" id="ax-physical" aria-label="Evolución física"></section>
-
-            <!-- 4. Consistencia anual -->
-            <section class="ax-sec" id="ax-gym-consistency" aria-label="Consistencia anual"></section>
-
-            <!-- 5. Últimas sesiones -->
-            <section class="ax-sec" aria-label="Últimas sesiones de rocódromo">
-              <div class="ax-bare-head"><h2 class="ax-h2 ax-h2--lg">Últimas sesiones</h2></div>
-              <div class="activity-list ax-sess-list" id="activity-list-gym"></div>
-            </section>
-
-            <!-- Pirámide y rocódromos visitados -->
-            <div id="gym-pyramid-wrap" class="ax-sec"></div>
+            <!-- Rocódromos visitados -->
             <div id="gym-mis-rocodromos" class="ax-sec"></div>
 
           </div><!-- /content-rocodromo -->
@@ -609,6 +593,19 @@
           <!-- Nodos legacy que el JS aún puede referenciar (ocultos) -->
           <div style="display:none;">
             <div id="stats-carousel">
+              <!-- Lista y filtros de sesiones de roca anteriores: ahora en #ax-last-rock y #ax-page -->
+              <div id="act-timeline-filters" role="group" aria-label="Filtrar sesiones">
+                <button class="act-tf is-active active" data-filter="all" type="button">Todo</button>
+                <button class="act-tf" data-filter="flash" type="button">Flash</button>
+                <button class="act-tf" data-filter="redpoint" type="button">Encadenadas</button>
+                <button class="act-tf" data-filter="project" type="button">Proyectos</button>
+              </div>
+              <div id="activity-list"></div>
+              <!-- Lista y pirámide de rocódromo anteriores: ahora en #ax-last-gym y #ax-gym-pyramid -->
+              <div id="activity-list-gym"></div>
+              <div id="gym-pyramid-wrap"></div>
+              <!-- Resumen de rocódromo anterior: lo visible lo pinta activity-ui.js (#ax-gym-summary) -->
+              <span id="gym-sessions-week"></span><span id="gym-flash-rate"></span><span id="gym-max-grade"></span><span id="gym-total-sessions"></span>
               <!-- Legacy stat IDs - ocultos, usados por JS para calcular stats -->
               <span id="stat-total-routes"></span><span id="stat-placeholder-1"></span>
               <span id="stat-max-grade"></span><span id="stat-avg-grade"></span>
@@ -1362,7 +1359,7 @@
         <button type="button" class="kx-chip" data-filter="like" aria-pressed="false">Me gusta<span class="kx-chip-count"></span></button>
       </div>
       <div class="notification-push-cta" id="notification-push-cta" hidden>
-        <p>Recibe los avisos en este dispositivo aunque KRUX esté cerrada.</p>
+        <p>Recibe los avisos en este dispositivo aunque Lumo esté cerrada.</p>
         <button type="button" class="kx-btn kx-btn--secondary kx-btn--sm" id="notification-push-btn">Activar avisos</button>
       </div>
       <div id="notification-list" class="notification-list kx-sheet-body"></div>
@@ -2025,8 +2022,9 @@
 
   <!-- Mobile Onboarding (Solo visible en app mÃ³vil, tipo Strava) -->
   <div id="mobile-onboarding" class="mobile-onboarding hidden">
-    <!-- Fondo a pantalla completa (sin vídeo) -->
+    <!-- Vídeo de fondo: mudo y en bucle; mobile-auth.js lo pausa cuando no se ve -->
     <div class="onboarding-background">
+      <video class="onboarding-video" muted loop playsinline preload="none" data-poster="Visuales/Videos/video_onboarding.jpg" data-src="Visuales/Videos/video_onboarding.mp4?v=5" aria-hidden="true" tabindex="-1"></video>
       <div class="onboarding-bg-overlay"></div>
     </div>
 
@@ -2034,34 +2032,19 @@
     <div class="onboarding-content">
       <!-- Logo -->
       <div class="onboarding-logo">
-        <img src="logo_krujx_v2.png" alt="KRUX">
+        <img src="logo_krujx_v2.png" alt="Lumo">
       </div>
     </div>
 
     <!-- Action Buttons (fijos abajo) -->
     <div class="onboarding-actions">
-      <button id="onboarding-signup-btn" class="onboarding-btn-primary">Unirte gratis</button>
-      <button id="onboarding-login-btn" class="onboarding-btn-secondary">Iniciar sesión</button>
-    </div>
-  </div>
-
-  <!-- Mobile Login Modal (aparece despuÃ©s del onboarding) -->
-  <div id="mobile-login-modal" class="mobile-login-modal hidden">
-    <div class="mobile-login-overlay"></div>
-    <div class="mobile-login-sheet">
-      <button id="mobile-login-close" class="mobile-modal-close" aria-label="Cerrar">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M18 6L6 18M6 6l12 12" />
-        </svg>
-      </button>
-      <div class="mobile-login-handle"></div>
-      <div class="mobile-login-header">
-        <h2>Iniciar sesión</h2>
-        <p>Bienvenido de vuelta a KRUX</p>
-      </div>
-
-      <div class="mobile-login-buttons">
-        <button id="mobile-btn-google" class="mobile-social-btn mobile-google">
+      <div class="onboarding-panel">
+        <button type="button" id="onboarding-login-btn" class="onboarding-btn onboarding-btn-email">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path></svg>
+          <span>Continuar con correo electrónico</span>
+        </button>
+        <div class="onboarding-social">
+          <button type="button" id="mobile-btn-google" class="onboarding-btn onboarding-btn-google" aria-label="Continuar con Google">
           <svg width="20" height="20" viewBox="0 0 24 24">
             <path fill="#4285F4"
               d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -2073,27 +2056,32 @@
               d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
           </svg>
           <span>Continuar con Google</span>
-        </button>
-
-        <button id="mobile-btn-apple" class="mobile-social-btn mobile-apple">
+          </button>
+          <button type="button" id="mobile-btn-apple" class="onboarding-btn onboarding-btn-apple" aria-label="Continuar con Apple">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
             <path
               d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
           </svg>
           <span>Continuar con Apple</span>
-        </button>
-
-        <button id="mobile-btn-facebook" class="mobile-social-btn mobile-facebook">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="#1877F2">
-            <path
-              d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-          </svg>
-          <span>Continuar con Facebook</span>
-        </button>
+          </button>
+        </div>
       </div>
+    </div>
+  </div>
 
-      <div class="mobile-login-divider">
-        <span>o</span>
+  <!-- Mobile Login Modal (aparece después del onboarding) -->
+  <div id="mobile-login-modal" class="mobile-login-modal hidden">
+    <div class="mobile-login-overlay"></div>
+    <div class="mobile-login-sheet">
+      <button id="mobile-login-close" class="mobile-modal-close" aria-label="Cerrar">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 6L6 18M6 6l12 12" />
+        </svg>
+      </button>
+      <div class="mobile-login-handle"></div>
+      <div class="mobile-login-header">
+        <h2>Iniciar sesión</h2>
+        <p>Bienvenido de vuelta a Lumo</p>
       </div>
 
       <form id="mobile-login-form" class="mobile-login-form">
@@ -2115,7 +2103,7 @@
               <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
               <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
             </svg>
-            <input type="password" id="mobile-password" placeholder="Tu contraseÃ±a" required>
+            <input type="password" id="mobile-password" placeholder="Tu contraseña" required>
           </div>
         </div>
 
@@ -2140,43 +2128,7 @@
       <div class="mobile-login-handle"></div>
       <div class="mobile-login-header">
         <h2>Crear cuenta</h2>
-        <p>Únete a la comunidad KRUX</p>
-      </div>
-
-      <div class="mobile-login-buttons">
-        <button id="mobile-signup-btn-google" class="mobile-social-btn mobile-google">
-          <svg width="20" height="20" viewBox="0 0 24 24">
-            <path fill="#4285F4"
-              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-            <path fill="#34A853"
-              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-            <path fill="#FBBC05"
-              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-            <path fill="#EA4335"
-              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-          </svg>
-          <span>Continuar con Google</span>
-        </button>
-
-        <button id="mobile-signup-btn-apple" class="mobile-social-btn mobile-apple">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-            <path
-              d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
-          </svg>
-          <span>Continuar con Apple</span>
-        </button>
-
-        <button id="mobile-signup-btn-facebook" class="mobile-social-btn mobile-facebook">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="#1877F2">
-            <path
-              d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-          </svg>
-          <span>Continuar con Facebook</span>
-        </button>
-      </div>
-
-      <div class="mobile-login-divider">
-        <span>o</span>
+        <p>Únete a la comunidad Lumo</p>
       </div>
 
       <form id="mobile-signup-form" class="mobile-login-form">
@@ -2217,7 +2169,7 @@
       </form>
 
       <p class="mobile-signup-link">
-        Â¿Ya tienes cuenta? <button type="button" id="mobile-goto-login">Iniciar sesión</button>
+        ¿Ya tienes cuenta? <button type="button" id="mobile-goto-login">Iniciar sesión</button>
       </p>
     </div>
   </div>
@@ -2246,7 +2198,7 @@
           <!-- Left Side - Branding -->
           <div class="landing-branding">
             <div class="branding-logo-wrapper">
-              <img src="logo_krujx_v2.png" alt="KRUX Logo" class="branding-logo">
+              <img src="logo_krujx_v2.png" alt="Lumo Logo" class="branding-logo">
             </div>
             <div class="branding-text">
               <p class="branding-tagline">Descubre, comparte y escala las mejores rutas cerca de ti.</p>
@@ -2265,7 +2217,7 @@
                 <!-- Header -->
                 <div class="login-header">
                   <h2 class="login-title">Iniciar sesión</h2>
-                  <p class="login-subtitle">Bienvenido de vuelta a KRUX</p>
+                  <p class="login-subtitle">Bienvenido de vuelta a Lumo</p>
                 </div>
 
                 <!-- Social Login Buttons -->
@@ -2728,20 +2680,20 @@
             <div class="spotter-terms-box" id="spotter-terms-box">
               <div class="spotter-terms-content">
                 <h4>Responsabilidades del Spotter</h4>
-                <p>Como Spotter de KRUX, te comprometes a:</p>
+                <p>Como Spotter de Lumo, te comprometes a:</p>
                 <ul>
                   <li><strong>Precisión en la información:</strong> Documentar las vías con la máxima precisión posible, incluyendo grados, número de seguros, longitud y características relevantes.</li>
                   <li><strong>Respeto al entorno:</strong> No revelar información sobre vías en zonas sensibles sin el consentimiento de la comunidad local o equipadores.</li>
                   <li><strong>Ética de escalada:</strong> Respetar los códigos de ética de la escalada, incluyendo el respeto por primeras ascensiones y la información que los equipadores deseen mantener privada.</li>
                   <li><strong>Calidad del contenido:</strong> Las vías documentadas deben ser reales, verificadas y con información completa.</li>
-                  <li><strong>Responsabilidad:</strong> Entiendes que KRUX no se hace responsable de accidentes derivados del uso de la información, y que cada escalador es responsable de verificar las condiciones in situ.</li>
+                  <li><strong>Responsabilidad:</strong> Entiendes que Lumo no se hace responsable de accidentes derivados del uso de la información, y que cada escalador es responsable de verificar las condiciones in situ.</li>
                 </ul>
 
-                <h4>Derechos de KRUX</h4>
+                <h4>Derechos de Lumo</h4>
                 <ul>
-                  <li>KRUX se reserva el derecho de revisar, editar o eliminar cualquier contenido que no cumpla con los estándares de calidad.</li>
-                  <li>KRUX puede revocar el estatus de Spotter en caso de incumplimiento de estas normas.</li>
-                  <li>El contenido subido pasa a formar parte de la base de datos de KRUX bajo licencia de uso compartido.</li>
+                  <li>Lumo se reserva el derecho de revisar, editar o eliminar cualquier contenido que no cumpla con los estándares de calidad.</li>
+                  <li>Lumo puede revocar el estatus de Spotter en caso de incumplimiento de estas normas.</li>
+                  <li>El contenido subido pasa a formar parte de la base de datos de Lumo bajo licencia de uso compartido.</li>
                 </ul>
 
                 <h4>Proceso de verificación</h4>
@@ -4292,7 +4244,7 @@
           <span class="session-pause-icon session-pain-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg></span>
           <h2 class="session-pause-title" id="session-pain-title" tabindex="-1">¿Dónde te duele?</h2>
           <div class="session-pain-zones" id="session-pain-zones" role="group" aria-labelledby="session-pain-title"></div>
-          <p class="session-pain-note">Si es un dolor agudo (pinchazo, chasquido o tirón de golpe), para por hoy. Si no se pasa en unos días, consulta a un profesional sanitario. KRUX no diagnostica.</p>
+          <p class="session-pain-note">Si es un dolor agudo (pinchazo, chasquido o tirón de golpe), para por hoy. Si no se pasa en unos días, consulta a un profesional sanitario. Lumo no diagnostica.</p>
           <button type="button" class="session-main-btn session-pause-resume" id="session-pain-skip" disabled>Saltar este ejercicio</button>
           <button type="button" class="session-pause-alt" id="session-pain-finish" disabled>Terminar el entrenamiento</button>
           <button type="button" class="session-pause-alt is-quiet" id="session-pain-cancel">No es nada, seguir</button>

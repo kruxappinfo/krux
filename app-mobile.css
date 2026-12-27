@@ -163,13 +163,10 @@
 
 .onboarding-video {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  min-width: 100%;
-  min-height: 100%;
-  width: auto;
-  height: auto;
-  transform: translate(-50%, -50%);
+  inset: 0;
+  /* Tamaño de la pantalla, no el del archivo: con auto se ampliaba a 1080 px CSS y se veía borroso */
+  width: 100%;
+  height: 100%;
   object-fit: cover;
 }
 
@@ -208,7 +205,7 @@
 }
 
 .onboarding-logo img {
-  height: 80px;
+  height: 96px;
   width: auto;
   filter: brightness(0) invert(1);
   opacity: 1;
@@ -220,52 +217,77 @@
 .onboarding-actions {
   position: relative;
   z-index: 2;
-  padding: 24px 28px calc(32px + env(safe-area-inset-bottom, 0px));
+  padding: 24px 16px calc(32px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.onboarding-btn-primary {
+/* Panel de cristal ahumado: el vídeo se intuye detrás */
+.onboarding-panel {
   width: 100%;
-  padding: 18px 28px;
+  max-width: 320px;
+  margin: 0 auto;
+  padding: 10px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(40, 40, 40, 0.55);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+.onboarding-social {
+  display: flex;
+  gap: 8px;
+}
+
+/* :hover repetido porque el button:hover general (fondo blanco) se queda pegado al tocar */
+.onboarding-panel .onboarding-btn,
+.onboarding-panel .onboarding-btn:hover {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   border: none;
-  border-radius: 16px;
-  font-size: 16px;
+  border-radius: 12px;
+  font-size: 14px;
+  white-space: nowrap;
   font-weight: 600;
   cursor: pointer;
   background: #ffffff;
   color: #0a0a0a;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  letter-spacing: 0.2px;
-  box-shadow: 0 4px 20px rgba(255, 255, 255, 0.15);
+  box-shadow: none;
+  transform: none;
 }
 
-.onboarding-btn-primary:active {
-  transform: scale(0.98);
-  background: #f0f0f0;
+.onboarding-panel .onboarding-btn-apple,
+.onboarding-panel .onboarding-btn-apple:hover {
+  background: #000000;
+  color: #ffffff;
 }
 
-.onboarding-btn-secondary {
-  width: 100%;
-  padding: 18px 28px;
-  border: 1.5px solid rgba(255, 255, 255, 0.25);
-  border-radius: 16px;
-  font-size: 16px;
-  font-weight: 500;
-  cursor: pointer;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.9);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  letter-spacing: 0.2px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+.onboarding-panel .onboarding-btn svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
 }
 
-.onboarding-btn-secondary:active {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.4);
-}
+.onboarding-panel .onboarding-btn:active { opacity: 0.8; }
+.onboarding-panel .onboarding-btn:focus-visible { outline: 2px solid #ffffff; outline-offset: 3px; }
+
+/* Con los dos, solo el icono; si queda uno (Android), se muestra el texto */
+.onboarding-social .onboarding-btn span { display: none; }
+.onboarding-social.solo .onboarding-btn span { display: inline; }
+.onboarding-panel .onboarding-btn[hidden] { display: none; }
 
 /* ================================
    LOGIN MODAL MÓVIL - Bottom Sheet Moderno
@@ -771,9 +793,9 @@ body.pwa-standalone .feed-header {
    Los tokens --kx-* viven en app_2.css (:root).
    ================================ */
 .platform-mobile .bottom-nav {
-  left: 12px !important;
-  right: 12px !important;
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  left: 22px !important;
+  right: 22px !important;
+  bottom: var(--kx-nav-bottom, 22px) !important;
   width: auto !important;
   max-width: 560px !important;
   min-height: var(--kx-nav-h, 64px) !important;
@@ -800,13 +822,18 @@ body.pwa-standalone .feed-header {
 
 .platform-mobile .bottom-nav .nav-item span {
   display: block !important;
-  font-size: 0.6875rem !important;
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
 }
 
-/* Mismo tamaño que en web: icono de 21px dentro de su cápsula */
+/* Mismo tamaño que en web: icono de 25px dentro de su cápsula */
 .platform-mobile .bottom-nav .nav-item svg {
-  width: 21px !important;
-  height: 21px !important;
+  width: 25px !important;
+  height: 25px !important;
 }
 
 .platform-mobile .bottom-nav .nav-item.active {

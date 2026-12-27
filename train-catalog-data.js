@@ -1497,7 +1497,7 @@
   // id → { from?: ficha cuya foto comparte, vertical?: true, fotos: [[fase, texto, focusY?]] }  (la primera es la principal; focusY = % de altura
   // donde está lo importante, para recortes anchos; vertical = la persona cabe en el recorte vertical de la sesión guiada,
   // que entonces muestra la foto a pantalla casi completa)
-  const MEDIA_ATTRIBUTION = 'Imagen KRUX generada con IA';
+  const MEDIA_ATTRIBUTION = 'Imagen Lumo generada con IA';
   const MEDIA = {
     'movilidad-caderas': { fotos: [['principal', 'Cuadrupedia con una rodilla abierta hacia fuera', 45]] },
     'movilidad-tobillos': { fotos: [['principal', 'Rodilla hacia la pared con el talón en el suelo', 45]] },

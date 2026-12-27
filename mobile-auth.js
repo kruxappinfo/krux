@@ -72,6 +72,19 @@
     // FUNCIONES DE ONBOARDING
     // ========================================
 
+    // iOS y Android solo dejan reproducir sin tocar la pantalla si el vídeo está silenciado
+    function playOnboardingVideo(root) {
+      const video = root.querySelector('.onboarding-video');
+      if (!video) return;
+      video.muted = true;
+      if (!video.getAttribute('src')) {   // la web no descarga el vídeo: solo se carga al mostrarse
+        video.poster = video.dataset.poster;
+        video.src = video.dataset.src;
+      }
+      const p = video.play();
+      if (p && p.catch) p.catch(() => {});   // si no puede, queda la imagen de portada
+    }
+
     function showOnboarding() {
       if (!onboarding) {
         console.warn('[MobileAuth] Elemento onboarding no encontrado');
@@ -81,13 +94,17 @@
       }
 
       console.log('[MobileAuth] Mostrando onboarding...');
+      playOnboardingVideo(onboarding);
       onboarding.classList.remove('hidden');
+      playOnboardingVideo(onboarding);
       startAutoSlide();
     }
 
     function hideOnboarding() {
       if (!onboarding) return;
       onboarding.classList.add('hidden');
+      const video = onboarding.querySelector('.onboarding-video');
+      if (video) video.pause();
       stopAutoSlide();
     }
 
@@ -153,6 +170,7 @@
       // Mantener el onboarding visible detrás del modal
       if (onboarding) {
         onboarding.classList.remove('hidden');
+        playOnboardingVideo(onboarding);
       }
     }
 
@@ -188,6 +206,7 @@
       // Mantener el onboarding visible detrás del modal
       if (onboarding) {
         onboarding.classList.remove('hidden');
+        playOnboardingVideo(onboarding);
       }
     }
 
@@ -308,17 +327,17 @@
         // Intentar con el plugin @capacitor-community/apple-sign-in si está disponible
         if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SignInWithApple) {
           try {
-            const result = await window.Capacitor.Plugins.SignInWithApple.authorize({
-              clientId: 'es.kruxapp.app',
-              redirectURI: 'https://climbmaps-80cae.firebaseapp.com/__/auth/handler',
-              scopes: 'email name',
-            });
+            const result = await window.Capacitor.Plugins.SignInWithApple.authorize();
             const provider = new firebase.auth.OAuthProvider('apple.com');
             const credential = provider.credential({
-              idToken: result.response.identityToken,
-              rawNonce: result.response.authorizationCode,
+              idToken: result.identityToken,
+              rawNonce: result.nonce,
             });
-            await firebase.auth().signInWithCredential(credential);
+            const signed = await firebase.auth().signInWithCredential(credential);
+            // Apple solo entrega el nombre la primera vez
+            if (result.name && signed.user && !signed.user.displayName) {
+              await signed.user.updateProfile({ displayName: result.name }).catch(() => {});
+            }
             onLoginSuccess();
           } catch (error) {
             console.error('[MobileAuth] Error en Apple login nativo:', error);
@@ -328,7 +347,7 @@
           }
         } else {
           // Plugin no disponible: informar al usuario
-          showError('Usa email/contraseña o Google para iniciar sesión en la app');
+          showError('Apple no está disponible aquí. Usa Google o tu correo electrónico');
         }
         return;
       }
@@ -537,6 +556,11 @@
       }
 
       if (mobileAppleBtn) {
+        // En Android, Apple solo ofrece acceso por ventana emergente y el WebView no la admite
+        if (!window.kruxPlatform.isIOS) {
+          mobileAppleBtn.hidden = true;
+          mobileAppleBtn.parentElement.classList.add('solo');
+        }
         mobileAppleBtn.addEventListener('click', handleAppleLogin);
       }
 

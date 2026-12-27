@@ -19,7 +19,7 @@ if (isNative) {
   // Cargar CSS específico de móvil
   const mobileCSS = document.createElement('link');
   mobileCSS.rel = 'stylesheet';
-  mobileCSS.href = './app-mobile.css?v=6';
+  mobileCSS.href = './app-mobile.css?v=11';
   document.head.appendChild(mobileCSS);
   console.log('[Capacitor] CSS móvil cargado');
 } else {
@@ -205,6 +205,8 @@ async function initAppEvents() {
     App.addListener('backButton', ({ canGoBack }) => {
       // Editor de presas y visor de bloque (gym-blocks.js): pantallas completas que se cierran primero
       if (window.KruxGymBlocks && KruxGymBlocks.handleBack()) return;
+      // Actividad: hoja abierta o listado completo de sesiones
+      if (window.KruxActivity && KruxActivity.handleBack()) return;
       // El panel de admin cubre toda la pantalla: «atrás» vuelve a la app
       const adminModal = document.getElementById('admin-panel-modal');
       if (adminModal && !adminModal.classList.contains('hidden') && typeof closeAdminPanelModal === 'function') {

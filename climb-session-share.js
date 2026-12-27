@@ -97,14 +97,14 @@ function kxsShareStats(f, max = 6, { compact = false } = {}) {
 // ============================================
 function kxsStoryFont() {
   const css = typeof getComputedStyle === 'function' ? getComputedStyle(document.body).getPropertyValue('--kx-font') : '';
-  return (css && css.trim()) || "'Manrope', 'Inter', system-ui, sans-serif";
+  return (css && css.trim()) || "'Inter', system-ui, sans-serif";
 }
 
 async function kxsStoryCanvas(session, entries, { transparent = false } = {}) {
   const W = 1080, H = 1920, C = KXS_SHARE_COLORS;
   const f = kxsShareFigures(session, entries);
   const font = kxsStoryFont();
-  try { if (document.fonts) await Promise.all(['800 96px Manrope', '600 40px Manrope'].map(x => document.fonts.load(x))); } catch (e) { /* tipografía del sistema */ }
+  try { if (document.fonts) await Promise.all(['800 96px Inter', '600 40px Inter'].map(x => document.fonts.load(x))); } catch (e) { /* tipografía del sistema */ }
 
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
@@ -143,7 +143,7 @@ async function kxsStoryCanvas(session, entries, { transparent = false } = {}) {
   };
 
   // Cabecera
-  text('KRUX', 80, 150, 58, 800, ink, 'left', 6);
+  text('LUMO', 80, 150, 58, 800, ink, 'left', 6);
   text(f.kind === 'gym' ? 'SESIÓN DE ROCÓDROMO' : 'SESIÓN DE ROCA', W - 80, 146, 30, 700, soft, 'right', 4);
 
   // Escuela y fecha
@@ -199,7 +199,7 @@ async function kxsStoryCanvas(session, entries, { transparent = false } = {}) {
 // ============================================
 // App nativa: archivo temporal (Filesystem) + hoja de compartir (Share) → Instagram › Historia.
 // Navegador: Web Share con archivo si existe; si no, se descarga la imagen. Devuelve 'shared' | 'saved' | 'cancelled'.
-async function kxsShareImage(canvas, { filename = 'krux-sesion.png', title = 'Mi sesión de escalada en KRUX' } = {}) {
+async function kxsShareImage(canvas, { filename = 'lumo-sesion.png', title = 'Mi sesión de escalada en Lumo' } = {}) {
   const cap = window.Capacitor;
   const P = cap && cap.isNativePlatform && cap.isNativePlatform() ? cap.Plugins || {} : {};
   const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
