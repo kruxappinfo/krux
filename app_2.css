@@ -37500,3 +37500,7 @@ body.session-open #ex-library-modal { z-index: 100020; }
 /* Pirámides: el periodo va en la cabecera; tipo y estado, en su propia fila */
 #activity-view .ax-pyr-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 #activity-view #ax-gym-pyramid .ax-pyr-tools .ax-seg { margin: 0; }
+
+/* Sin metros en el periodo: cifra y acceso a los hitos en la misma línea, sin ilustración */
+#activity-view .ax-meters-top.is-empty { align-items: center; }
+#activity-view .ax-meters-top.is-empty .ax-round { grid-area: photo; justify-self: end; }
