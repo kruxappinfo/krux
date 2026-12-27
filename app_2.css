@@ -37468,10 +37468,7 @@ body.session-open #ex-library-modal { z-index: 100020; }
 /* ====================================================================
    ACTIVIDAD · GLOBAL (dic-2026)
    ==================================================================== */
-#activity-view .ax-gm { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-#activity-view .ax-gm-num { flex: none; font-size: 2.5rem; line-height: 1; font-weight: 800; letter-spacing: -0.04em; color: var(--ax-deep); font-variant-numeric: tabular-nums; }
-#activity-view .ax-gm-num span { font-size: 1.25rem; font-weight: 700; letter-spacing: 0; }
-#activity-view .ax-gm-split { flex: 0 1 190px; min-width: 0; display: grid; gap: 8px; margin: 0; padding-left: 16px; border-left: 1px solid var(--ax-line); }
+#activity-view .ax-gm-split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--ax-line); }
 #activity-view .ax-gm-split > div { display: flex; align-items: center; gap: 8px; }
 #activity-view .ax-gm-split svg { flex: none; color: var(--kx-ink-3); }
 #activity-view .ax-gm-split dt { flex: 1; font-size: var(--kx-fs-meta); color: var(--kx-ink-3); }
@@ -37480,5 +37477,4 @@ body.session-open #ex-library-modal { z-index: 100020; }
 #activity-view .ax-page > .ax-seg { margin: 16px 0 0; }
 @media (max-width: 359px) {
   #activity-view #ax-global-summary .ax-metrics { grid-template-columns: 1fr 1fr; }
-  #activity-view .ax-gm { flex-wrap: wrap; }
-  #activity-view .ax-gm-split { flex: 1 1 100%; padding: 0; border: 0; }}
+  #activity-view .ax-gm-split { grid-template-columns: 1fr; gap: 8px; }}
