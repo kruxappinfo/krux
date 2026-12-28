@@ -1728,8 +1728,9 @@ const KruxGymBlocks = (() => {
     if (!bindViewerZoom.resizeBound) { bindViewerZoom.resizeBound = true; window.addEventListener('resize', () => { if (viewer && !viewer.classList.contains('hidden')) vApply(); }); }
   }
 
-  function openViewer(id) {
-    const b = cache.find(x => x.id === id) || pubCache.find(x => x.id === id);
+  // Recibe el id de un bloque ya cargado o el propio bloque (desde la tarjeta de una sesión)
+  function openViewer(idOrBlock) {
+    const b = typeof idOrBlock === 'object' ? idOrBlock : cache.find(x => x.id === idOrBlock) || pubCache.find(x => x.id === idOrBlock);
     if (!b) return;
     viewerAdmin = false;
     if (b.public && typeof KruxGymInfo !== 'undefined' && KruxGymInfo.isAdmin) {

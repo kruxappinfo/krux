@@ -29,7 +29,8 @@ function world({ online = true, geo = null, cap = undefined } = {}) {
   });
   const coll = (path) => ({
     doc: (id) => ref(`${path}/${id || 'auto' + (++idSeq)}`),
-    where: () => { const q = { limit: () => q, orderBy: () => q, where: () => q, get: async () => ({ docs: path.endsWith('/climb_sessions') ? w.remote.map(r => ({ id: r.id, data: () => r.data })) : [] }) }; return q; }
+    where: () => { const q = { limit: () => q, orderBy: () => q, where: () => q, get: async () => ({ docs: path.endsWith('/climb_sessions') ? w.remote.map(r => ({ id: r.id, data: () => r.data })) : [] }) }; return q; },
+    orderBy: () => { const q = { limit: () => q, get: async () => { if (w.listGate) await w.listGate(); return { docs: [] }; } }; return q; }
   });
   const ctx = vm.createContext({
     console, setTimeout, clearTimeout, setInterval: () => 0, Date,
@@ -920,5 +921,20 @@ describe('cómo te has sentido, con la subida a medias', () => {
     w.gate = null; release();
     await flushAsync(); await K.flush(); await flushAsync();
     expect(w.store.get(`users/u1/climb_sessions/${done.session.id}`).mood).toMatchObject({ overall: 4, note: 'bien' });
+  });
+});
+
+describe('historial mientras la sesión termina de subir', () => {
+  it('no desaparece si la subida acaba mientras se está leyendo del servidor', async () => {
+    const w = world(); const K = w.get('KruxSession');
+    await K.init({ uid: 'u1' });
+    await K.start({ type: 'gym', schoolId: 'r1', schoolName: 'Roco' });
+    let release; w.gate = new Promise(r => { release = r; });
+    const done = await K.finish();
+    await flushAsync();
+    // La consulta sale antes de que el servidor tenga la sesión terminada y vuelve después de subirla
+    w.listGate = async () => { w.gate = null; release(); await flushAsync(); };
+    const list = await K.list();
+    expect(list.map(s => s.id)).toContain(done.session.id);
   });
 });

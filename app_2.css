@@ -32024,6 +32024,7 @@ body.map-active #map-view .legend-panel .lp-pane {
 .kxs-addrow .kx-btn { width: 100%; }
 .kxs-entry:has(.kxs-entry-thumb) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
 .kxs-entry-thumb { width: 44px; height: 44px; overflow: hidden; border-radius: 10px; background: var(--kx-stone-card); }
+button.kxs-entry-thumb { padding: 0; border: 0; cursor: pointer; }
 .kxs-entry-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .kxs-hub, .kxs-hub:hover, .kxs-hub:active {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
@@ -36974,7 +36975,8 @@ body.kxb-ed-open, body.kxb-view-open { overflow: hidden; }
 
 /* Sesión: filas editables (el cuerpo abre la edición; el estilo es un desplegable con forma de etiqueta) */
 .kxs-entry--edit, .kxs-entry--pick { grid-template-columns: minmax(0, 1fr) auto; }
-.kxs-entry--edit:has(.kxs-entry-thumb), .kxs-entry--pick:has(.kxs-entry-thumb) { grid-template-columns: minmax(0, 1fr) auto; }
+.kxs-entry--pick:has(.kxs-entry-thumb) { grid-template-columns: minmax(0, 1fr) auto; }
+.kxs-entry--edit:has(.kxs-entry-thumb) { grid-template-columns: minmax(0, 1fr) auto auto; }
 .kxs-entry-main {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-width: 0; min-height: 44px;
   margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; box-shadow: none; transform: none;

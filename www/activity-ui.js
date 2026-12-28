@@ -1347,16 +1347,18 @@
   async function openClimbSession(id) {
     let c = S.climb.find(x => x.id === id);
     if (!c) { await loadClimbSessions(); c = S.climb.find(x => x.id === id); }
-    if (!c || !window.KruxSessionUI) return;
+    if (!c || !window.KruxSessionUI) return false;
     let entries = [];
     try { entries = await KruxSession.ascentsOf(c.id); } catch (e) { /* se muestra el resumen guardado */ }
     KruxSessionUI.openSummary({ session: c, entries }, { history: true });
+    return true;
   }
 
-  function openSessionSheet(key) {
-    // Con cronómetro, al tocarla se abre su tarjeta completa (tiempo, calorías, sensaciones y registros)
-    const timed = S.groups.find(x => x.key === key)?.clock;
-    if (timed && window.KruxSessionUI) { openClimbSession(timed.id); return; }
+  async function openSessionSheet(key) {
+    // Con cronómetro, al tocarla se abre su tarjeta completa (tiempo, calorías, sensaciones y registros). Vale el
+    // sessionId de sus registros: si la lista de sesiones se quedó sin ella, openClimbSession la vuelve a pedir
+    const id = S.groups.find(x => x.key === key)?.sessionId;
+    if (id && window.KruxSessionUI && await openClimbSession(id)) return;
     // Desde el listado con filtros se ve lo mismo que en su tarjeta
     const g = (S.page && pageGroups().find(x => x.key === key)) || S.groups.find(x => x.key === key);
     if (g) sessionSheet(sessionView(g));
