@@ -91,14 +91,15 @@ function kxsEntryRowHTML(e, { edit = false, pick = null } = {}) {
   const grade = e.grade && e.grade !== '?' ? kxsGrade(e.grade) : '';
   const sub = [kxsGymKind(e), e.sector, kxsTime(e.at), e.tries > 1 ? `${e.tries} intentos` : '', e.rating ? '★'.repeat(e.rating) : ''].filter(Boolean).join(' · ');
   const note = e.notes ? `<span class="kxs-entry-note">${kxEsc(e.notes)}</span>` : '';
-  const thumb = e.thumbUrl ? `<span class="kxs-entry-thumb"><img src="${kxEsc(e.thumbUrl)}" alt="" loading="lazy"></span>` : '';
+  // La foto del bloque es un botón aparte: la abre en grande, con sus presas
+  const thumb = e.thumbUrl && e.ascentId ? `<button type="button" class="kxs-entry-thumb" data-kxs="entry-photo" data-a="${kxEsc(e.ascentId)}" aria-label="${kxEsc(`Ver la foto de ${e.routeName || 'este registro'}`)}"><img src="${kxEsc(e.thumbUrl)}" alt="" loading="lazy"></button>` : '';
   const main = `<span class="kxs-grade${grade ? '' : ' is-none'}"${grade ? ` style="--c:${kxGradeColor(grade)}"` : ''}>${kxEsc(grade || '—')}</span>
-    <span class="kxs-entry-text"><strong>${kxEsc(e.routeName || 'Vía')}</strong><small>${kxEsc(sub)}</small>${note}</span>${thumb}`;
-  if (pick && e.ascentId) return `<div class="kxs-entry kxs-entry--pick"><span class="kxs-entry-main">${main}</span>${kxsStyleSelectHTML(pick.value, { ascentId: e.ascentId, none: true, name: e.routeName })}</div>`;
+    <span class="kxs-entry-text"><strong>${kxEsc(e.routeName || 'Vía')}</strong><small>${kxEsc(sub)}</small>${note}</span>`;
+  if (pick && e.ascentId) return `<div class="kxs-entry kxs-entry--pick"><span class="kxs-entry-main">${main}${thumb}</span>${kxsStyleSelectHTML(pick.value, { ascentId: e.ascentId, none: true, name: e.routeName })}</div>`;
   if (edit && e.ascentId) {
-    return `<div class="kxs-entry kxs-entry--edit"><button type="button" class="kxs-entry-main" data-kxs="edit-entry" data-a="${kxEsc(e.ascentId)}" aria-label="${kxEsc(`Editar ${e.routeName || 'ascenso'}`)}">${main}</button>${kxsStyleSelectHTML(e.style, { ascentId: e.ascentId, name: e.routeName })}</div>`;
+    return `<div class="kxs-entry kxs-entry--edit"><button type="button" class="kxs-entry-main" data-kxs="edit-entry" data-a="${kxEsc(e.ascentId)}" aria-label="${kxEsc(`Editar ${e.routeName || 'ascenso'}`)}">${main}</button>${thumb}${kxsStyleSelectHTML(e.style, { ascentId: e.ascentId, name: e.routeName })}</div>`;
   }
-  return `<div class="kxs-entry">${main}${kxTagHTML({ text: KXS_STYLE_LABEL[e.style] || '', tone: send ? 'forest' : 'neutral' })}</div>`;
+  return `<div class="kxs-entry">${main}${thumb}${kxTagHTML({ text: KXS_STYLE_LABEL[e.style] || '', tone: send ? 'forest' : 'neutral' })}</div>`;
 }
 
 // Cuerpo del resumen de una sesión finalizada (también el detalle de Actividad)
@@ -816,6 +817,18 @@ const KruxSessionUI = (() => {
 
   // ---------- Acciones ----------
   const ACTIONS = {
+    async 'entry-photo'(btn) {
+      const item = itemOfView();
+      const entry = item && item.entries.find(x => x.ascentId === btn.dataset.a);
+      if (!entry || !window.KruxGymBlocks) return;
+      let block = null;
+      try {
+        const list = await KruxGymBlocksData.list(firebase.auth().currentUser.uid, { gymId: item.session.schoolId || null, limit: 500 });
+        block = list.find(b => b.ascentId === entry.ascentId);
+      } catch (e) { /* sin conexión */ }
+      if (block) KruxGymBlocks.openViewer(block);
+      else toast('No se ha podido abrir la foto', 'error');
+    },
     'edit-entry'(btn) {
       const item = itemOfView();
       const entry = item && item.entries.find(x => x.ascentId === btn.dataset.a);
@@ -1128,7 +1141,7 @@ const KruxSessionUI = (() => {
     if (typeof KruxGymBlocksData === 'undefined' || !item.entries.some(e => !e.thumbUrl)) return;
     try {
       const uid = firebase.auth().currentUser.uid;
-      const blocks = await KruxGymBlocksData.list(uid, { gymId: item.session.schoolId || null, limit: 60 });
+      const blocks = await KruxGymBlocksData.list(uid, { gymId: item.session.schoolId || null, limit: 500 });
       const byAscent = new Map(blocks.filter(b => b.ascentId && b.thumbUrl).map(b => [b.ascentId, b]));
       let hit = false;
       item.entries.forEach(e => { const b = byAscent.get(e.ascentId); if (b && !e.thumbUrl) { e.thumbUrl = b.thumbUrl; hit = true; } });

@@ -960,6 +960,8 @@ const KruxSession = (() => {
     async list(limit = 50) {
       if (!uid) return [];
       let remote = [];
+      // Lo pendiente de subir se apunta ANTES de consultar: si la subida acaba mientras tanto, la respuesta aún no la trae
+      const pending = [...state.finished];
       try {
         // Solo ordena por fecha (índice automático): filtrar por estado a la vez exigiría un índice compuesto que no existe
         // y la consulta fallaba sin avisar. Las sesiones en curso son una o dos, así que se descartan aquí.
@@ -968,7 +970,7 @@ const KruxSession = (() => {
           .map(d => ({ ...deserialize(d.id, d.data()), track: kxsUnpackTrack(d.data().track) }));
       } catch (e) { console.warn('[sesión] historial no disponible:', e && e.code || e); }   // sin red: solo lo local
       const have = new Set(remote.map(s => s.id));
-      const local = state.finished.filter(f => !have.has(f.session.id)).map(f => ({ ...f.session, track: f.track }));
+      const local = [...new Set([...pending, ...state.finished])].filter(f => !have.has(f.session.id)).map(f => ({ ...f.session, track: f.track }));
       // Lo anotado y aún sin subir manda sobre lo que haya en el servidor
       const moods = { ...(state.moods || {}) };
       state.finished.forEach(f => { if ('mood' in f.session) moods[f.session.id] = f.session.mood; });
