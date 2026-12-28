@@ -6871,30 +6871,22 @@ button.secondary:hover {
 }
 
 .nav-avatar-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: opacity 0.3s ease;
-  background-color: #f3f4f6;
-}
-
-.nav-avatar-img[src=""],
-.nav-avatar-img:not([src]) {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-}
-
-.nav-avatar-img::after {
-  content: '';
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: #f3f4f6;
+  display: none;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  max-width: none;   /* el hueco mide menos en escritorio y la ovalaba */
+  width: 29px;
+  height: 29px;
   border-radius: 50%;
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: -1;
+  object-fit: cover;
+  background: var(--kx-stone);
 }
+
+/* Con la foto cargada, sustituye al icono; en Perfil lleva un aro verde bosque */
+.nav-avatar-placeholder.has-photo { overflow: visible; background: transparent; }
+.nav-avatar-placeholder.has-photo svg { display: none; }
+.nav-avatar-placeholder.has-photo .nav-avatar-img { display: block; }
+.nav-item.active .nav-avatar-img { box-shadow: 0 0 0 2px var(--kx-forest); }
 
 /* ================================
    SOCIAL FEED STYLES

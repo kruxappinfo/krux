@@ -64,7 +64,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <!-- CSS with cache busting -->
-  <link rel="stylesheet" href="./app_2.css?v=325" />
+  <link rel="stylesheet" href="./app_2.css?v=326" />
 
   <!-- Capacitor - debe cargarse primero para detectar plataforma -->
 
@@ -94,12 +94,12 @@
   <script defer src="./error-log.js?v=1"></script>
 
   <script defer src="./usernames.js?v=5"></script>
-  <script defer src="./auth.js?v=11"></script>
+  <script defer src="./auth.js?v=12"></script>
 
   <!-- Escuelas descargadas y lecturas sin conexión (antes que quien las usa) -->
   <script defer src="./offline-packs.js?v=6"></script>
 
-  <script defer src="./user-features.js?v=30"></script>
+  <script defer src="./user-features.js?v=31"></script>
   <script defer src="./ascent-partners.js?v=3"></script>
   <script defer src="./push.js?v=4"></script>
 
@@ -1293,6 +1293,8 @@
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
             <circle cx="12" cy="7" r="4"></circle>
           </svg>
+          <!-- La pone auth.js (kxPaintNavPhoto); sin foto se ve el icono -->
+          <img class="nav-avatar-img" alt="">
         </div>
         <span>Perfil</span>
       </button>

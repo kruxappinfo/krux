@@ -438,7 +438,26 @@ function isLocalDevPreview() {
 }
 
 // Update UI based on auth state
+// Foto de perfil en el botón Perfil de la barra inferior. El icono se queda hasta que la foto
+// ha cargado, y vuelve si no hay foto o falla (sin red, enlace caducado)
+function kxPaintNavPhoto(photo) {
+    const box = document.querySelector('.bottom-nav .nav-avatar-placeholder');
+    const img = box && box.querySelector('.nav-avatar-img');
+    if (!img) return;
+    if (!photo) {
+        box.classList.remove('has-photo');
+        img.removeAttribute('src');
+        return;
+    }
+    if (img.getAttribute('src') === photo && box.classList.contains('has-photo')) return;
+    img.onload = () => box.classList.add('has-photo');
+    img.onerror = () => box.classList.remove('has-photo');
+    img.referrerPolicy = 'no-referrer';
+    img.src = photo;
+}
+
 function updateAuthUI(user) {
+    kxPaintNavPhoto(user && user.photoURL);
     if (typeof updateFeedComposer === 'function') updateFeedComposer(user);
     const landingPage = document.getElementById('landing-page');
     const userProfileWrapper = document.getElementById('user-profile-wrapper');
