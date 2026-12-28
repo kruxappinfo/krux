@@ -147,6 +147,11 @@ function renderRoutes(routes) {
     }
 
     routesList.innerHTML = routes.map(route => createRouteCard(route)).join('');
+
+    // Los botones no llevan datos en el HTML: el id del documento viaja en la clausura. La tarjeta i es la de routes[i].
+    const actions = { approve: approveRoute, reject: rejectRoute, edit: openEditModal, delete: deleteRoute };
+    routesList.querySelectorAll(':scope > .route-card').forEach((card, i) => card.querySelectorAll('[data-action]').forEach(btn =>
+        btn.addEventListener('click', () => actions[btn.dataset.action](routes[i].id))));
 }
 
 function createRouteCard(route) {
@@ -158,7 +163,7 @@ function createRouteCard(route) {
         minute: '2-digit'
     }) : 'Fecha desconocida';
 
-    const statusClass = route.status || 'pending';
+    const statusClass = ['approved', 'rejected'].includes(route.status) ? route.status : 'pending';
     const statusText = {
         'pending': 'Pendiente',
         'approved': 'Aprobada',
@@ -174,7 +179,7 @@ function createRouteCard(route) {
     const showActions = route.status === 'pending';
 
     return `
-        <div class="route-card ${statusClass}" data-id="${route.id}">
+        <div class="route-card ${statusClass}">
             <div class="route-header">
                 <div>
                     <div class="route-name">${escapeHtml(route.nombre || 'Sin nombre')}</div>
@@ -198,11 +203,11 @@ function createRouteCard(route) {
                 </div>
                 <div class="route-detail">
                     <div class="route-detail-label">Express</div>
-                    <div class="route-detail-value">${route.exp1 || '-'}</div>
+                    <div class="route-detail-value">${escapeHtml(route.exp1 || '-')}</div>
                 </div>
                 <div class="route-detail">
                     <div class="route-detail-label">Metros</div>
-                    <div class="route-detail-value">${route.long1 ? route.long1 + 'm' : '-'}</div>
+                    <div class="route-detail-value">${route.long1 ? escapeHtml(route.long1) + 'm' : '-'}</div>
                 </div>
                 <div class="route-detail">
                     <div class="route-detail-label">Descripción</div>
@@ -217,26 +222,26 @@ function createRouteCard(route) {
 
             <div class="route-actions">
                 ${showActions ? `
-                <button class="btn btn-approve" onclick="approveRoute('${route.id}')">
+                <button class="btn btn-approve" data-action="approve">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                     </svg>
                     Aprobar
                 </button>
-                <button class="btn btn-reject" onclick="rejectRoute('${route.id}')">
+                <button class="btn btn-reject" data-action="reject">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                     </svg>
                     Rechazar
                 </button>
                 ` : ''}
-                <button class="btn btn-edit" onclick="openEditModal('${route.id}')">
+                <button class="btn btn-edit" data-action="edit">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                     </svg>
                     Editar
                 </button>
-                <button class="btn btn-delete" onclick="deleteRoute('${route.id}')">
+                <button class="btn btn-delete" data-action="delete">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                     </svg>

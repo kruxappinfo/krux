@@ -264,7 +264,9 @@ const KruxGymInfo = (() => {
   async function adminUpdate(item, patch) { await col().doc(item.id).update(patch); }
   async function adminRemove(item) {
     await col().doc(item.id).delete();
-    if (item.storagePath) { try { await storage.ref(item.storagePath).delete(); } catch (_) {} }
+    // La ruta la escribe quien aporta: solo se borra si está en la carpeta de su autor
+    const own = !!item.authorId && typeof item.storagePath === 'string' && item.storagePath.startsWith(`gym-photos/${item.authorId}/`);
+    if (own) { try { await storage.ref(item.storagePath).delete(); } catch (_) {} }
   }
   const SUPER_EMAIL = 'krux.app.info@gmail.com';
   async function isAdmin() {
