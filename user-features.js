@@ -1674,8 +1674,7 @@ async function updateUserProfile(profileData) {
             if (profileAvatar) profileAvatar.src = profileData.photoURL;
 
             // Update all other instances of the user's avatar on the page
-            const navAvatar = document.querySelector('.nav-avatar-img');
-            if (navAvatar) navAvatar.src = profileData.photoURL;
+            if (typeof kxPaintNavPhoto === 'function') kxPaintNavPhoto(profileData.photoURL);
         }
 
         // El compositor del feed ("¿Qué quieres compartir?") y su copia local para el arranque
