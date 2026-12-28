@@ -1354,6 +1354,9 @@
   }
 
   function openSessionSheet(key) {
+    // Con cronómetro, al tocarla se abre su tarjeta completa (tiempo, calorías, sensaciones y registros)
+    const timed = S.groups.find(x => x.key === key)?.clock;
+    if (timed && window.KruxSessionUI) { openClimbSession(timed.id); return; }
     // Desde el listado con filtros se ve lo mismo que en su tarjeta
     const g = (S.page && pageGroups().find(x => x.key === key)) || S.groups.find(x => x.key === key);
     if (g) sessionSheet(sessionView(g));

@@ -18,6 +18,7 @@ function world({ online = true, geo = null, cap = undefined } = {}) {
     id: path.split('/').pop(),
     set: async (data, opts) => {
       if (!w.online) throw new Error('offline');
+      if (w.gate && path.includes('/climb_sessions/')) await w.gate;   // subida lenta (mala cobertura)
       store.set(path, opts && opts.merge ? { ...(store.get(path) || {}), ...data } : data);
     },
     get: async () => ({ exists: store.has(path), data: () => store.get(path) }),
@@ -903,5 +904,21 @@ describe('apuntes y exportación del entrenamiento', () => {
 
   it('las sesiones leídas de Firestore conservan notas y valoración', () => {
     expect(SRC).toMatch(/notes: a\.notes \|\| '', rating: a\.rating \|\| 0/);
+  });
+});
+
+describe('cómo te has sentido, con la subida a medias', () => {
+  it('lo anotado mientras la sesión se está subiendo no se pierde', async () => {
+    const w = world(); const K = w.get('KruxSession');
+    await K.init({ uid: 'u1' });
+    await K.start({ type: 'gym', schoolId: 'r1', schoolName: 'Roco' });
+    let release; w.gate = new Promise(r => { release = r; });
+    const done = await K.finish();
+    await flushAsync();                                        // la subida queda en el aire
+    K.setMood(done, { overall: 4, note: 'bien' });
+    expect((await K.list())[0].mood.overall).toBe(4);          // ya se ve antes de terminar de subir
+    w.gate = null; release();
+    await flushAsync(); await K.flush(); await flushAsync();
+    expect(w.store.get(`users/u1/climb_sessions/${done.session.id}`).mood).toMatchObject({ overall: 4, note: 'bien' });
   });
 });
