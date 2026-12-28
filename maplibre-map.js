@@ -3206,8 +3206,8 @@ async function mlLoadPuntosInteres(url) {
         .setHTML(`
           <div class="poi-popup-content">
             <div class="poi-popup-info">
-              <div class="poi-popup-type">${descCapitalized}</div>
-              ${nombre ? `<div class="poi-popup-name">${nombre}</div>` : ''}
+              <div class="poi-popup-type">${kxEscHTML(descCapitalized)}</div>
+              ${nombre ? `<div class="poi-popup-name">${kxEscHTML(nombre)}</div>` : ''}
             </div>
           </div>
           <button class="poi-popup-directions-btn" id="${poiBtnId}">
@@ -4308,7 +4308,7 @@ async function showRoutePopup(props, coords) {
     <span class="ml-route-ascent-check">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
     </span>
-    ${ascentStyleSVG ? `<span class="ml-route-ascent-style ascent-style-${ascentInfo.style}">${ascentStyleSVG}</span>` : ''}
+    ${ascentStyleSVG ? `<span class="ml-route-ascent-style ascent-style-${kxEscHTML(ascentInfo.style)}">${ascentStyleSVG}</span>` : ''}
   ` : '';
 
   const variantLabel = getVariantLabel(props);
@@ -4318,8 +4318,8 @@ async function showRoutePopup(props, coords) {
       <!-- Header: Check + Nombre + Grado -->
       <div class="ml-route-header">
         ${ascentCheckHTML}
-        <span class="ml-route-name">${routeName}${variantLabel}</span>
-        <span class="ml-route-grade" style="background-color: ${gradeColor}">${grade}</span>
+        <span class="ml-route-name">${kxEscHTML(routeName)}${variantLabel}</span>
+        <span class="ml-route-grade" style="background-color: ${gradeColor}">${kxEscHTML(grade)}</span>
       </div>
 
       ${kxRouteChipsHTML({ routeId, schoolId, descripcion: props.descripcion, estilo: props._kxStyle, editable: kxRouteStaff && !props.docId, exp: props.exp1, long: props.long1, routeName, suffix: props._isTrinomialGroup ? props._trinomialIndex : 1 })}
@@ -4337,7 +4337,7 @@ async function showRoutePopup(props, coords) {
       <!-- Botón Ver vía (solo si tiene dibujo en la imagen) -->
       ${hasDrawing ? `
         <div class="ml-route-view-section">
-          <button class="ml-route-view-btn" onclick="mlViewRouteInSector('${schoolId}', '${encodedSector}', ${routeId})">
+          <button class="ml-route-view-btn" onclick="mlViewRouteInSector('${kxJs(schoolId)}', '${kxJs(encodedSector)}', ${Number(routeId)})">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
               <circle cx="12" cy="12" r="3"/>
@@ -4352,7 +4352,7 @@ async function showRoutePopup(props, coords) {
       <!-- Botón de desarrollador (solo admins) -->
       ${isAdmin ? `
         <div class="ml-route-dev-section">
-          <button class="ml-route-dev-btn" onclick="mlOpenDrawingEditor(${routeId})">
+          <button class="ml-route-dev-btn" onclick="mlOpenDrawingEditor(${Number(routeId)})">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
               <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
@@ -4405,7 +4405,7 @@ function mlBuildVariantBadgesHTML(groupFeatures, activeIndex, isTrinomial, navFn
                style="${style}"
                data-color="${color}"
                data-rgb="${rgb}"
-               onclick="${navFn}(${i})">${grade}</button>`;
+               onclick="${navFn}(${i})">${kxEscHTML(grade)}</button>`;
   }
   html += '</div>';
   return html;
@@ -4510,7 +4510,7 @@ async function mlBuildVariantSlideHTML(variantData, isTrinomial) {
     <span class="ml-route-ascent-check">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
     </span>
-    ${ascentStyleSVG ? `<span class="ml-route-ascent-style ascent-style-${ascentInfo.style}">${ascentStyleSVG}</span>` : ''}
+    ${ascentStyleSVG ? `<span class="ml-route-ascent-style ascent-style-${kxEscHTML(ascentInfo.style)}">${ascentStyleSVG}</span>` : ''}
   ` : '';
 
   // Normalizar descripcio → descripcion
@@ -4522,7 +4522,7 @@ async function mlBuildVariantSlideHTML(variantData, isTrinomial) {
     <!-- Header: Check + Nombre (grado ya indicado en segmented control) -->
     <div class="ml-route-header">
       ${ascentCheckHTML}
-      <span class="ml-route-name">${routeName}${getVariantLabel(props)}</span>
+      <span class="ml-route-name">${kxEscHTML(routeName)}${getVariantLabel(props)}</span>
     </div>
 
     ${kxRouteChipsHTML({ routeId, schoolId, descripcion: props.descripcion, estilo: props._kxStyle, editable: kxRouteStaff && !props.docId, exp, long: longM, routeName, suffix: isTrinomial ? props._trinomialIndex : 1 })}
@@ -4540,7 +4540,7 @@ async function mlBuildVariantSlideHTML(variantData, isTrinomial) {
     <!-- Botón Ver vía (si tiene dibujo en la imagen del sector) -->
     ${hasDrawing ? `
       <div class="ml-route-view-section">
-        <button class="ml-route-view-btn" onclick="mlViewRouteInSector('${schoolId}', '${encodedSector}', ${routeId}, ${isTrinomial ? (Number(props._variantIndex) || 0) : 0})">
+        <button class="ml-route-view-btn" onclick="mlViewRouteInSector('${kxJs(schoolId)}', '${kxJs(encodedSector)}', ${Number(routeId)}, ${isTrinomial ? (Number(props._variantIndex) || 0) : 0})">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
             <circle cx="12" cy="12" r="3"/>
@@ -4553,7 +4553,7 @@ async function mlBuildVariantSlideHTML(variantData, isTrinomial) {
     <!-- Botón Vincular (si no tiene dibujo y es spotter/admin) -->
     ${!hasDrawing && isSpotter ? `
       <div class="ml-route-dev-section">
-        <button class="ml-route-dev-btn" onclick="mlOpenDrawingEditor(${routeId})">
+        <button class="ml-route-dev-btn" onclick="mlOpenDrawingEditor(${Number(routeId)})">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
             <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
@@ -4753,7 +4753,7 @@ function kxFillRouteSheet(props, { isTrinomial = false, contribute = true } = {}
 
   // --- Cabecera ---
   const nameEl = document.getElementById('rbs-route-name');
-  if (nameEl) nameEl.innerHTML = routeName + getVariantLabel(props);
+  if (nameEl) nameEl.innerHTML = kxEscHTML(routeName) + getVariantLabel(props);
   const sectorEl = document.getElementById('rbs-route-sector');
   if (sectorEl) {
     sectorEl.textContent = sectorName ? `Sector ${sectorName}` : '';
@@ -5058,6 +5058,17 @@ function kxEscHTML(str) {
   return String(str).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
 
+// Cadena dentro de '…' en un atributo onclick: todo lo que no sea inocuo viaja como \uXXXX
+function kxJs(v) {
+  return String(v == null ? '' : v).replace(/[^A-Za-z0-9 _.\-]/g, ch => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'));
+}
+
+// Enlaces escritos por usuarios: solo http y https
+function kxSafeLink(v) {
+  const s = String(v == null ? '' : v).trim();
+  return /^https?:\/\//i.test(s) ? kxEscHTML(s) : '';
+}
+
 // Palabras que describen el estilo de escalada de una vía (y conectores o adjetivos que las acompañan)
 const KX_STYLE_WORDS = new Set(['placa', 'placas', 'fisura', 'fisuras', 'desplome', 'desplomes', 'desplomada', 'desplomado',
   'diedro', 'diedros', 'diedraco', 'techo', 'techos', 'techito', 'techaco', 'muro', 'espolón', 'espolon', 'arista',
@@ -5123,12 +5134,12 @@ function kxRouteChipsHTML({ routeId, schoolId, descripcion, estilo = null, exp, 
     if (has(value)) {
       // Spotters y admins corrigen el dato tocando la cápsula (el modal se abre con el valor actual)
       if (editable) {
-        return `<button type="button" class="kx-rchip is-editable${strong ? ' is-strong' : ''}${cls}" aria-label="Corregir: ${alt}" onclick="mlContributeField(${routeId}, '${schoolId}', '${field}', ${Number(suffix) || 1}, '${encName}', '${encodeURIComponent(current).replace(/'/g, '%27')}')"><img src="icons/${icon}" alt="" width="28" height="28"><span class="kx-rchip-text">${kxEscHTML(value)}</span></button>`;
+        return `<button type="button" class="kx-rchip is-editable${strong ? ' is-strong' : ''}${cls}" aria-label="Corregir: ${alt}" onclick="mlContributeField(${Number(routeId)}, '${kxJs(schoolId)}', '${field}', ${Number(suffix) || 1}, '${encName}', '${encodeURIComponent(current).replace(/'/g, '%27')}')"><img src="icons/${icon}" alt="" width="28" height="28"><span class="kx-rchip-text">${kxEscHTML(value)}</span></button>`;
       }
       return `<div class="kx-rchip${strong ? ' is-strong' : ''}${cls}"><img src="icons/${icon}" alt="${alt}" width="28" height="28"><span class="kx-rchip-text">${kxEscHTML(value)}</span></div>`;
     }
     if (!contribute) return '';
-    return `<button type="button" class="kx-rchip is-missing${cls}" onclick="mlContributeField(${routeId}, '${schoolId}', '${field}', ${Number(suffix) || 1}, '${encName}')"><img src="icons/${icon}" alt="" width="28" height="28"><span class="kx-rchip-text">${ask}</span></button>`;
+    return `<button type="button" class="kx-rchip is-missing${cls}" onclick="mlContributeField(${Number(routeId)}, '${kxJs(schoolId)}', '${field}', ${Number(suffix) || 1}, '${encName}')"><img src="icons/${icon}" alt="" width="28" height="28"><span class="kx-rchip-text">${ask}</span></button>`;
   };
   const expNum = has(exp) ? Number(exp) : null;
   const expText = has(exp) ? `${exp} ${expNum === 1 ? 'exprés' : 'expreses'}` : null;
@@ -5172,7 +5183,7 @@ function kxRouteGradeCardHTML(grade, gradeVoteData) {
         <div class="kx-rcard-head"><h3 class="kx-rcard-title">Grado recomendado</h3>${kxRouteInfoBtnHTML('grado', 'el grado recomendado')}</div>
         <p class="kx-rcard-sub">${sub}</p>
       </div>
-      <span class="kx-rgrade-soft${hasVotes ? '' : ' is-empty'}"${hasVotes ? ` style="background:rgba(${hexToRgbComponents(getGradeColor(shown))},0.5)"` : ''}>${shown}</span>
+      <span class="kx-rgrade-soft${hasVotes ? '' : ' is-empty'}"${hasVotes ? ` style="background:rgba(${hexToRgbComponents(getGradeColor(shown))},0.5)"` : ''}>${kxEscHTML(shown)}</span>
     </section>`;
 }
 
@@ -5235,7 +5246,7 @@ function kxRouteBookmarkIcon(active) {
  * Acciones sociales: Ascenso, Guardar, Comentarios, Compartir.
  */
 function kxRouteActionsHTML({ routeId, routeName, hasAscent = false, commentCount = 0 }) {
-  const enc = encodeURIComponent(routeName);
+  const enc = encodeURIComponent(routeName).replace(/'/g, '%27');
   const saved = isRouteInProjects(routeId);
   const iconCheck = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M7.8 12.3l2.8 2.8 5.6-5.8"/></svg>`;
   const iconComment = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.4 7.6L3.5 20.5l1.4-4.4A8.5 8.5 0 1 1 20.5 11.5z"/></svg>`;
@@ -5243,10 +5254,10 @@ function kxRouteActionsHTML({ routeId, routeName, hasAscent = false, commentCoun
   const badge = commentCount > 0 ? `<span class="kx-ract-count">${commentCount}</span>` : '';
   return `
     <div class="kx-ractions">
-      <button type="button" class="kx-ract${hasAscent ? ' is-done' : ''}" onclick="mlRegisterAscent(${routeId}, '${enc}')"><span class="kx-ract-icon">${iconCheck}</span><span class="kx-ract-label">Ascenso</span></button>
-      <button type="button" class="kx-ract${saved ? ' bookmark-active' : ''}" id="ml-bookmark-btn" aria-pressed="${saved}" onclick="mlToggleBookmark(${routeId}, '${enc}')"><span class="kx-ract-icon">${kxRouteBookmarkIcon(saved)}</span><span class="kx-ract-label">Guardar</span></button>
-      <button type="button" class="kx-ract" onclick="mlOpenComments(${routeId}, '${enc}')"><span class="kx-ract-icon">${iconComment}${badge}</span><span class="kx-ract-label">Comentarios</span></button>
-      <button type="button" class="kx-ract is-strong" onclick="mlShareRoute(${routeId}, '${enc}')"><span class="kx-ract-icon">${iconShare}</span><span class="kx-ract-label">Compartir</span></button>
+      <button type="button" class="kx-ract${hasAscent ? ' is-done' : ''}" onclick="mlRegisterAscent(${Number(routeId)}, '${enc}')"><span class="kx-ract-icon">${iconCheck}</span><span class="kx-ract-label">Ascenso</span></button>
+      <button type="button" class="kx-ract${saved ? ' bookmark-active' : ''}" id="ml-bookmark-btn" aria-pressed="${saved}" onclick="mlToggleBookmark(${Number(routeId)}, '${enc}')"><span class="kx-ract-icon">${kxRouteBookmarkIcon(saved)}</span><span class="kx-ract-label">Guardar</span></button>
+      <button type="button" class="kx-ract" onclick="mlOpenComments(${Number(routeId)}, '${enc}')"><span class="kx-ract-icon">${iconComment}${badge}</span><span class="kx-ract-label">Comentarios</span></button>
+      <button type="button" class="kx-ract is-strong" onclick="mlShareRoute(${Number(routeId)}, '${enc}')"><span class="kx-ract-icon">${iconShare}</span><span class="kx-ract-label">Compartir</span></button>
     </div>`;
 }
 
@@ -5337,7 +5348,7 @@ function generateAlejeBarHTML(routeId, schoolId, avgVote, userVote) {
 
   const segmentsHTML = segments.map(s => {
     const activeClass = userVote === s.level ? 'ml-route-aleje-active' : '';
-    return `<div class="ml-route-aleje-segment ${s.cls} ${activeClass}" onclick="mlVoteAleje(${routeId}, '${schoolId}', ${s.level})" data-level="${s.level}"></div>`;
+    return `<div class="ml-route-aleje-segment ${s.cls} ${activeClass}" onclick="mlVoteAleje(${Number(routeId)}, '${kxJs(schoolId)}', ${s.level})" data-level="${s.level}"></div>`;
   }).join('');
 
   // Marcador de media: posicionar en % sobre la barra (cada segmento = 20%)
@@ -5576,7 +5587,7 @@ function generateGradeSliderHTML(routeId, schoolId, grade, gradeVoteData) {
   let feedbackHTML = '';
 
   return `
-    <div class="ml-grade-slider" data-route="${routeId}" data-school="${schoolId}" data-official-idx="${officialIdx}" data-label-indices="${labelIndices.join(',')}">
+    <div class="ml-grade-slider" data-route="${routeId}" data-school="${kxEscHTML(schoolId)}" data-official-idx="${officialIdx}" data-label-indices="${labelIndices.join(',')}">
       <div class="ml-grade-slider-header">
         <span class="ml-route-aleje-label">Grado ${!hasUserVote ? '<span class="ml-route-aleje-hint">(vota)</span>' : ''}</span>
         ${metaText ? `<span class="ml-grade-slider-meta">${metaText}</span>` : ''}
@@ -5587,11 +5598,11 @@ function generateGradeSliderHTML(routeId, schoolId, grade, gradeVoteData) {
                data-label-indices="${labelIndices.join(',')}"
                data-official-idx="${officialIdx}"
                data-route="${routeId}"
-               data-school="${schoolId}"
+               data-school="${kxEscHTML(schoolId)}"
                data-user-vote-step="${hasUserVote ? sliderValue : -1}"
                oninput="mlGradeSliderInput(this)"
                onclick="mlGradeSliderClick(this)"
-               onchange="mlVoteGrade(${routeId}, '${schoolId}', parseInt(this.getAttribute('data-label-indices').split(',')[parseInt(this.value)]))" />
+               onchange="mlVoteGrade(${Number(routeId)}, '${kxJs(schoolId)}', parseInt(this.getAttribute('data-label-indices').split(',')[parseInt(this.value)]))" />
         <div class="ml-grade-slider-tick" style="left:${tickLeft}"></div>
       </div>
       ${feedbackHTML}
@@ -5772,7 +5783,7 @@ function generateEstadoStarsHTML(routeId, schoolId, avgVote, userVote) {
   for (let i = 1; i <= 5; i++) {
     const filledClass = (userVote !== null && i <= userVote) ? 'ml-estado-star-filled' : '';
     const avgClass = (userVote === null && avgVote !== null && i <= Math.round(avgVote)) ? 'ml-estado-star-avg' : '';
-    starsHTML += `<span class="ml-estado-star ${filledClass} ${avgClass}" onclick="mlVoteEstado(${routeId}, '${schoolId}', ${i})" data-star="${i}" data-avg="${avgVote !== null ? avgVote : 0}" onmouseenter="mlEstadoHover(${i})" onmouseleave="mlEstadoHover(0)">&#9733;</span>`;
+    starsHTML += `<span class="ml-estado-star ${filledClass} ${avgClass}" onclick="mlVoteEstado(${Number(routeId)}, '${kxJs(schoolId)}', ${i})" data-star="${i}" data-avg="${avgVote !== null ? avgVote : 0}" onmouseenter="mlEstadoHover(${i})" onmouseleave="mlEstadoHover(0)">&#9733;</span>`;
   }
 
   let avgHTML = '';
@@ -6195,7 +6206,7 @@ function mlContributeField(routeId, schoolId, field, suffix = 1, encodedName = '
       ${fieldHTML}
       <div class="ml-contribute-actions">
         <button class="ml-contribute-btn ml-contribute-btn-cancel" onclick="this.closest('.ml-contribute-modal-overlay').remove()">Cancelar</button>
-        <button class="ml-contribute-btn ml-contribute-btn-submit" onclick="mlSubmitContribution(${routeId}, '${schoolId}')">${fixing ? 'Guardar' : 'Enviar'}</button>
+        <button class="ml-contribute-btn ml-contribute-btn-submit" onclick="mlSubmitContribution(${Number(routeId)}, '${kxJs(schoolId)}')">${fixing ? 'Guardar' : 'Enviar'}</button>
       </div>
     </div>
   `;
@@ -6765,11 +6776,11 @@ function kxRenderIncidentSheet() {
         <p class="ri-meta">Comunicada ${kxIncidentAgo(it.firstAt)} · ${avisos}${mine ? ' · ' : ''}${mine}</p>
         <p class="ri-q">¿Sigue ahí?</p>
         <div class="ri-actions" role="group" aria-label="¿Sigue ahí? ${kxEscHTML(it.label)}">
-          <button type="button" class="ri-vote is-yes${it.myVote === 'confirm' ? ' is-on' : ''}" aria-pressed="${it.myVote === 'confirm'}" onclick="kxVoteIncident('${it.type}', 'confirm', this)">
+          <button type="button" class="ri-vote is-yes${it.myVote === 'confirm' ? ' is-on' : ''}" aria-pressed="${it.myVote === 'confirm'}" onclick="kxVoteIncident('${kxJs(it.type)}', 'confirm', this)">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
             Sigue ahí<span class="ri-count">${it.reports + it.confirms}</span>
           </button>
-          <button type="button" class="ri-vote is-no${it.myVote === 'deny' ? ' is-on' : ''}" aria-pressed="${it.myVote === 'deny'}" onclick="kxVoteIncident('${it.type}', 'deny', this)">
+          <button type="button" class="ri-vote is-no${it.myVote === 'deny' ? ' is-on' : ''}" aria-pressed="${it.myVote === 'deny'}" onclick="kxVoteIncident('${kxJs(it.type)}', 'deny', this)">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             Ya no está<span class="ri-count">${it.denies}</span>
           </button>
@@ -7548,21 +7559,21 @@ function showSectorPopup(props, coords, extraHTML = '') {
   const html = `
     <div class="ml-sector-popup">
       <!-- Header: Nombre del sector -->
-      <div class="ml-sector-header">${sectorName}</div>
+      <div class="ml-sector-header">${kxEscHTML(sectorName)}</div>
 
       <!-- Fila de restricción -->
       <div class="ml-sector-row">
         <span class="ml-sector-icon">${restrictionIcon}</span>
         <div class="ml-sector-text">
-          <span style="color: ${restrictionColor}; font-weight: 600;">${restrictionText}</span>
-          <span style="color: #6b7280; font-size: 12px; margin-left: 6px;">${restrictionDates}</span>
+          <span style="color: ${restrictionColor}; font-weight: 600;">${kxEscHTML(restrictionText)}</span>
+          <span style="color: #6b7280; font-size: 12px; margin-left: 6px;">${kxEscHTML(restrictionDates)}</span>
         </div>
       </div>
 
       <!-- Fila de exposición -->
       <div class="ml-sector-row">
         <span class="ml-sector-icon">${exposureIcon}</span>
-        <span class="ml-sector-text" style="color: #f59e0b; font-weight: 500;">${exposureText}</span>
+        <span class="ml-sector-text" style="color: #f59e0b; font-weight: 500;">${kxEscHTML(exposureText)}</span>
       </div>
 
       <!-- Estado del Sector (se carga asincrónicamente) -->
@@ -7574,7 +7585,7 @@ function showSectorPopup(props, coords, extraHTML = '') {
       </div>
 
       <!-- Botón Ver Sector -->
-      <button class="ml-sector-view-btn" onclick="openSectorImageViewer('${mlCurrentSchool || 'valeria'}', '${sectorName.replace(/'/g, "\\'")}')">
+      <button class="ml-sector-view-btn" onclick="openSectorImageViewer('${kxJs(mlCurrentSchool || 'valeria')}', '${kxJs(sectorName)}')">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
           <circle cx="8.5" cy="8.5" r="1.5"/>
@@ -7728,14 +7739,14 @@ function showParkingPopup(props, coords) {
     <div class="ml-parking-popup">
       <div class="ml-parking-header">
         <span class="ml-parking-icon">🅿️</span>
-        <span class="ml-parking-name">${nombre}</span>
+        <span class="ml-parking-name">${kxEscHTML(nombre)}</span>
       </div>
 
-      ${descripcion ? `<p class="ml-parking-desc">${descripcion}</p>` : ''}
+      ${descripcion ? `<p class="ml-parking-desc">${kxEscHTML(descripcion)}</p>` : ''}
 
       <div class="ml-parking-info">
-        ${plazas ? `<span>🚗 ${plazas} plazas</span>` : ''}
-        ${tipo ? `<span>📍 ${tipo}</span>` : ''}
+        ${plazas ? `<span>🚗 ${kxEscHTML(plazas)} plazas</span>` : ''}
+        ${tipo ? `<span>📍 ${kxEscHTML(tipo)}</span>` : ''}
       </div>
 
       <button class="ml-parking-btn" onclick="window.open('${gmapsUrl}', '_blank')">
@@ -8538,7 +8549,7 @@ async function loadSchoolStats(schoolId, chartId) {
               stroke="${color}"
               stroke-dasharray="${dashArray}"
               stroke-dashoffset="${dashOffset}"
-              data-grade="${grade.toUpperCase()}"
+              data-grade="${kxEscHTML(grade.toUpperCase())}"
               data-count="${count}"
             />`;
 
@@ -8573,8 +8584,8 @@ async function loadSchoolStats(schoolId, chartId) {
             const c = segment.getAttribute('data-count');
             const color = segment.getAttribute('stroke');
             centerText.innerHTML = `
-               <div class="ml-total-vias is-grade" style="background: ${color}; color: ${kxGradeInk(color)};">${g}</div>
-               <div class="ml-total-label">${c} Vías</div>
+               <div class="ml-total-vias is-grade" style="background: ${color}; color: ${kxGradeInk(color)};">${kxEscHTML(g)}</div>
+               <div class="ml-total-label">${kxEscHTML(c)} Vías</div>
              `;
           });
 
@@ -8602,10 +8613,10 @@ function buildSchoolPopupHtml(school, chartId, gmapsUrl) {
 
   return `
     <div class='ml-school-popup-content'>
-      <button class='ml-popup-close-btn' id='btn-close-${school.id}'>&times;</button>
-      <div class='kx-off-slot' id='school-offline-${school.id}' hidden></div>
+      <button class='ml-popup-close-btn' id='btn-close-${kxEscHTML(school.id)}'>&times;</button>
+      <div class='kx-off-slot' id='school-offline-${kxEscHTML(school.id)}' hidden></div>
 
-      <h3 class='ml-school-title'>${school.nombre}</h3>
+      <h3 class='ml-school-title'>${kxEscHTML(school.nombre)}</h3>
 
       <div class='ml-grade-chart-section'>
         <div class='ml-chart-title'>Vías por Grado</div>
@@ -8616,12 +8627,12 @@ function buildSchoolPopupHtml(school, chartId, gmapsUrl) {
         </div>
       </div>
 
-      <div class='ml-weather-section' id='${weatherId}'>
+      <div class='ml-weather-section' id='${kxEscHTML(weatherId)}'>
         <div class='ml-weather-current'>
           <img class='ml-weather-icon' src='icons/weather/partly-cloudy.png?v=2' alt='Clima'>
           <div class='ml-weather-temp-container'>
             <span class='ml-weather-temp'>--°C</span>
-            <button class='ml-weather-toggle-btn' id='weather-toggle-${school.id}'>
+            <button class='ml-weather-toggle-btn' id='weather-toggle-${kxEscHTML(school.id)}'>
               <svg width='12' height='12' viewBox='0 0 12 12' fill='none'>
                 <path d='M2 4L6 8L10 4' stroke='currentColor' stroke-width='2' stroke-linecap='round'></path>
               </svg>
@@ -8633,12 +8644,12 @@ function buildSchoolPopupHtml(school, chartId, gmapsUrl) {
             <div>Viento: <span class='ml-weather-wind'>-- km/h</span></div>
           </div>
         </div>
-        <div class='ml-weather-forecast hidden' id='forecast-${school.id}'>
+        <div class='ml-weather-forecast hidden' id='forecast-${kxEscHTML(school.id)}'>
           <div class='ml-forecast-loading'>Cargando pronóstico...</div>
         </div>
       </div>
 
-      <div class='ml-rock-type kx-rock-tag' id='rock-type-${school.id}'>
+      <div class='ml-rock-type kx-rock-tag' id='rock-type-${kxEscHTML(school.id)}'>
         ${kxTagHTML({ icon: 'mountain', text: rockType })}
       </div>
 
@@ -8646,7 +8657,7 @@ function buildSchoolPopupHtml(school, chartId, gmapsUrl) {
         ${kxButtonHTML({ icon: 'navigation', label: '¿Cómo ir?', variant: 'secondary', attrs: { id: `btn-directions-${school.id}` } })}
         ${kxButtonHTML({ icon: 'map', label: 'Visitar escuela', variant: 'primary', attrs: { id: `btn-visit-${school.id}` } })}
       </div>
-      ${school.docId ? `<div class='ml-school-admin' id='school-admin-${school.id}'></div>` : ''}
+      ${school.docId ? `<div class='ml-school-admin' id='school-admin-${kxEscHTML(school.id)}'></div>` : ''}
     </div>
   `;
 }
@@ -10145,7 +10156,7 @@ function renderDonutChart(gradeData) {
     segments += `
       <circle
         class="bs-donut-segment"
-        data-grade="${grade}"
+        data-grade="${kxEscHTML(grade)}"
         data-count="${count}"
         cx="${center}"
         cy="${center}"
@@ -10189,8 +10200,8 @@ function renderDonutChart(gradeData) {
     // El grado va en una cápsula con su color real (los pastel como texto suelto apenas se leían)
     const color = segment.getAttribute('stroke');
     centerText.innerHTML = `
-      <div class="bs-donut-total is-grade" style="background: ${color}; color: ${kxGradeInk(color)};">${grade.toUpperCase()}</div>
-      <div class="bs-donut-label">${count} ${count === '1' ? 'Vía' : 'Vías'}</div>
+      <div class="bs-donut-total is-grade" style="background: ${color}; color: ${kxGradeInk(color)};">${kxEscHTML(grade.toUpperCase())}</div>
+      <div class="bs-donut-label">${kxEscHTML(count)} ${count === '1' ? 'Vía' : 'Vías'}</div>
     `;
     // El segmento tocado destaca y el resto se atenúa: los grados con pocas vías se distinguen mejor
     svgSegments.forEach(s => s.classList.toggle('is-dim', s !== segment));
@@ -10947,7 +10958,7 @@ const KX_ADMIN_ICONS = {
 function kxCommunityFooterHTML({ kind, docId, coords, author, isAdmin }) {
   if (!docId) return '';
   kxAdminItems.set(docId, { kind, coords });
-  const id = kxEscHTML(docId);
+  const id = kxJs(docId);
   const who = author ? ` por <strong>${kxEscHTML(author)}</strong>` : ' por la comunidad';
   const tools = isAdmin ? `
     <div class="kx-rcommunity-admin">
@@ -11066,11 +11077,11 @@ function setupUserPOIInteraction(layerId) {
     const adminRole = await checkAdminRole();
     const adminHTML = adminRole === 'admin' && props.docId ? `
       <div style="display:flex;gap:8px;flex-wrap:wrap;padding:8px 0 0;">
-        <button onclick="mlDeletePendingItem('pending_poi','${props.docId}');document.querySelectorAll('.maplibregl-popup').forEach(p=>p.remove());"
+        <button onclick="mlDeletePendingItem('pending_poi','${kxJs(props.docId)}');document.querySelectorAll('.maplibregl-popup').forEach(p=>p.remove());"
           style="flex:1;background:#DC2626;color:white;border:none;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:12px;font-weight:600;">
           🗑️ Eliminar
         </button>
-        <button onclick="mlStartEditPending('pending_poi','${props.docId}','Point',[${props.lng},${props.lat}]);document.querySelectorAll('.maplibregl-popup').forEach(p=>p.remove());"
+        <button onclick="mlStartEditPending('pending_poi','${kxJs(props.docId)}','Point',[${Number(props.lng)},${Number(props.lat)}]);document.querySelectorAll('.maplibregl-popup').forEach(p=>p.remove());"
           style="flex:1;background:#2563EB;color:white;border:none;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:12px;font-weight:600;">
           ✏️ Mover
         </button>
@@ -11084,11 +11095,11 @@ function setupUserPOIInteraction(layerId) {
 
     const popupHTML = `
       <div class="poi-popup-content">
-        <div class="poi-popup-icon">${emoji}</div>
+        <div class="poi-popup-icon">${kxEscHTML(emoji)}</div>
         <div class="poi-popup-info">
-          <div class="poi-popup-type">${descCapitalized}</div>
-          ${nombre ? `<div class="poi-popup-name">${nombre}</div>` : ''}
-          ${link ? `<div class="poi-popup-name"><a href="${link}" target="_blank" style="color:#4285f4;">Ver enlace</a></div>` : ''}
+          <div class="poi-popup-type">${kxEscHTML(descCapitalized)}</div>
+          ${nombre ? `<div class="poi-popup-name">${kxEscHTML(nombre)}</div>` : ''}
+          ${kxSafeLink(link) ? `<div class="poi-popup-name"><a href="${kxSafeLink(link)}" rel="noopener noreferrer" target="_blank" style="color:#4285f4;">Ver enlace</a></div>` : ''}
         </div>
       </div>
       <button class="poi-popup-directions-btn" id="${poiBtnId}">🧭 ¿Cómo llegar?</button>
@@ -11457,8 +11468,8 @@ async function loadMyPendingRoutesFromFirestore(schoolId, minZoom = 14) {
                 new maplibregl.Popup({ closeButton: true, maxWidth: '260px' })
                   .setLngLat(coords)
                   .setHTML(`<div style="padding:8px;font-size:13px;">
-                    <strong>⏳ ${props.nombre}</strong><br>
-                    Grado: ${props.grado1} · Sector: ${props.sector || '—'}<br>
+                    <strong>⏳ ${kxEscHTML(props.nombre)}</strong><br>
+                    Grado: ${kxEscHTML(props.grado1)} · Sector: ${kxEscHTML(props.sector || '—')}<br>
                     <small style="color:#f97316;font-weight:600;">Pendiente de aprobación</small>
                   </div>`)
                   .addTo(mlMap);
@@ -11559,8 +11570,8 @@ async function loadMyPendingPOIFromFirestore(schoolId) {
               new maplibregl.Popup({ closeButton: true, maxWidth: '260px' })
                 .setLngLat(coords)
                 .setHTML(`<div style="padding:8px;font-size:13px;">
-                  <strong>${props._emoji || '📍'} ${props._poiType}</strong>
-                  ${props.nombre ? `<br>${props.nombre}` : ''}
+                  <strong>${kxEscHTML(props._emoji || '📍')} ${kxEscHTML(props._poiType)}</strong>
+                  ${props.nombre ? `<br>${kxEscHTML(props.nombre)}` : ''}
                   <br><small style="color:#f97316;font-weight:600;">⏳ Pendiente de aprobación</small>
                 </div>`)
                 .addTo(mlMap);
@@ -11663,7 +11674,7 @@ async function loadMyPendingSectorsFromFirestore(schoolId) {
                 new maplibregl.Popup({ closeButton: true, maxWidth: '260px' })
                   .setLngLat(e.lngLat)
                   .setHTML(`<div style="padding:8px;font-size:13px;">
-                    <strong>📐 ${props.nombre}</strong><br>
+                    <strong>📐 ${kxEscHTML(props.nombre)}</strong><br>
                     <small style="color:#f97316;font-weight:600;">⏳ Sector pendiente de aprobación</small>
                   </div>`)
                   .addTo(mlMap);
@@ -11763,9 +11774,9 @@ async function loadMyPendingSchoolsFromFirestore() {
       const coords = JSON.parse(props.coords);
       const popupHTML = `
         <div style="padding:10px;font-size:13px;max-width:220px;">
-          <strong>${props.nombre}</strong><br>
+          <strong>${kxEscHTML(props.nombre)}</strong><br>
           <span style="color:#f97316;font-weight:600;">⏳ Pendiente de aprobación</span><br><br>
-          <button onclick="mlLoadSchool('${props.id}', true); this.closest('.maplibregl-popup').remove();"
+          <button onclick="mlLoadSchool('${kxJs(props.id)}', true); this.closest('.maplibregl-popup').remove();"
             style="background:#f97316;color:white;border:none;border-radius:6px;padding:6px 12px;cursor:pointer;font-size:12px;width:100%;">
             Añadir sectores y vías
           </button>
@@ -11890,15 +11901,15 @@ async function loadAllPendingForAdmin(schoolId, minZoom = 14) {
             new maplibregl.Popup({ closeButton: true, maxWidth: '290px' })
               .setLngLat(coords)
               .setHTML(`<div style="padding:10px;font-size:13px;">
-                <strong style="color:#DC2626;">⏳ ${props.nombre}</strong><br>
-                Grado: ${props.grado1} · Sector: ${props.sector || '—'}<br>
-                <small style="color:#9ca3af;">Por: ${props.createdBy}</small><br><br>
+                <strong style="color:#DC2626;">⏳ ${kxEscHTML(props.nombre)}</strong><br>
+                Grado: ${kxEscHTML(props.grado1)} · Sector: ${kxEscHTML(props.sector || '—')}<br>
+                <small style="color:#9ca3af;">Por: ${kxEscHTML(props.createdBy)}</small><br><br>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button onclick="mlDeletePendingItem('pending_routes','${props.docId}');this.closest('.maplibregl-popup').remove();"
+                  <button onclick="mlDeletePendingItem('pending_routes','${kxJs(props.docId)}');this.closest('.maplibregl-popup').remove();"
                     style="flex:1;background:#DC2626;color:white;border:none;border-radius:6px;padding:7px 10px;cursor:pointer;font-size:12px;font-weight:600;">
                     🗑️ Eliminar
                   </button>
-                  <button onclick="mlStartEditPending('pending_routes','${props.docId}','Point',[${props.lng},${props.lat}]);this.closest('.maplibregl-popup').remove();"
+                  <button onclick="mlStartEditPending('pending_routes','${kxJs(props.docId)}','Point',[${Number(props.lng)},${Number(props.lat)}]);this.closest('.maplibregl-popup').remove();"
                     style="flex:1;background:#2563EB;color:white;border:none;border-radius:6px;padding:7px 10px;cursor:pointer;font-size:12px;font-weight:600;">
                     ✏️ Editar
                   </button>
@@ -11978,15 +11989,15 @@ async function loadAllPendingForAdmin(schoolId, minZoom = 14) {
             new maplibregl.Popup({ closeButton: true, maxWidth: '290px' })
               .setLngLat(coords)
               .setHTML(`<div style="padding:10px;font-size:13px;">
-                <strong style="color:#DC2626;">📍 ${props._poiType}</strong>
-                ${props.nombre ? `<br>${props.nombre}` : ''}
-                <br><small style="color:#9ca3af;">Por: ${props.createdBy}</small><br><br>
+                <strong style="color:#DC2626;">📍 ${kxEscHTML(props._poiType)}</strong>
+                ${props.nombre ? `<br>${kxEscHTML(props.nombre)}` : ''}
+                <br><small style="color:#9ca3af;">Por: ${kxEscHTML(props.createdBy)}</small><br><br>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button onclick="mlDeletePendingItem('pending_poi','${props.docId}');this.closest('.maplibregl-popup').remove();"
+                  <button onclick="mlDeletePendingItem('pending_poi','${kxJs(props.docId)}');this.closest('.maplibregl-popup').remove();"
                     style="flex:1;background:#DC2626;color:white;border:none;border-radius:6px;padding:7px 10px;cursor:pointer;font-size:12px;font-weight:600;">
                     🗑️ Eliminar
                   </button>
-                  <button onclick="mlStartEditPending('pending_poi','${props.docId}','Point',[${props.lng},${props.lat}]);this.closest('.maplibregl-popup').remove();"
+                  <button onclick="mlStartEditPending('pending_poi','${kxJs(props.docId)}','Point',[${Number(props.lng)},${Number(props.lat)}]);this.closest('.maplibregl-popup').remove();"
                     style="flex:1;background:#2563EB;color:white;border:none;border-radius:6px;padding:7px 10px;cursor:pointer;font-size:12px;font-weight:600;">
                     ✏️ Editar
                   </button>
@@ -12018,7 +12029,7 @@ async function loadAllPendingForAdmin(schoolId, minZoom = 14) {
         if (data.schoolId && data.schoolId !== schoolId) return;
         if (!data.vertices || data.vertices.length < 2) return;
         const coords = data.vertices.map(v => [v.lng, v.lat]);
-        const verticesCoordsStr = '[' + coords.map(c => `[${c[0]},${c[1]}]`).join(',') + ']';
+        const verticesCoordsStr = '[' + coords.map(c => `[${Number(c[0])},${Number(c[1])}]`).join(',') + ']';
         features.push({
           type: 'Feature',
           properties: {
@@ -12065,14 +12076,14 @@ async function loadAllPendingForAdmin(schoolId, minZoom = 14) {
             new maplibregl.Popup({ closeButton: true, maxWidth: '290px' })
               .setLngLat(e.lngLat)
               .setHTML(`<div style="padding:10px;font-size:13px;">
-                <strong style="color:#DC2626;">📐 ${props.nombre}</strong><br>
-                <small style="color:#9ca3af;">Por: ${props.createdBy}</small><br><br>
+                <strong style="color:#DC2626;">📐 ${kxEscHTML(props.nombre)}</strong><br>
+                <small style="color:#9ca3af;">Por: ${kxEscHTML(props.createdBy)}</small><br><br>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button onclick="mlDeletePendingItem('pending_sectors','${props.docId}');this.closest('.maplibregl-popup').remove();"
+                  <button onclick="mlDeletePendingItem('pending_sectors','${kxJs(props.docId)}');this.closest('.maplibregl-popup').remove();"
                     style="flex:1;background:#DC2626;color:white;border:none;border-radius:6px;padding:7px 10px;cursor:pointer;font-size:12px;font-weight:600;">
                     🗑️ Eliminar
                   </button>
-                  <button onclick="mlStartEditPending('pending_sectors','${props.docId}','LineString',${props.verticesCoordsStr});this.closest('.maplibregl-popup').remove();"
+                  <button onclick="mlStartEditPending('pending_sectors','${kxJs(props.docId)}','LineString',${props.verticesCoordsStr});this.closest('.maplibregl-popup').remove();"
                     style="flex:1;background:#2563EB;color:white;border:none;border-radius:6px;padding:7px 10px;cursor:pointer;font-size:12px;font-weight:600;">
                     ✏️ Editar
                   </button>
@@ -12163,20 +12174,20 @@ async function loadAllPendingSchoolsForAdmin() {
       new maplibregl.Popup({ closeButton: true, maxWidth: '290px' })
         .setLngLat(coords)
         .setHTML(`<div style="padding:10px;font-size:13px;max-width:250px;">
-          <strong style="color:#DC2626;">${props.nombre}</strong><br>
-          <small style="color:#9ca3af;">Por: ${props.createdBy}</small><br>
+          <strong style="color:#DC2626;">${kxEscHTML(props.nombre)}</strong><br>
+          <small style="color:#9ca3af;">Por: ${kxEscHTML(props.createdBy)}</small><br>
           <span style="color:#DC2626;font-weight:600;">⏳ Pendiente de aprobación</span><br><br>
           <div style="display:flex;flex-direction:column;gap:8px;">
-            <button onclick="mlLoadSchool('${props.id}',true);this.closest('.maplibregl-popup').remove();"
+            <button onclick="mlLoadSchool('${kxJs(props.id)}',true);this.closest('.maplibregl-popup').remove();"
               style="background:#2563EB;color:white;border:none;border-radius:6px;padding:8px 12px;cursor:pointer;font-size:12px;font-weight:600;">
               Gestionar sectores y vías
             </button>
             <div style="display:flex;gap:8px;">
-              <button onclick="mlStartEditPending('pending_schools','${props.docId}','Point',[${props.lng},${props.lat}]);this.closest('.maplibregl-popup').remove();"
+              <button onclick="mlStartEditPending('pending_schools','${kxJs(props.docId)}','Point',[${Number(props.lng)},${Number(props.lat)}]);this.closest('.maplibregl-popup').remove();"
                 style="flex:1;background:#6b7280;color:white;border:none;border-radius:6px;padding:7px 10px;cursor:pointer;font-size:12px;font-weight:600;">
                 ✏️ Mover
               </button>
-              <button onclick="mlDeletePendingItem('pending_schools','${props.docId}');this.closest('.maplibregl-popup').remove();"
+              <button onclick="mlDeletePendingItem('pending_schools','${kxJs(props.docId)}');this.closest('.maplibregl-popup').remove();"
                 style="flex:1;background:#DC2626;color:white;border:none;border-radius:6px;padding:7px 10px;cursor:pointer;font-size:12px;font-weight:600;">
                 🗑️ Eliminar
               </button>

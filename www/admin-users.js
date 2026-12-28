@@ -38,6 +38,11 @@ async function checkAdminStatus() {
     }
 }
 
+// El email y el nombre pueden venir de una solicitud de spotter: texto del usuario, nunca marcado
+function escapeAdminUser(text) {
+    return String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 /**
  * Load and display authorized users
  */
@@ -69,14 +74,14 @@ async function loadUsers() {
             html += `
                 <div class="user-card">
                     <div class="user-info">
-                        <div class="user-email">${data.email || 'Email no disponible'}</div>
+                        <div class="user-email">${escapeAdminUser(data.email || 'Email no disponible')}</div>
                         <span class="user-role ${roleClass}">${roleLabel}</span>
-                        ${data.name ? `<span class="user-role">${data.name}</span>` : ''}
-                        <div class="user-uid">UID: ${uid}</div>
+                        ${data.name ? `<span class="user-role">${escapeAdminUser(data.name)}</span>` : ''}
+                        <div class="user-uid">UID: ${escapeAdminUser(uid)}</div>
                     </div>
                     <button 
                         class="btn btn-danger" 
-                        onclick="removeUser('${uid}', '${data.email || uid}')"
+                        data-remove-user
                         ${uid === currentUser.uid ? 'disabled title="No puedes eliminarte a ti mismo"' : ''}
                     >
                         Eliminar
@@ -86,13 +91,17 @@ async function loadUsers() {
         });
 
         usersList.innerHTML = html;
+        usersList.querySelectorAll('[data-remove-user]').forEach((btn, i) => {
+            const doc = snapshot.docs[i];
+            btn.addEventListener('click', () => removeUser(doc.id, doc.data().email || doc.id));
+        });
 
     } catch (error) {
         console.error('Error loading users:', error);
         usersList.innerHTML = `
             <div class="empty-state" style="color: #ff4757;">
                 <p>Error al cargar usuarios</p>
-                <p style="font-size: 12px;">${error.message}</p>
+                <p style="font-size: 12px;">${escapeAdminUser(error.message)}</p>
             </div>
         `;
     }

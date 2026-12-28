@@ -244,7 +244,7 @@ async function openSectorImageViewer(schoolId, sectorName, startIndex = 0) {
           </svg>
         </button>
         <div class="sector-viewer-title-container">
-          <h2 class="sector-viewer-title">${sectorName}</h2>
+          <h2 class="sector-viewer-title">${kxEsc(sectorName)}</h2>
           <span class="sector-gallery-counter" id="gallery-counter">${currentGalleryIndex + 1} / ${sectorGalleryImages.length}</span>
         </div>
         <div class="sector-viewer-actions">
@@ -255,14 +255,14 @@ async function openSectorImageViewer(schoolId, sectorName, startIndex = 0) {
                 <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
               </svg>
             </button>
-              <button class="sector-viewer-upload" onclick="showSectorUploadModal('${schoolId}', '${encodeURIComponent(sectorName)}')" title="Añadir foto">
+              <button class="sector-viewer-upload" onclick="showSectorUploadModal('${kxJs(schoolId)}', '${kxJs(encodeURIComponent(sectorName))}')" title="Añadir foto">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                   <polyline points="17 8 12 3 7 8"/>
                   <line x1="12" y1="3" x2="12" y2="15"/>
                 </svg>
               </button>
-            <button class="sector-viewer-manage" onclick="openGalleryManageModal('${schoolId}', '${encodeURIComponent(sectorName)}')" title="Gestionar galería">
+            <button class="sector-viewer-manage" onclick="openGalleryManageModal('${kxJs(schoolId)}', '${kxJs(encodeURIComponent(sectorName))}')" title="Gestionar galería">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="3" y="3" width="7" height="7"></rect>
                 <rect x="14" y="3" width="7" height="7"></rect>
@@ -280,7 +280,7 @@ async function openSectorImageViewer(schoolId, sectorName, startIndex = 0) {
           ${sectorGalleryImages.map((img, idx) => `
             <div class="gallery-slide ${idx === currentGalleryIndex ? 'active' : ''}" data-index="${idx}">
               <div class="sector-viewer-image-container" id="sector-viewer-container-${idx}">
-                <img ${idx === currentGalleryIndex ? `src="${img.url}" fetchpriority="high"` : `data-src="${img.url}"`} decoding="async" alt="${sectorName} - Foto ${idx + 1}" class="sector-viewer-image" id="sector-full-image-${idx}" data-image-id="${img.id}">
+                <img ${idx === currentGalleryIndex ? `src="${kxEsc(img.url)}" fetchpriority="high"` : `data-src="${kxEsc(img.url)}"`} decoding="async" alt="${kxEsc(sectorName)} - Foto ${idx + 1}" class="sector-viewer-image" id="sector-full-image-${idx}" data-image-id="${kxEsc(img.id)}">
                 <canvas id="sector-viewer-canvas-${idx}" class="sector-viewer-canvas" style="display: none;"></canvas>
               </div>
             </div>
@@ -326,9 +326,9 @@ async function openSectorImageViewer(schoolId, sectorName, startIndex = 0) {
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
         </button>
-        <h2 class="sector-viewer-title">${sectorName}</h2>
+        <h2 class="sector-viewer-title">${kxEsc(sectorName)}</h2>
         ${isAdmin ? `
-          <button class="sector-viewer-upload" onclick="showSectorUploadModal('${schoolId}', '${encodeURIComponent(sectorName)}')">
+          <button class="sector-viewer-upload" onclick="showSectorUploadModal('${kxJs(schoolId)}', '${kxJs(encodeURIComponent(sectorName))}')">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
               <polyline points="17 8 12 3 7 8"/>
@@ -347,7 +347,7 @@ async function openSectorImageViewer(schoolId, sectorName, startIndex = 0) {
         </div>
         <p class="sector-placeholder-text">No hay imágenes disponibles para este sector</p>
         ${isAdmin ? `
-          <button class="sector-upload-btn" onclick="showSectorUploadModal('${schoolId}', '${encodeURIComponent(sectorName)}')">
+          <button class="sector-upload-btn" onclick="showSectorUploadModal('${kxJs(schoolId)}', '${kxJs(encodeURIComponent(sectorName))}')">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
               <polyline points="17 8 12 3 7 8"/>
@@ -1074,8 +1074,8 @@ function showSectorUploadModal(schoolId, encodedSectorName) {
 
       <div class="sector-upload-body">
         <p class="sector-upload-info">
-          <strong>Sector:</strong> ${sectorName}<br>
-          <strong>Escuela:</strong> ${MAPLIBRE_SCHOOLS[schoolId]?.name || schoolId}
+          <strong>Sector:</strong> ${kxEsc(sectorName)}<br>
+          <strong>Escuela:</strong> ${kxEsc(MAPLIBRE_SCHOOLS[schoolId]?.name || schoolId)}
         </p>
 
         <div class="sector-upload-dropzone" id="sector-dropzone">
@@ -1108,7 +1108,7 @@ function showSectorUploadModal(schoolId, encodedSectorName) {
 
       <div class="sector-upload-footer">
         <button class="sector-btn-cancel" onclick="closeSectorUploadModal()">Cancelar</button>
-        <button class="sector-btn-upload" id="sector-upload-btn" onclick="uploadSectorImage('${schoolId}', '${encodedSectorName}')" disabled>
+        <button class="sector-btn-upload" id="sector-upload-btn" onclick="uploadSectorImage('${kxJs(schoolId)}', '${kxJs(encodedSectorName)}')" disabled>
           Subir fotos
         </button>
       </div>
@@ -1484,7 +1484,7 @@ function showDeleteSectorImageModal(schoolId, encodedSectorName) {
 
       <div class="sector-delete-body">
         <p class="sector-delete-warning">
-          ¿Estás seguro de que quieres eliminar la imagen del sector <strong>"${sectorName}"</strong>?
+          ¿Estás seguro de que quieres eliminar la imagen del sector <strong>"${kxEsc(sectorName)}"</strong>?
         </p>
         <p class="sector-delete-info">
           Esta acción eliminará permanentemente la imagen del servidor. Los dibujos de vías asociados se mantendrán, pero no serán visibles hasta que subas una nueva imagen.
@@ -1493,7 +1493,7 @@ function showDeleteSectorImageModal(schoolId, encodedSectorName) {
 
       <div class="sector-delete-footer">
         <button class="sector-btn-cancel" onclick="closeDeleteSectorImageModal()">Cancelar</button>
-        <button class="sector-btn-delete" id="sector-delete-btn" onclick="deleteSectorImage('${schoolId}', '${encodedSectorName}')">
+        <button class="sector-btn-delete" id="sector-delete-btn" onclick="deleteSectorImage('${kxJs(schoolId)}', '${kxJs(encodedSectorName)}')">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="3 6 5 6 21 6"/>
             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
@@ -1619,7 +1619,7 @@ function showSectorToast(message, type = 'info') {
 function getSectorViewButtonHTML(schoolId, sectorName) {
   const encodedName = encodeURIComponent(sectorName);
   return `
-    <button class="ml-sector-view-btn" onclick="openSectorImageViewer('${schoolId}', '${sectorName}')">
+    <button class="ml-sector-view-btn" onclick="openSectorImageViewer('${kxJs(schoolId)}', '${kxJs(sectorName)}')">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
         <circle cx="8.5" cy="8.5" r="1.5"/>
@@ -2485,20 +2485,20 @@ async function openGalleryManageModal(schoolId, encodedSectorName) {
 
       <div class="gallery-manage-body">
         <p class="gallery-manage-info">
-          <strong>Sector:</strong> ${sectorName}<br>
+          <strong>Sector:</strong> ${kxEsc(sectorName)}<br>
           <span class="gallery-manage-hint">Arrastra las imágenes para reordenarlas. La primera imagen será la portada.</span>
         </p>
 
         <div class="gallery-manage-grid" id="gallery-manage-grid">
           ${images.map((img, idx) => `
-            <div class="gallery-manage-item" data-id="${img.id}" data-order="${idx}" draggable="true">
+            <div class="gallery-manage-item" data-id="${kxEsc(img.id)}" data-order="${idx}" draggable="true">
               <div class="gallery-manage-thumb">
-                <img src="${img.url}" alt="Imagen ${idx + 1}">
+                <img src="${kxEsc(img.url)}" alt="Imagen ${idx + 1}">
                 <span class="gallery-manage-order">${idx + 1}</span>
                 ${idx === 0 ? '<span class="gallery-manage-cover">Portada</span>' : ''}
               </div>
               <div class="gallery-manage-actions">
-                <button class="gallery-delete-btn" onclick="deleteGalleryImage('${schoolId}', '${encodeURIComponent(sectorName)}', '${img.id}')" title="Eliminar">
+                <button class="gallery-delete-btn" onclick="deleteGalleryImage('${kxJs(schoolId)}', '${kxJs(encodeURIComponent(sectorName))}', '${kxJs(img.id)}')" title="Eliminar">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <polyline points="3 6 5 6 21 6"/>
                     <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
@@ -3529,8 +3529,8 @@ function showHoverRoutePopup(drawing, number, mouseX, mouseY) {
   popup.className = 'sv-hover-popup';
   popup.innerHTML = `
     <div class="sv-hover-popup-content">
-      <span class="sv-hover-grade" style="background-color: ${gradeColor}; color: ${kxGradeInk(gradeColor)}">${grado}</span>
-      <span class="sv-hover-name">${routeName}</span>
+      <span class="sv-hover-grade" style="background-color: ${gradeColor}; color: ${kxGradeInk(gradeColor)}">${kxEsc(grado)}</span>
+      <span class="sv-hover-name">${kxEsc(routeName)}</span>
     </div>
   `;
 
@@ -3734,8 +3734,8 @@ function showLockedRoutePopup(drawing, number) {
   popup.className = 'sv-locked-popup';
   popup.innerHTML = `
     <div class="sv-locked-popup-content sv-locked-popup-navigable">
-      <span class="sv-locked-grade" style="background-color: ${gradeColor}; color: ${kxGradeInk(gradeColor)}">${grado}</span>
-      <span class="sv-locked-name">${routeName}</span>
+      <span class="sv-locked-grade" style="background-color: ${gradeColor}; color: ${kxGradeInk(gradeColor)}">${kxEsc(grado)}</span>
+      <span class="sv-locked-name">${kxEsc(routeName)}</span>
       <span class="sv-locked-nav-arrow">&#x279C;</span>
     </div>
   `;
@@ -4096,7 +4096,7 @@ function showViewerRouteInfo(drawing, number) {
   info.innerHTML = `
     <div class="sv-route-info-content">
       <span class="sv-route-number">${number}</span>
-      <span class="sv-route-name">${routeName}</span>
+      <span class="sv-route-name">${kxEsc(routeName)}</span>
       <button class="sv-route-close" onclick="this.parentElement.parentElement.remove()">×</button>
     </div>
   `;

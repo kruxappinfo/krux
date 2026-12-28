@@ -294,6 +294,20 @@ function renderRoutes(routes) {
     }
 
     routesList.innerHTML = routes.map(route => createRouteCard(route)).join('');
+    kxBindCardActions(routesList, routes, {
+        map: route => viewRouteOnMap(route.id, route.coordinates[0], route.coordinates[1], route.schoolId || ''),
+        approve: route => approveRoute(route.id),
+        reject: route => rejectRoute(route.id),
+        edit: route => openEditModal(route.id),
+        delete: route => deleteRoute(route.id)
+    });
+}
+
+// Los botones de las tarjetas no llevan datos en el HTML: la acción se engancha aquí y el id del documento viaja en la
+// clausura. La tarjeta i-ésima es siempre la de items[i].
+function kxBindCardActions(listEl, items, actions) {
+    listEl.querySelectorAll(':scope > .route-card').forEach((card, i) => card.querySelectorAll('[data-action]').forEach(btn =>
+        btn.addEventListener('click', () => actions[btn.dataset.action](items[i]))));
 }
 
 function createRouteCard(route) {
@@ -305,7 +319,7 @@ function createRouteCard(route) {
         minute: '2-digit'
     }) : 'Fecha desconocida';
 
-    const statusClass = route.status || 'pending';
+    const statusClass = ['approved', 'rejected'].includes(route.status) ? route.status : 'pending';
     const statusText = {
         'pending': 'Pendiente',
         'approved': 'Aprobada',
@@ -345,11 +359,11 @@ function createRouteCard(route) {
                 </div>
                 <div>
                     <div class="route-detail-label">Express</div>
-                    <div class="route-detail-value">${route.exp1 || '-'}</div>
+                    <div class="route-detail-value">${escapeHtml(route.exp1 || '-')}</div>
                 </div>
                 <div>
                     <div class="route-detail-label">Metros</div>
-                    <div class="route-detail-value">${route.long1 ? route.long1 + 'm' : '-'}</div>
+                    <div class="route-detail-value">${route.long1 ? escapeHtml(route.long1) + 'm' : '-'}</div>
                 </div>
                 <div>
                     <div class="route-detail-label">Descripción</div>
@@ -364,7 +378,7 @@ function createRouteCard(route) {
 
             <div class="route-actions">
                 ${route.coordinates ? `
-                <button class="btn btn-primary btn-sm" onclick="viewRouteOnMap('${route.id}', ${route.coordinates[0]}, ${route.coordinates[1]}, '${escapeHtml(route.schoolId || '')}')">
+                <button class="btn btn-primary btn-sm" data-action="map">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
                     </svg>
@@ -372,26 +386,26 @@ function createRouteCard(route) {
                 </button>
                 ` : ''}
                 ${showActions ? `
-                <button class="btn btn-success btn-sm" onclick="approveRoute('${route.id}')">
+                <button class="btn btn-success btn-sm" data-action="approve">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                     </svg>
                     Aprobar
                 </button>
-                <button class="btn btn-danger btn-sm" onclick="rejectRoute('${route.id}')">
+                <button class="btn btn-danger btn-sm" data-action="reject">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                     </svg>
                     Rechazar
                 </button>
                 ` : ''}
-                <button class="btn btn-edit btn-sm" onclick="openEditModal('${route.id}')">
+                <button class="btn btn-edit btn-sm" data-action="edit">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                     </svg>
                     Editar
                 </button>
-                <button class="btn btn-delete btn-sm" onclick="deleteRoute('${route.id}')">
+                <button class="btn btn-delete btn-sm" data-action="delete">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                     </svg>
@@ -590,11 +604,11 @@ async function loadUsers() {
                 <tr>
                     <td>${escapeHtml(data.email || 'N/A')}</td>
                     <td><span class="badge ${badgeClass}">${roleLabel}</span></td>
-                    <td style="font-family: monospace; font-size: 12px; color: #999;">${uid.substring(0, 12)}...</td>
+                    <td style="font-family: monospace; font-size: 12px; color: #999;">${escapeHtml(uid.substring(0, 12))}...</td>
                     <td>
                         <button
                             class="btn btn-danger btn-sm"
-                            onclick="removeUser('${uid}', '${escapeHtml(data.email || uid)}')"
+                            data-remove-user
                             ${uid === currentUser?.uid ? 'disabled title="No puedes eliminarte"' : ''}
                         >
                             Eliminar
@@ -605,6 +619,10 @@ async function loadUsers() {
         });
 
         usersList.innerHTML = html;
+        const emails = snapshot.docs.map(doc => doc.data().email || doc.id);
+        usersList.querySelectorAll('[data-remove-user]').forEach((btn, i) => {
+            btn.addEventListener('click', () => removeUser(snapshot.docs[i].id, emails[i]));
+        });
 
     } catch (error) {
         console.error('Error cargando usuarios:', error);
@@ -677,11 +695,28 @@ async function removeUser(uid, email) {
 // UTILIDADES
 // ============================================
 
+// Vale para texto y para atributos entre comillas. NO sirve para meter datos dentro de un onclick="…":
+// el navegador deshace las entidades antes de ejecutar el código; ahí se usa addEventListener.
 function escapeHtml(text) {
     if (!text) return '';
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// La ruta de la foto la escribe quien aporta: solo se borra si está en la carpeta de su autor
+function kxOwnGymPhoto(item) {
+    const { authorId, storagePath } = item;
+    return !!authorId && typeof storagePath === 'string' && storagePath.startsWith(`gym-photos/${authorId}/`);
+}
+
+// Fotos de usuario: solo https y de los proveedores que usa la app (Google, Facebook, nuestro Storage). Lo demás, '' .
+const KX_PHOTO_HOSTS = ['firebasestorage.googleapis.com', 'graph.facebook.com', 'platform-lookaside.fbsbx.com', 'ui-avatars.com'];
+function kxSafePhotoUrl(value) {
+    if (typeof value !== 'string' || value.length > 2000) return '';
+    let url;
+    try { url = new URL(value); } catch (_) { return ''; }
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return '';
+    const ok = KX_PHOTO_HOSTS.includes(url.hostname) || url.hostname.endsWith('.googleusercontent.com');
+    return ok ? url.href : '';
 }
 
 function showToast(message, type = 'info') {
@@ -989,11 +1024,11 @@ async function loadRouteForMap(routeId, lng, lat) {
                 </div>
                 <div class="map-route-detail">
                     <div class="map-route-detail-label">Express</div>
-                    <div class="map-route-detail-value">${route.exp1 || '-'}</div>
+                    <div class="map-route-detail-value">${escapeHtml(route.exp1 || '-')}</div>
                 </div>
                 <div class="map-route-detail">
                     <div class="map-route-detail-label">Metros</div>
-                    <div class="map-route-detail-value">${route.long1 ? route.long1 + 'm' : '-'}</div>
+                    <div class="map-route-detail-value">${route.long1 ? escapeHtml(route.long1) + 'm' : '-'}</div>
                 </div>
                 <div class="map-route-detail">
                     <div class="map-route-detail-label">Enviada por</div>
@@ -1007,19 +1042,21 @@ async function loadRouteForMap(routeId, lng, lat) {
         if (route.status === 'pending') {
             actionsContainer.innerHTML = `
                 <button class="btn btn-secondary" onclick="closeMapModal()">Cerrar</button>
-                <button class="btn btn-danger" onclick="rejectRouteFromMap('${route.id}')">
+                <button class="btn btn-danger" data-action="map-reject">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                     </svg>
                     Rechazar
                 </button>
-                <button class="btn btn-success" onclick="approveRouteFromMap('${route.id}')">
+                <button class="btn btn-success" data-action="map-approve">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                     </svg>
                     Aprobar
                 </button>
             `;
+            actionsContainer.querySelector('[data-action="map-reject"]').addEventListener('click', () => rejectRouteFromMap(route.id));
+            actionsContainer.querySelector('[data-action="map-approve"]').addEventListener('click', () => approveRouteFromMap(route.id));
         } else {
             const statusText = route.status === 'approved' ? 'Aprobada' : 'Rechazada';
             actionsContainer.innerHTML = `
@@ -1153,9 +1190,9 @@ async function loadOfficialRoutesOnViewMap(schoolId) {
                 .setLngLat(e.lngLat)
                 .setHTML(`
                     <div style="padding: 8px;">
-                        <strong>${props.nombre || 'Sin nombre'}</strong><br>
-                        <span style="color: #3b82f6; font-weight: 600;">${props.grado1 || '?'}</span><br>
-                        <small>Sector: ${props.sector || '-'}</small><br>
+                        <strong>${escapeHtml(props.nombre || 'Sin nombre')}</strong><br>
+                        <span style="color: #3b82f6; font-weight: 600;">${escapeHtml(props.grado1 || '?')}</span><br>
+                        <small>Sector: ${escapeHtml(props.sector || '-')}</small><br>
                         <small style="color: #3b82f6;">✓ Vía Oficial</small>
                     </div>
                 `)
@@ -1505,9 +1542,9 @@ async function loadOfficialRoutesOnEditMap() {
                 .setLngLat(e.lngLat)
                 .setHTML(`
                     <div style="padding: 8px;">
-                        <strong>${props.nombre || 'Sin nombre'}</strong><br>
-                        <span style="color: #3b82f6; font-weight: 600;">${props.grado1 || '?'}</span><br>
-                        <small>Sector: ${props.sector || '-'}</small><br>
+                        <strong>${escapeHtml(props.nombre || 'Sin nombre')}</strong><br>
+                        <span style="color: #3b82f6; font-weight: 600;">${escapeHtml(props.grado1 || '?')}</span><br>
+                        <small>Sector: ${escapeHtml(props.sector || '-')}</small><br>
                         <small style="color: #3b82f6;">Vía Oficial</small>
                     </div>
                 `)
@@ -1642,9 +1679,9 @@ async function loadOtherRoutesOnEditMap() {
                 .setLngLat(e.lngLat)
                 .setHTML(`
                     <div style="padding: 8px;">
-                        <strong>${props.nombre}</strong><br>
-                        <span style="color: #667eea; font-weight: 600;">${props.grado}</span><br>
-                        <small>Sector: ${props.sector || '-'}</small><br>
+                        <strong>${escapeHtml(props.nombre)}</strong><br>
+                        <span style="color: #667eea; font-weight: 600;">${escapeHtml(props.grado)}</span><br>
+                        <small>Sector: ${escapeHtml(props.sector || '-')}</small><br>
                         <small style="color: ${props.status === 'approved' ? '#10b981' : props.status === 'rejected' ? '#ef4444' : '#f59e0b'};">
                             ${statusText}
                         </small>
@@ -2050,7 +2087,7 @@ async function loadSpotterRequests() {
 
         spotterRequests = [];
         snapshot.forEach(doc => {
-            spotterRequests.push({ id: doc.id, ...doc.data() });
+            spotterRequests.push({ ...doc.data(), id: doc.id });
         });
 
         // Ordenar en el cliente por fecha de creación (más recientes primero)
@@ -2113,12 +2150,13 @@ function renderSpotterRequests() {
         return;
     }
 
-    requestsList.innerHTML = spotterRequests.map(request => createSpotterRequestCard(request)).join('');
+    requestsList.replaceChildren(...spotterRequests.map(createSpotterRequestCard));
 }
 
-// Create spotter request card HTML
+// Tarjeta de una solicitud. El HTML es fijo; todo lo que escribe el solicitante entra después con textContent
+// o como propiedad del elemento, nunca como marcado.
 function createSpotterRequestCard(request) {
-    const createdAt = request.createdAt ? new Date(request.createdAt.toDate()).toLocaleDateString('es-ES', {
+    const createdAt = typeof request.createdAt?.toDate === 'function' ? request.createdAt.toDate().toLocaleDateString('es-ES', {
         year: 'numeric',
         month: 'short',
         day: 'numeric',
@@ -2126,41 +2164,59 @@ function createSpotterRequestCard(request) {
         minute: '2-digit'
     }) : 'Fecha desconocida';
 
-    const avatarUrl = request.userPhotoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(request.firstname + '+' + request.lastname)}&background=fbbf24&color=1f2937&size=56`;
-    const fullName = `${escapeHtml(request.firstname)} ${escapeHtml(request.lastname)}`;
+    const text = value => (typeof value === 'string' ? value : '');
+    const fullName = `${text(request.firstname)} ${text(request.lastname)}`;
+    const fallback = new URL('https://ui-avatars.com/api/');
+    fallback.search = new URLSearchParams({ name: `${text(request.firstname)}+${text(request.lastname)}`, background: 'fbbf24', color: '1f2937', size: '56' });
 
-    return `
-        <div class="spotter-request-card" data-request-id="${request.id}">
+    const template = document.createElement('template');
+    template.innerHTML = `
+        <div class="spotter-request-card">
             <div class="spotter-request-header">
-                <img src="${avatarUrl}" alt="${fullName}" class="spotter-avatar" onerror="this.src='https://ui-avatars.com/api/?name=U&background=fbbf24&color=1f2937&size=56'">
+                <img class="spotter-avatar" alt="">
                 <div class="spotter-info">
-                    <div class="spotter-name">${fullName}</div>
-                    <div class="spotter-email">${escapeHtml(request.email)}</div>
-                    <div class="spotter-date">Solicitado: ${createdAt}</div>
+                    <div class="spotter-name"></div>
+                    <div class="spotter-email"></div>
+                    <div class="spotter-date"></div>
                 </div>
             </div>
-            ${request.message ? `
-                <div class="spotter-message-section">
-                    <div class="spotter-message-label">Motivación</div>
-                    <div class="spotter-message-text">${escapeHtml(request.message)}</div>
-                </div>
-            ` : ''}
+            <div class="spotter-message-section">
+                <div class="spotter-message-label">Motivación</div>
+                <div class="spotter-message-text"></div>
+            </div>
             <div class="spotter-actions">
-                <button class="btn btn-danger btn-sm" onclick="rejectSpotterRequest('${request.id}')">
+                <button class="btn btn-danger btn-sm" data-action="reject">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
                     Rechazar
                 </button>
-                <button class="btn btn-success btn-sm" onclick="approveSpotterRequest('${request.id}')">
+                <button class="btn btn-success btn-sm" data-action="approve">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                    </svg>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                </svg>
                     Aprobar
                 </button>
             </div>
         </div>
     `;
+    const card = template.content.firstElementChild;
+    card.dataset.requestId = request.id;
+
+    const avatar = card.querySelector('.spotter-avatar');
+    avatar.alt = fullName;
+    avatar.addEventListener('error', () => { avatar.src = 'https://ui-avatars.com/api/?name=U&background=fbbf24&color=1f2937&size=56'; }, { once: true });
+    avatar.src = kxSafePhotoUrl(request.userPhotoURL) || fallback.href;
+
+    card.querySelector('.spotter-name').textContent = fullName;
+    card.querySelector('.spotter-email').textContent = text(request.email);
+    card.querySelector('.spotter-date').textContent = `Solicitado: ${createdAt}`;
+    if (text(request.message)) card.querySelector('.spotter-message-text').textContent = request.message;
+    else card.querySelector('.spotter-message-section').remove();
+
+    card.querySelector('[data-action="reject"]').addEventListener('click', () => rejectSpotterRequest(request.id));
+    card.querySelector('[data-action="approve"]').addEventListener('click', () => approveSpotterRequest(request.id));
+    return card;
 }
 
 // Approve spotter request
@@ -2242,7 +2298,7 @@ async function loadApprovedSpotters() {
 
         approvedSpotters = [];
         snapshot.forEach(doc => {
-            approvedSpotters.push({ id: doc.id, ...doc.data() });
+            approvedSpotters.push({ ...doc.data(), id: doc.id });
         });
 
         renderApprovedSpotters();
@@ -2264,7 +2320,7 @@ function renderApprovedSpotters() {
     }
 
     spottersList.innerHTML = approvedSpotters.map(spotter => {
-        const addedAt = spotter.addedAt ? new Date(spotter.addedAt.toDate()).toLocaleDateString('es-ES', {
+        const addedAt = typeof spotter.addedAt?.toDate === 'function' ? new Date(spotter.addedAt.toDate()).toLocaleDateString('es-ES', {
             year: 'numeric',
             month: 'short',
             day: 'numeric'
@@ -2281,7 +2337,7 @@ function renderApprovedSpotters() {
                 <td>${escapeHtml(spotter.email || '-')}</td>
                 <td>${addedAt}</td>
                 <td>
-                    <button class="btn btn-danger btn-sm" onclick="revokeSpotterRole('${spotter.id}', '${escapeHtml(spotter.email)}')">
+                    <button class="btn btn-danger btn-sm" data-revoke-spotter>
                         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                         </svg>
@@ -2291,6 +2347,10 @@ function renderApprovedSpotters() {
             </tr>
         `;
     }).join('');
+
+    spottersList.querySelectorAll('[data-revoke-spotter]').forEach((btn, i) => {
+        btn.addEventListener('click', () => revokeSpotterRole(approvedSpotters[i].id, approvedSpotters[i].email));
+    });
 }
 
 // Revoke spotter role
@@ -2348,7 +2408,7 @@ async function loadSpotterRequestsInUsersSection() {
 
         const requests = [];
         snapshot.forEach(doc => {
-            requests.push({ id: doc.id, ...doc.data() });
+            requests.push({ ...doc.data(), id: doc.id });
         });
 
         // Ordenar en el cliente por fecha de creación (más recientes primero)
@@ -2377,7 +2437,7 @@ async function loadSpotterRequestsInUsersSection() {
 
         // Show requests or empty state
         if (requests.length > 0) {
-            requestsList.innerHTML = requests.map(request => createSpotterRequestCard(request)).join('');
+            requestsList.replaceChildren(...requests.map(createSpotterRequestCard));
         } else {
             requestsList.innerHTML = `
                 <div class="empty-spotters">
@@ -2478,7 +2538,7 @@ async function loadSuggestions() {
 
             // Problemas notificados desde la ficha de la vía: una sola tarjeta
             if (raw.kind === 'report') {
-                allSuggestions.push({ id: doc.id, ...raw, createdAt: raw.timestamp || null, field: 'report' });
+                allSuggestions.push({ ...raw, id: doc.id, createdAt: raw.timestamp || null, field: 'report' });
                 return;
             }
 
@@ -2491,7 +2551,7 @@ async function loadSuggestions() {
             // (por si en el futuro se guardan con estructura plana)
             if (fieldKeys.length === 0) {
                 // Formato plano (field + suggestedValue a nivel raíz) — compatibilidad
-                allSuggestions.push({ id: doc.id, ...raw });
+                allSuggestions.push({ ...raw, id: doc.id });
             } else {
                 // Formato anidado: crear una entrada por cada campo sugerido
                 fieldKeys.forEach(fieldKey => {
@@ -2534,6 +2594,36 @@ async function loadSuggestions() {
     }
 }
 
+// Campos que puede traer una sugerencia (los que admite kxRouteDataApproveSuggestion). Cualquier otro valor
+// es un documento manipulado: se muestra como no admitido, sin botón de aprobar, y nunca llega al HTML.
+const SUGGESTION_FIELDS = Object.freeze(Object.assign(Object.create(null), {
+    descripcion: { label: 'Tipo de escalada', unit: '' },
+    exp1: { label: 'Número de express', unit: ' express' },
+    long1: { label: 'Metros de la vía', unit: ' metros' },
+    ...Object.fromEntries(['exp2', 'exp3', 'exp4', 'exp5', 'long2', 'long3', 'long4', 'long5'].map(k => [k, { label: k, unit: '' }]))
+}));
+
+function suggestionField(name) {
+    return typeof name === 'string' && name in SUGGESTION_FIELDS ? name : '';
+}
+
+function suggestionStatus(status) {
+    return ['pending', 'approved', 'rejected'].includes(status) ? status : '';
+}
+
+// Los botones llevan data-action y data-index; los datos salen de la lista en memoria, nunca del HTML
+function bindSuggestionActions(container, suggestions) {
+    const actions = {
+        approve: s => approveSuggestion(s.id, suggestionField(s.field)),
+        reject: s => rejectSuggestion(s.id),
+        delete: s => deleteSuggestion(s.id),
+        resolve: s => resolveReport(s.id)
+    };
+    container.querySelectorAll('[data-action]').forEach(btn => {
+        btn.addEventListener('click', () => actions[btn.dataset.action](suggestions[Number(btn.dataset.index)]));
+    });
+}
+
 /**
  * Renderiza las tarjetas de sugerencias
  */
@@ -2552,25 +2642,14 @@ function renderSuggestions(suggestions) {
         return;
     }
 
-    const fieldLabels = {
-        descripcion: 'Tipo de escalada',
-        exp1: 'Número de express',
-        long1: 'Metros de la vía'
-    };
-
-    const fieldUnits = {
-        descripcion: '',
-        exp1: ' express',
-        long1: ' metros'
-    };
-
     container.innerHTML = suggestions.map((suggestion, idx) => {
-        if (suggestion.kind === 'report') return renderReportCard(suggestion);
+        if (suggestion.kind === 'report') return renderReportCard(suggestion, idx);
 
         // Usar un ID único por entrada (docId + campo) para evitar colisiones
-        const uniqueKey = suggestion.field ? `${suggestion.id}_${suggestion.field}` : `${suggestion.id}_${idx}`;
+        const field = suggestionField(suggestion.field);
+        const uniqueKey = escapeHtml(field ? `${suggestion.id}_${field}` : `${suggestion.id}_${idx}`);
 
-        const date = suggestion.createdAt?.toDate?.() ?
+        const date = typeof suggestion.createdAt?.toDate === 'function' ?
             suggestion.createdAt.toDate().toLocaleDateString('es-ES', {
                 day: '2-digit',
                 month: 'short',
@@ -2580,21 +2659,23 @@ function renderSuggestions(suggestions) {
             }) : 'Fecha desconocida';
 
         const userInitial = suggestion.userEmail ?
-            suggestion.userEmail.charAt(0).toUpperCase() : '?';
+            escapeHtml(String(suggestion.userEmail).charAt(0).toUpperCase()) : '?';
 
-        const fieldLabel = fieldLabels[suggestion.field] || suggestion.field || 'Desconocido';
-        const fieldUnit = fieldUnits[suggestion.field] || '';
+        const unknownField = !field && !!suggestion.field;
+        const fieldLabel = field ? SUGGESTION_FIELDS[field].label : unknownField ? 'Campo no admitido' : 'Desconocido';
+        const fieldUnit = field ? SUGGESTION_FIELDS[field].unit : '';
 
-        const isPending = suggestion.status === 'pending';
+        const status = suggestionStatus(suggestion.status);
+        const isPending = status === 'pending';
 
         return `
-            <div class="suggestion-card ${suggestion.status}" data-id="${suggestion.id}" data-field="${suggestion.field || ''}">
+            <div class="suggestion-card ${status}" data-id="${escapeHtml(suggestion.id)}" data-field="${field}">
                 <div class="suggestion-header">
                     <div class="suggestion-route-info">
                         <div class="suggestion-route-name">${escapeHtml(suggestion.routeName)}</div>
                         <div class="suggestion-school">${escapeHtml(suggestion.schoolId || 'Escuela desconocida')}</div>
                     </div>
-                    <span class="suggestion-field-badge ${suggestion.field || ''}">${fieldLabel}</span>
+                    <span class="suggestion-field-badge ${field}">${fieldLabel}</span>
                 </div>
 
                 <div class="suggestion-content">
@@ -2603,7 +2684,7 @@ function renderSuggestions(suggestions) {
                         ${escapeHtml(suggestion.suggestedValue || '')}${fieldUnit}
                     </div>
                     ${isPending ? `
-                        <input type="${suggestion.field === 'descripcion' ? 'text' : 'number'}"
+                        <input type="${field === 'descripcion' ? 'text' : 'number'}"
                                class="suggestion-edit-input"
                                id="input-${uniqueKey}"
                                value="${escapeHtml(suggestion.suggestedValue || '')}"
@@ -2621,19 +2702,19 @@ function renderSuggestions(suggestions) {
 
                 ${isPending ? `
                     <div class="suggestion-actions">
-                        <button class="btn btn-success btn-sm" onclick="approveSuggestion('${suggestion.id}', '${suggestion.field || ''}')">
+                        ${unknownField ? '' : `<button class="btn btn-success btn-sm" data-action="approve" data-index="${idx}">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                             </svg>
                             Aprobar
-                        </button>
-                        <button class="btn btn-danger btn-sm" onclick="rejectSuggestion('${suggestion.id}')">
+                        </button>`}
+                        <button class="btn btn-danger btn-sm" data-action="reject" data-index="${idx}">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                             </svg>
                             Rechazar
                         </button>
-                        <button class="btn btn-secondary btn-sm" onclick="deleteSuggestion('${suggestion.id}')">
+                        <button class="btn btn-secondary btn-sm" data-action="delete" data-index="${idx}">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                             </svg>
@@ -2642,14 +2723,16 @@ function renderSuggestions(suggestions) {
                     </div>
                 ` : `
                     <div class="suggestion-actions">
-                        <span class="badge badge-${suggestion.status}">
-                            ${suggestion.status === 'approved' ? 'Aprobada' : 'Rechazada'}
+                        <span class="badge badge-${status}">
+                            ${status === 'approved' ? 'Aprobada' : 'Rechazada'}
                         </span>
                     </div>
                 `}
             </div>
         `;
     }).join('');
+
+    bindSuggestionActions(container, suggestions);
 }
 
 const REPORT_ISSUE_LABELS = {
@@ -2664,14 +2747,15 @@ const REPORT_ISSUE_LABELS = {
 /**
  * Tarjeta de un problema notificado por un usuario (kind: 'report')
  */
-function renderReportCard(report) {
-    const date = report.createdAt?.toDate?.() ?
+function renderReportCard(report, idx) {
+    const date = typeof report.createdAt?.toDate === 'function' ?
         report.createdAt.toDate().toLocaleDateString('es-ES', {
             day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
         }) : 'Fecha desconocida';
-    const userInitial = report.userEmail ? report.userEmail.charAt(0).toUpperCase() : '?';
-    const isPending = report.status === 'pending';
-    const issues = (report.issues || []).map(i =>
+    const userInitial = report.userEmail ? escapeHtml(String(report.userEmail).charAt(0).toUpperCase()) : '?';
+    const status = suggestionStatus(report.status);
+    const isPending = status === 'pending';
+    const issues = (Array.isArray(report.issues) ? report.issues : []).map(i =>
         `<span class="suggestion-field-badge report">${escapeHtml(REPORT_ISSUE_LABELS[i] || i)}</span>`).join(' ');
     const proposed = report.proposed || {};
     const changes = [
@@ -2680,7 +2764,7 @@ function renderReportCard(report) {
     ].join('');
 
     return `
-        <div class="suggestion-card ${report.status}" data-id="${report.id}" data-field="report">
+        <div class="suggestion-card ${status}" data-id="${escapeHtml(report.id)}" data-field="report">
             <div class="suggestion-header">
                 <div class="suggestion-route-info">
                     <div class="suggestion-route-name">${escapeHtml(report.routeName)} <small>(${escapeHtml(report.grade || '?')})</small></div>
@@ -2705,13 +2789,13 @@ function renderReportCard(report) {
 
             ${isPending ? `
                 <div class="suggestion-actions">
-                    <button class="btn btn-success btn-sm" onclick="resolveReport('${report.id}')">Marcar resuelto</button>
-                    <button class="btn btn-danger btn-sm" onclick="rejectSuggestion('${report.id}')">Descartar</button>
-                    <button class="btn btn-secondary btn-sm" onclick="deleteSuggestion('${report.id}')">Eliminar</button>
+                    <button class="btn btn-success btn-sm" data-action="resolve" data-index="${idx}">Marcar resuelto</button>
+                    <button class="btn btn-danger btn-sm" data-action="reject" data-index="${idx}">Descartar</button>
+                    <button class="btn btn-secondary btn-sm" data-action="delete" data-index="${idx}">Eliminar</button>
                 </div>
             ` : `
                 <div class="suggestion-actions">
-                    <span class="badge badge-${report.status}">${report.status === 'approved' ? 'Resuelto' : 'Descartado'}</span>
+                    <span class="badge badge-${status}">${status === 'approved' ? 'Resuelto' : 'Descartado'}</span>
                 </div>
             `}
         </div>
@@ -2748,6 +2832,10 @@ async function approveSuggestion(suggestionId, fieldName) {
     // Buscar la sugerencia por docId + campo (para docs con múltiples campos)
     const suggestion = allSuggestions.find(s => s.id === suggestionId && (!fieldName || s.field === fieldName));
     if (!suggestion) return;
+    if (!suggestionField(suggestion.field)) {
+        showToast('Campo no admitido', 'error');
+        return;
+    }
 
     // Obtener el valor editado — el input usa el uniqueKey (docId_field)
     const uniqueKey = fieldName ? `${suggestionId}_${fieldName}` : suggestionId;
@@ -2850,15 +2938,6 @@ async function deleteSuggestion(suggestionId) {
     }
 }
 
-/**
- * Escapa HTML para prevenir XSS
- */
-function escapeHtml(text) {
-    if (!text) return '';
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
 
 // ============================================
 // GESTIÓN DE ESCUELAS PENDIENTES
@@ -2875,7 +2954,7 @@ async function loadPendingSchools() {
 
         const snapshot = await query.get();
         let items = [];
-        snapshot.forEach(doc => items.push({ id: doc.id, ...doc.data() }));
+        snapshot.forEach(doc => items.push({ ...doc.data(), id: doc.id }));
         items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
         if (items.length === 0) {
@@ -2893,7 +2972,7 @@ async function loadPendingSchools() {
             const createdAt = item.createdAt ? new Date(item.createdAt.toDate()).toLocaleDateString('es-ES', {
                 year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
             }) : 'Fecha desconocida';
-            const statusClass = item.status || 'pending';
+            const statusClass = ['approved', 'rejected'].includes(item.status) ? item.status : 'pending';
             const statusText = { 'pending': 'Pendiente', 'approved': 'Aprobada', 'rejected': 'Rechazada' }[statusClass] || 'Pendiente';
             const badgeClass = { 'pending': 'badge-pending', 'approved': 'badge-approved', 'rejected': 'badge-rejected' }[statusClass];
             const showActions = item.status === 'pending';
@@ -2923,13 +3002,13 @@ async function loadPendingSchools() {
                     </div>
                     ${showActions ? `
                     <div class="route-actions">
-                        <button class="btn btn-success btn-sm" onclick="approveItem('pending_schools', '${item.id}', loadPendingSchools)">
+                        <button class="btn btn-success btn-sm" data-action="approve">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                             </svg>
                             Aprobar
                         </button>
-                        <button class="btn btn-danger btn-sm" onclick="rejectItem('pending_schools', '${item.id}', loadPendingSchools)">
+                        <button class="btn btn-danger btn-sm" data-action="reject">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                             </svg>
@@ -2939,6 +3018,10 @@ async function loadPendingSchools() {
                     ` : ''}
                 </div>`;
         }).join('');
+        kxBindCardActions(listEl, items, {
+            approve: item => approveItem('pending_schools', item.id, loadPendingSchools),
+            reject: item => rejectItem('pending_schools', item.id, loadPendingSchools)
+        });
     } catch (error) {
         console.error('Error loading pending schools:', error);
         listEl.innerHTML = '<div class="empty-state"><p>Error al cargar escuelas</p></div>';
@@ -2960,7 +3043,7 @@ async function loadPendingSectors() {
 
         const snapshot = await query.get();
         let items = [];
-        snapshot.forEach(doc => items.push({ id: doc.id, ...doc.data() }));
+        snapshot.forEach(doc => items.push({ ...doc.data(), id: doc.id }));
         items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
         if (items.length === 0) {
@@ -2978,7 +3061,7 @@ async function loadPendingSectors() {
             const createdAt = item.createdAt ? new Date(item.createdAt.toDate()).toLocaleDateString('es-ES', {
                 year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
             }) : 'Fecha desconocida';
-            const statusClass = item.status || 'pending';
+            const statusClass = ['approved', 'rejected'].includes(item.status) ? item.status : 'pending';
             const statusText = { 'pending': 'Pendiente', 'approved': 'Aprobado', 'rejected': 'Rechazado' }[statusClass] || 'Pendiente';
             const badgeClass = { 'pending': 'badge-pending', 'approved': 'badge-approved', 'rejected': 'badge-rejected' }[statusClass];
             const showActions = item.status === 'pending';
@@ -2999,7 +3082,7 @@ async function loadPendingSectors() {
                         </div>
                         <div>
                             <div class="route-detail-label">Restriccion</div>
-                            <div class="route-detail-value">${item.restr || 'NO'}${item.restr === 'SI' ? ` (${item.Fecha_inicio || '?'} - ${item.Fecha_fin || '?'})` : ''}</div>
+                            <div class="route-detail-value">${escapeHtml(item.restr || 'NO')}${item.restr === 'SI' ? ` (${escapeHtml(item.Fecha_inicio || '?')} - ${escapeHtml(item.Fecha_fin || '?')})` : ''}</div>
                         </div>
                         <div>
                             <div class="route-detail-label">Exposicion</div>
@@ -3007,7 +3090,7 @@ async function loadPendingSectors() {
                         </div>
                         <div>
                             <div class="route-detail-label">Vertices</div>
-                            <div class="route-detail-value">${vertexCount} puntos</div>
+                            <div class="route-detail-value">${Number(vertexCount) || 0} puntos</div>
                         </div>
                     </div>
                     <div class="route-meta">
@@ -3016,13 +3099,13 @@ async function loadPendingSectors() {
                     </div>
                     ${showActions ? `
                     <div class="route-actions">
-                        <button class="btn btn-success btn-sm" onclick="approveItem('pending_sectors', '${item.id}', loadPendingSectors)">
+                        <button class="btn btn-success btn-sm" data-action="approve">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                             </svg>
                             Aprobar
                         </button>
-                        <button class="btn btn-danger btn-sm" onclick="rejectItem('pending_sectors', '${item.id}', loadPendingSectors)">
+                        <button class="btn btn-danger btn-sm" data-action="reject">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                             </svg>
@@ -3032,6 +3115,10 @@ async function loadPendingSectors() {
                     ` : ''}
                 </div>`;
         }).join('');
+        kxBindCardActions(listEl, items, {
+            approve: item => approveItem('pending_sectors', item.id, loadPendingSectors),
+            reject: item => rejectItem('pending_sectors', item.id, loadPendingSectors)
+        });
     } catch (error) {
         console.error('Error loading pending sectors:', error);
         listEl.innerHTML = '<div class="empty-state"><p>Error al cargar sectores</p></div>';
@@ -3067,7 +3154,7 @@ async function loadPendingPOI() {
 
         const snapshot = await query.get();
         let items = [];
-        snapshot.forEach(doc => items.push({ id: doc.id, ...doc.data() }));
+        snapshot.forEach(doc => items.push({ ...doc.data(), id: doc.id }));
         items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
         if (items.length === 0) {
@@ -3085,7 +3172,7 @@ async function loadPendingPOI() {
             const createdAt = item.createdAt ? new Date(item.createdAt.toDate()).toLocaleDateString('es-ES', {
                 year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
             }) : 'Fecha desconocida';
-            const statusClass = item.status || 'pending';
+            const statusClass = ['approved', 'rejected'].includes(item.status) ? item.status : 'pending';
             const statusText = { 'pending': 'Pendiente', 'approved': 'Aprobado', 'rejected': 'Rechazado' }[statusClass] || 'Pendiente';
             const badgeClass = { 'pending': 'badge-pending', 'approved': 'badge-approved', 'rejected': 'badge-rejected' }[statusClass];
             const showActions = item.status === 'pending';
@@ -3109,10 +3196,10 @@ async function loadPendingPOI() {
                             <div class="route-detail-label">Coordenadas</div>
                             <div class="route-detail-value">${coords}</div>
                         </div>
-                        ${item.link ? `
+                        ${/^https?:\/\//i.test(item.link || '') ? `
                         <div>
                             <div class="route-detail-label">Enlace</div>
-                            <div class="route-detail-value"><a href="${escapeHtml(item.link)}" target="_blank" style="color:#667eea;">Ver enlace</a></div>
+                            <div class="route-detail-value"><a href="${escapeHtml(item.link)}" target="_blank" rel="noopener noreferrer" style="color:#667eea;">Ver enlace</a></div>
                         </div>
                         ` : ''}
                     </div>
@@ -3122,13 +3209,13 @@ async function loadPendingPOI() {
                     </div>
                     ${showActions ? `
                     <div class="route-actions">
-                        <button class="btn btn-success btn-sm" onclick="approveItem('pending_poi', '${item.id}', loadPendingPOI)">
+                        <button class="btn btn-success btn-sm" data-action="approve">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                             </svg>
                             Aprobar
                         </button>
-                        <button class="btn btn-danger btn-sm" onclick="rejectItem('pending_poi', '${item.id}', loadPendingPOI)">
+                        <button class="btn btn-danger btn-sm" data-action="reject">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                             </svg>
@@ -3138,6 +3225,10 @@ async function loadPendingPOI() {
                     ` : ''}
                 </div>`;
         }).join('');
+        kxBindCardActions(listEl, items, {
+            approve: item => approveItem('pending_poi', item.id, loadPendingPOI),
+            reject: item => rejectItem('pending_poi', item.id, loadPendingPOI)
+        });
     } catch (error) {
         console.error('Error loading pending POI:', error);
         listEl.innerHTML = '<div class="empty-state"><p>Error al cargar puntos de interes</p></div>';
@@ -3193,7 +3284,7 @@ console.log('[Admin] Panel de administración cargado');
 const GYM_KIND_LABEL = { photo: 'Foto', hours: 'Horario', price: 'Precios', contact: 'Contacto', facility: 'Instalación', link: 'Red o web' };
 const GYM_REASON_LABEL = { incorrect: 'Es incorrecto', outdated: 'Está desfasado', inappropriate: 'Inapropiado o spam' };
 let gymReportCache = [];
-let gymInfoCache = {};
+let gymInfoCache = new Map();   // Map: el id lo elige quien aporta y podría ser «constructor»
 
 async function loadGymContributions() {
     const listEl = document.getElementById('gymsList');
@@ -3203,15 +3294,20 @@ async function loadGymContributions() {
         let query = db.collection('gym_reports');
         if (filter !== 'all') query = query.where('status', '==', filter);
         const snap = await query.get();
-        gymReportCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        gymReportCache = snap.docs.map(d => ({ ...d.data(), id: d.id }))
             .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
         // Aportaciones denunciadas (una lectura por aportación)
         const ids = [...new Set(gymReportCache.map(r => r.infoId))];
-        gymInfoCache = {};
+        gymInfoCache = new Map();
         await Promise.all(ids.map(async id => {
-            const d = await db.collection('gym_info').doc(id).get();
-            gymInfoCache[id] = d.exists ? { id: d.id, ...d.data() } : null;
+            // Un id imposible (p. ej. con «/») no debe dejar la lista entera sin cargar
+            try {
+                const d = await db.collection('gym_info').doc(id).get();
+                gymInfoCache.set(id, d.exists ? { ...d.data(), id: d.id } : null);
+            } catch (error) {
+                console.warn('Aportación ilegible:', error);
+            }
         }));
 
         const openSnap = filter === 'open' ? snap : await db.collection('gym_reports').where('status', '==', 'open').get();
@@ -3224,12 +3320,12 @@ async function loadGymContributions() {
             return;
         }
         listEl.innerHTML = gymReportCache.map(r => {
-            const it = gymInfoCache[r.infoId];
+            const it = gymInfoCache.get(r.infoId);
             const date = r.createdAt ? new Date(r.createdAt.toDate()).toLocaleDateString('es-ES', { year: 'numeric', month: 'short', day: 'numeric' }) : '';
             const isOpen = r.status === 'open';
             let content;
             if (!it) content = '<em>La aportación ya no existe</em>';
-            else if (it.kind === 'photo') content = `<img src="${escapeHtml(it.photoUrl || '')}" alt="" style="max-width:240px;border-radius:10px">`;
+            else if (it.kind === 'photo') content = `<img src="${escapeHtml(kxSafePhotoUrl(it.photoUrl))}" alt="" style="max-width:240px;border-radius:10px">`;
             else if (it.kind === 'facility') content = escapeHtml(it.value || '');
             else if (it.kind === 'link') content = `${escapeHtml(it.network || '')}: ${escapeHtml(it.url || '')}`;
             else content = escapeHtml(it.text || '');
@@ -3259,12 +3355,17 @@ async function loadGymContributions() {
                     </div>
                     ${isOpen ? `
                     <div class="route-actions">
-                        ${canApply ? `<button class="btn btn-success btn-sm" onclick="applyGymReport('${r.id}')">Aceptar cambio</button>` : ''}
-                        ${it ? `<button class="btn btn-danger btn-sm" onclick="deleteGymContribution('${r.id}')">Borrar aportación</button>` : ''}
-                        <button class="btn btn-sm" onclick="dismissGymReport('${r.id}')">${canApply ? 'Rechazar' : 'Descartar'}</button>
+                        ${canApply ? `<button class="btn btn-success btn-sm" data-action="apply">Aceptar cambio</button>` : ''}
+                        ${it ? `<button class="btn btn-danger btn-sm" data-action="remove">Borrar aportación</button>` : ''}
+                        <button class="btn btn-sm" data-action="dismiss">${canApply ? 'Rechazar' : 'Descartar'}</button>
                     </div>` : ''}
                 </div>`;
         }).join('');
+        kxBindCardActions(listEl, gymReportCache, {
+            apply: r => applyGymReport(r.id),
+            remove: r => deleteGymContribution(r.id),
+            dismiss: r => dismissGymReport(r.id)
+        });
     } catch (error) {
         console.error('Error loading gym reports:', error);
         listEl.innerHTML = '<div class="empty-state"><p>Error al cargar las denuncias</p></div>';
@@ -3281,7 +3382,7 @@ async function resolveGymReportsOf(infoId) {
 
 async function applyGymReport(reportId) {
     const r = gymReportCache.find(x => x.id === reportId);
-    const it = r && gymInfoCache[r.infoId];
+    const it = r && gymInfoCache.get(r.infoId);
     if (!r || !it) return;
     let value = String(r.proposal || '').trim();
     const patch = {};
@@ -3318,11 +3419,11 @@ async function dismissGymReport(reportId) {
 
 async function deleteGymContribution(reportId) {
     const r = gymReportCache.find(x => x.id === reportId);
-    const it = r && gymInfoCache[r.infoId];
+    const it = r && gymInfoCache.get(r.infoId);
     if (!it || !confirm('¿Borrar esta aportación definitivamente?')) return;
     try {
         await db.collection('gym_info').doc(it.id).delete();
-        if (it.storagePath && firebase.storage) {
+        if (kxOwnGymPhoto(it) && firebase.storage) {
             try { await firebase.storage().ref(it.storagePath).delete(); } catch (_) {}
         }
         await resolveGymReportsOf(it.id);

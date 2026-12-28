@@ -2727,7 +2727,7 @@ async function openSocialListForUser(userId, type) {
           </div>
           ${!isMe && authUser ? `
             <button class="${btnClass}"
-                    onclick="event.stopPropagation(); toggleFollow('${user.id}', this);
+                    onclick="event.stopPropagation(); toggleFollow('${kxSafeId(user.id)}', this);
                              this.classList.toggle('following');
                              this.classList.toggle('follow');
                              this.textContent = this.classList.contains('following') ? 'Siguiendo' : 'Seguir';">
@@ -4037,8 +4037,8 @@ function initNotifications() {
       const unreadClass = n.read ? '' : 'unread';
       // Todo lo que entra en el onclick se limpia: los avisos los escribe otra persona
       const clickHandler = n.fromUserId ? `onclick="handleNotificationClick('${kxSafeId(n.id)}', '${kxSafeId(n.type)}', '${kxSafeId(n.fromUserId)}', '${kxSafeId(n.postId)}', '${kxSafeId(n.commentId)}', '${kxSafeId(n.replyId)}')"` : '';
-      // Use notification ID directly - Firestore IDs are safe for HTML attributes
-      const notificationId = String(n.id);
+      // El id lo elige quien crea el aviso: se escapa antes de ir a un atributo
+      const notificationId = escapeHtmlMention(String(n.id));
       const fromName = escapeHtmlMention(n.fromUserName || 'Usuario');
       // Las notificaciones de seguimiento antiguas ya traen el nombre dentro del texto
       const bodyText = n.type === 'ascent_tag' ? tagNotificationHTML(n) : kxNotificationText(n.text);
@@ -7334,10 +7334,8 @@ async function loadAdminSchools() {
 
     const select = document.getElementById('admin-filter-school');
     if (select) {
-      select.innerHTML = '<option value="all">Todas las escuelas</option>';
-      schools.forEach(school => {
-        select.innerHTML += `<option value="${school}">${school}</option>`;
-      });
+      select.replaceChildren(new Option('Todas las escuelas', 'all'),
+        ...[...schools].map(school => new Option(adminText(school), adminText(school))));
     }
   } catch (error) {
     console.error('Error loading schools:', error);
@@ -7367,7 +7365,7 @@ async function loadAdminRoutes() {
     snapshot.forEach(doc => {
       const data = doc.data();
       if (schoolFilter === 'all' || data.school === schoolFilter) {
-        routes.push({ id: doc.id, ...data });
+        routes.push({ ...data, id: doc.id });
       }
     });
 
@@ -7385,21 +7383,14 @@ async function loadAdminRoutes() {
       return;
     }
 
-    listEl.innerHTML = routes.map(route => `
-      <div class="admin-route-card" data-route-id="${route.id}">
-        <div class="admin-route-name">${route.name || 'Sin nombre'}</div>
-        <div class="admin-route-meta">
-          ${route.school || 'Escuela desconocida'} · ${route.sector || ''} · ${route.grade || ''}
-          ${route.status === 'approved' ? ' · ✅ Aprobada' : route.status === 'rejected' ? ' · ❌ Rechazada' : ''}
-        </div>
-        ${route.status === 'pending' ? `
-          <div class="admin-route-actions">
-            <button class="admin-btn-approve" onclick="approveAdminRoute('${route.id}')">Aprobar</button>
-            <button class="admin-btn-reject" onclick="rejectAdminRoute('${route.id}')">Rechazar</button>
-          </div>
-        ` : ''}
-      </div>
-    `).join('');
+    listEl.replaceChildren(...routes.map(route => adminPendingCard({
+      status: route.status,
+      title: adminText(route.name) || 'Sin nombre',
+      meta: [[adminText(route.school) || 'Escuela desconocida', adminText(route.sector), adminText(route.grade)].join(' · ')
+        + adminStatusSuffix(route.status, 'Aprobada', 'Rechazada')],
+      onApprove: () => approveAdminRoute(route.id),
+      onReject: () => rejectAdminRoute(route.id)
+    })));
 
   } catch (error) {
     console.error('Error loading routes:', error);
@@ -7450,7 +7441,7 @@ async function loadAdminUsers() {
 
     let users = [];
     snapshot.forEach(doc => {
-      users.push({ uid: doc.id, ...doc.data() });
+      users.push({ ...doc.data(), uid: doc.id });
     });
 
     adminData.users = users;
@@ -7460,17 +7451,19 @@ async function loadAdminUsers() {
       return;
     }
 
-    listEl.innerHTML = users.map(user => `
-      <div class="admin-user-row">
-        <div class="admin-user-info">
-          <div class="admin-user-email">${user.email || user.uid}</div>
-          <div class="admin-user-role">${user.role === 'admin' ? 'Admin' : 'Subir Fotos'}</div>
-        </div>
-        <div class="admin-user-actions">
-          <button onclick="removeAdminUser('${user.uid}')">Eliminar</button>
-        </div>
-      </div>
-    `).join('');
+    listEl.replaceChildren(...users.map(user => {
+      const info = adminEl('div', 'admin-user-info');
+      info.append(adminEl('div', 'admin-user-email', adminText(user.email) || user.uid),
+        adminEl('div', 'admin-user-role', user.role === 'admin' ? 'Admin' : 'Subir Fotos'));
+      const remove = adminEl('button', '', 'Eliminar');
+      remove.type = 'button';
+      remove.addEventListener('click', () => removeAdminUser(user.uid));
+      const actions = adminEl('div', 'admin-user-actions');
+      actions.append(remove);
+      const row = adminEl('div', 'admin-user-row');
+      row.append(info, actions);
+      return row;
+    }));
 
   } catch (error) {
     console.error('Error loading users:', error);
@@ -7496,7 +7489,7 @@ async function loadAdminPendingSchools() {
 
     const snapshot = await query.limit(50).get();
     let items = [];
-    snapshot.forEach(doc => items.push({ id: doc.id, ...doc.data() }));
+    snapshot.forEach(doc => items.push({ ...doc.data(), id: doc.id }));
     items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
     if (items.length === 0) {
@@ -7504,22 +7497,14 @@ async function loadAdminPendingSchools() {
       return;
     }
 
-    listEl.innerHTML = items.map(item => `
-      <div class="admin-route-card" data-id="${item.id}">
-        <div class="admin-route-name">${item.nombre || 'Sin nombre'}</div>
-        <div class="admin-route-meta">
-          ${item.descripcion || 'Sin descripcion'} · ${item.createdByEmail || ''}
-          ${item.coordinates ? ` · [${item.coordinates[1]?.toFixed(4)}, ${item.coordinates[0]?.toFixed(4)}]` : ''}
-          ${item.status === 'approved' ? ' · ✅ Aprobada' : item.status === 'rejected' ? ' · ❌ Rechazada' : ''}
-        </div>
-        ${item.status === 'pending' ? `
-          <div class="admin-route-actions">
-            <button class="admin-btn-approve" onclick="approveAdminItem('pending_schools','${item.id}','loadAdminPendingSchools')">Aprobar</button>
-            <button class="admin-btn-reject" onclick="rejectAdminItem('pending_schools','${item.id}','loadAdminPendingSchools')">Rechazar</button>
-          </div>
-        ` : ''}
-      </div>
-    `).join('');
+    listEl.replaceChildren(...items.map(item => adminPendingCard({
+      status: item.status,
+      title: adminText(item.nombre) || 'Sin nombre',
+      meta: [`${adminText(item.descripcion) || 'Sin descripcion'} · ${adminText(item.createdByEmail)}`
+        + adminCoords(item.coordinates) + adminStatusSuffix(item.status, 'Aprobada', 'Rechazada')],
+      onApprove: () => approveAdminItem('pending_schools', item.id, 'loadAdminPendingSchools'),
+      onReject: () => rejectAdminItem('pending_schools', item.id, 'loadAdminPendingSchools')
+    })));
   } catch (error) {
     console.error('Error loading pending schools:', error);
     listEl.innerHTML = '<div class="admin-empty-state"><p>Error al cargar escuelas</p></div>';
@@ -7544,7 +7529,7 @@ async function loadAdminPendingSectors() {
 
     const snapshot = await query.limit(50).get();
     let items = [];
-    snapshot.forEach(doc => items.push({ id: doc.id, ...doc.data() }));
+    snapshot.forEach(doc => items.push({ ...doc.data(), id: doc.id }));
     items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
     if (items.length === 0) {
@@ -7552,26 +7537,19 @@ async function loadAdminPendingSectors() {
       return;
     }
 
-    listEl.innerHTML = items.map(item => {
-      const vertexCount = item.vertices?.length || item.geometry?.coordinates?.[0]?.length || 0;
-      return `
-        <div class="admin-route-card" data-id="${item.id}">
-          <div class="admin-route-name">${item.nombre || 'Sin nombre'}</div>
-          <div class="admin-route-meta">
-            Escuela: ${item.schoolId || 'No asignada'} · Restriccion: ${item.restr || 'NO'}
-            ${item.exposicion ? ` · ${item.exposicion}` : ''}
-            · ${vertexCount} vertices · ${item.createdByEmail || ''}
-            ${item.status === 'approved' ? ' · ✅ Aprobado' : item.status === 'rejected' ? ' · ❌ Rechazado' : ''}
-          </div>
-          ${item.status === 'pending' ? `
-            <div class="admin-route-actions">
-              <button class="admin-btn-approve" onclick="approveAdminItem('pending_sectors','${item.id}','loadAdminPendingSectors')">Aprobar</button>
-              <button class="admin-btn-reject" onclick="rejectAdminItem('pending_sectors','${item.id}','loadAdminPendingSectors')">Rechazar</button>
-            </div>
-          ` : ''}
-        </div>
-      `;
-    }).join('');
+    listEl.replaceChildren(...items.map(item => {
+      const vertexCount = Number(item.vertices?.length || item.geometry?.coordinates?.[0]?.length) || 0;
+      const exposicion = adminText(item.exposicion);
+      return adminPendingCard({
+        status: item.status,
+        title: adminText(item.nombre) || 'Sin nombre',
+        meta: [`Escuela: ${adminText(item.schoolId) || 'No asignada'} · Restriccion: ${adminText(item.restr) || 'NO'}`
+          + (exposicion ? ` · ${exposicion}` : '') + ` · ${vertexCount} vertices · ${adminText(item.createdByEmail)}`
+          + adminStatusSuffix(item.status, 'Aprobado', 'Rechazado')],
+        onApprove: () => approveAdminItem('pending_sectors', item.id, 'loadAdminPendingSectors'),
+        onReject: () => rejectAdminItem('pending_sectors', item.id, 'loadAdminPendingSectors')
+      });
+    }));
   } catch (error) {
     console.error('Error loading pending sectors:', error);
     listEl.innerHTML = '<div class="admin-empty-state"><p>Error al cargar sectores</p></div>';
@@ -7596,7 +7574,7 @@ async function loadAdminPendingPOI() {
 
     const snapshot = await query.limit(50).get();
     let items = [];
-    snapshot.forEach(doc => items.push({ id: doc.id, ...doc.data() }));
+    snapshot.forEach(doc => items.push({ ...doc.data(), id: doc.id }));
     items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
     if (items.length === 0) {
@@ -7604,26 +7582,29 @@ async function loadAdminPendingPOI() {
       return;
     }
 
-    listEl.innerHTML = items.map(item => {
-      const emoji = (typeof getPOIEmoji === 'function') ? getPOIEmoji(item.descripcio) : '📍';
-      return `
-        <div class="admin-route-card" data-id="${item.id}">
-          <div class="admin-route-name">${emoji} ${item.descripcio || 'Sin tipo'} ${item.nombre ? '— ' + item.nombre : ''}</div>
-          <div class="admin-route-meta">
-            Escuela: ${item.schoolId || 'No asignada'} · ${item.createdByEmail || ''}
-            ${item.coordinates ? ` · [${item.coordinates[1]?.toFixed(4)}, ${item.coordinates[0]?.toFixed(4)}]` : ''}
-            ${item.link ? ` · <a href="${item.link}" target="_blank">Link</a>` : ''}
-            ${item.status === 'approved' ? ' · ✅ Aprobado' : item.status === 'rejected' ? ' · ❌ Rechazado' : ''}
-          </div>
-          ${item.status === 'pending' ? `
-            <div class="admin-route-actions">
-              <button class="admin-btn-approve" onclick="approveAdminItem('pending_poi','${item.id}','loadAdminPendingPOI')">Aprobar</button>
-              <button class="admin-btn-reject" onclick="rejectAdminItem('pending_poi','${item.id}','loadAdminPendingPOI')">Rechazar</button>
-            </div>
-          ` : ''}
-        </div>
-      `;
-    }).join('');
+    listEl.replaceChildren(...items.map(item => {
+      const tipo = adminText(item.descripcio);
+      const emoji = (typeof getPOIEmoji === 'function') ? getPOIEmoji(tipo) : '📍';
+      const nombre = adminText(item.nombre);
+      const meta = [`Escuela: ${adminText(item.schoolId) || 'No asignada'} · ${adminText(item.createdByEmail)}`
+        + adminCoords(item.coordinates)];
+      // Solo enlaces web: un "javascript:" no llega a ser enlace
+      if (/^https?:\/\//i.test(adminText(item.link))) {
+        const link = adminEl('a', '', 'Link');
+        link.href = item.link;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        meta.push(' · ', link);
+      }
+      meta.push(adminStatusSuffix(item.status, 'Aprobado', 'Rechazado'));
+      return adminPendingCard({
+        status: item.status,
+        title: `${emoji} ${tipo || 'Sin tipo'} ${nombre ? '— ' + nombre : ''}`,
+        meta,
+        onApprove: () => approveAdminItem('pending_poi', item.id, 'loadAdminPendingPOI'),
+        onReject: () => rejectAdminItem('pending_poi', item.id, 'loadAdminPendingPOI')
+      });
+    }));
   } catch (error) {
     console.error('Error loading pending POI:', error);
     listEl.innerHTML = '<div class="admin-empty-state"><p>Error al cargar puntos de interes</p></div>';
@@ -7860,7 +7841,7 @@ async function loadAdminPostReports() {
       const r = doc.data();
       if (!r.postId) return;
       if (!byPost.has(r.postId)) byPost.set(r.postId, { postId: r.postId, reports: [] });
-      byPost.get(r.postId).reports.push({ id: doc.id, ...r });
+      byPost.get(r.postId).reports.push({ ...r, id: doc.id });
     });
     adminPostReportGroups = [...byPost.values()];
     const millis = (r) => r.createdAt?.toMillis?.() || 0;
@@ -7993,19 +7974,20 @@ async function loadAdminSuggestions() {
     adminSuggestions = [];
     snapshot.forEach(doc => {
       const raw = doc.data();
+      // El id del documento va siempre después de raw: un campo "id" guardado no puede suplantarlo
       if (raw.kind === 'report') {
-        adminSuggestions.push({ id: doc.id, ...raw, createdAt: raw.timestamp || null, field: 'report' });
+        adminSuggestions.push({ ...raw, id: doc.id, createdAt: raw.timestamp || null, field: 'report' });
         return;
       }
       const fields = Object.keys(raw.data || {});
       if (!fields.length) {
-        adminSuggestions.push({ id: doc.id, ...raw, createdAt: raw.timestamp || raw.createdAt || null });
+        adminSuggestions.push({ ...raw, id: doc.id, createdAt: raw.timestamp || raw.createdAt || null });
         return;
       }
       fields.forEach(field => adminSuggestions.push({
         id: doc.id, routeName: raw.routeName, routeId: raw.routeId, schoolId: raw.schoolId, userEmail: raw.userEmail,
         status: raw.status, createdAt: raw.timestamp || raw.createdAt || null,
-        field, suggestedValue: String(raw.data[field])
+        field, suggestedValue: adminText(raw.data[field])
       }));
     });
     if (fieldFilter !== 'all') {
@@ -8056,73 +8038,133 @@ function renderAdminSuggestions() {
     fieldUnits['long' + n] = ' m';
   }
 
-  listEl.innerHTML = adminSuggestions.map(suggestion => {
-    if (suggestion.kind === 'report') return adminReportCardHTML(suggestion);
-    const date = suggestion.createdAt?.toDate?.() ?
-      suggestion.createdAt.toDate().toLocaleDateString('es-ES', {
-        day: '2-digit',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit'
-      }) : '';
+  // Todo lo que viene de Firestore lo ha escrito otra persona: se pinta con textContent y propiedades, nunca como HTML
+  listEl.replaceChildren(...adminSuggestions.map(suggestion => {
+    if (suggestion.kind === 'report') return adminReportCard(suggestion);
 
-    const userInitial = suggestion.userEmail ?
-      suggestion.userEmail.charAt(0).toUpperCase() : '?';
-
-    const fieldLabel = fieldLabels[suggestion.field] || suggestion.field;
-    const fieldUnit = fieldUnits[suggestion.field] || '';
+    const known = ADMIN_SUGGESTION_FIELDS.includes(suggestion.field);
     const isPending = suggestion.status === 'pending';
+    const value = adminText(suggestion.suggestedValue);
 
-    return `
-      <div class="admin-suggestion-card ${suggestion.status}" data-id="${suggestion.id}">
-        <div class="admin-suggestion-header">
-          <div class="admin-suggestion-route">${escapeHtmlAdmin(suggestion.routeName || 'Vía')}</div>
-          <span class="admin-suggestion-badge ${suggestion.field}">${fieldLabel}</span>
-        </div>
-        <div class="admin-suggestion-school">${escapeHtmlAdmin(suggestion.schoolId || '')}</div>
-        <div class="admin-suggestion-value">
-          <span class="admin-suggestion-label">Valor sugerido:</span>
-          ${isPending ? `
-            <input type="${suggestion.field === 'descripcion' ? 'text' : 'number'}"
-                   class="admin-suggestion-input"
-                   id="admin-sug-input-${suggestion.id}"
-                   value="${escapeHtmlAdmin(suggestion.suggestedValue || '')}">
-          ` : `
-            <span class="admin-suggestion-text">${escapeHtmlAdmin(suggestion.suggestedValue || '')}${fieldUnit}</span>
-          `}
-        </div>
-        <div class="admin-suggestion-meta">
-          <div class="admin-suggestion-user">
-            <span class="admin-suggestion-avatar">${userInitial}</span>
-            <span>${escapeHtmlAdmin(suggestion.userEmail || 'Anónimo')}</span>
-          </div>
-          <span>${date}</span>
-        </div>
-        ${isPending ? `
-          <div class="admin-suggestion-actions">
-            <button class="admin-btn admin-btn-success" onclick="approveAdminSuggestion('${suggestion.id}')">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="16" height="16">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-              </svg>
-              Aprobar
-            </button>
-            <button class="admin-btn admin-btn-danger" onclick="rejectAdminSuggestion('${suggestion.id}')">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="16" height="16">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-              Rechazar
-            </button>
-          </div>
-        ` : `
-          <div class="admin-suggestion-status">
-            <span class="admin-status-badge ${suggestion.status}">
-              ${suggestion.status === 'approved' ? 'Aprobada' : 'Rechazada'}
-            </span>
-          </div>
-        `}
-      </div>
-    `;
-  }).join('');
+    const valueBox = adminEl('div', 'admin-suggestion-value');
+    valueBox.append(adminEl('span', 'admin-suggestion-label', 'Valor sugerido:'));
+    if (isPending && known) {
+      const input = adminEl('input', 'admin-suggestion-input');
+      input.type = suggestion.field === 'descripcion' ? 'text' : 'number';
+      input.id = `admin-sug-input-${suggestion.id}`;
+      input.value = value;
+      valueBox.append(input);
+    } else {
+      valueBox.append(adminEl('span', 'admin-suggestion-text', value + (known ? fieldUnits[suggestion.field] : '')));
+    }
+
+    const buttons = [];
+    if (known) buttons.push(adminButton('admin-btn-success', 'Aprobar', () => approveAdminSuggestion(suggestion.id), 'M5 13l4 4L19 7'));
+    buttons.push(adminButton('admin-btn-danger', 'Rechazar', () => rejectAdminSuggestion(suggestion.id), 'M6 18L18 6M6 6l12 12'));
+
+    return adminCard(suggestion, {
+      title: adminText(suggestion.routeName) || 'Vía',
+      badgeClass: known ? suggestion.field : '',
+      badge: known ? fieldLabels[suggestion.field] : 'Campo no reconocido',
+      school: adminText(suggestion.schoolId),
+      valueBox,
+      buttons,
+      resolved: suggestion.status === 'approved' ? 'Aprobada' : 'Rechazada'
+    });
+  }));
+}
+
+// Campos de una vía que puede cambiar una sugerencia (lista cerrada)
+const ADMIN_SUGGESTION_FIELDS = ['descripcion', 'exp1', 'exp2', 'exp3', 'exp4', 'exp5', 'long1', 'long2', 'long3', 'long4', 'long5'];
+
+// Solo cadenas y números: un objeto guardado donde se espera texto no debe romper la lista
+function adminText(v) {
+  return typeof v === 'string' || typeof v === 'number' ? String(v) : '';
+}
+
+function adminEl(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+function adminButton(tone, label, onClick, iconPath) {
+  const button = adminEl('button', `admin-btn ${tone}`);
+  button.type = 'button';
+  if (iconPath) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    Object.entries({ fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', width: '16', height: '16' })
+      .forEach(([k, v]) => svg.setAttribute(k, v));
+    const path = document.createElementNS(ns, 'path');
+    Object.entries({ 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-width': '2', d: iconPath })
+      .forEach(([k, v]) => path.setAttribute(k, v));
+    svg.append(path);
+    button.append(svg);
+  }
+  button.append(label);
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+function adminStatusSuffix(status, approved, rejected) {
+  return status === 'approved' ? ` · ✅ ${approved}` : status === 'rejected' ? ` · ❌ ${rejected}` : '';
+}
+
+function adminCoords(c) {
+  return typeof c?.[0] === 'number' && typeof c?.[1] === 'number' ? ` · [${c[1].toFixed(4)}, ${c[0].toFixed(4)}]` : '';
+}
+
+// Tarjeta de vía, escuela, sector o punto de interés. meta: textos y nodos ya construidos, nunca HTML
+function adminPendingCard({ status, title, meta, onApprove, onReject }) {
+  const card = adminEl('div', 'admin-route-card');
+  const metaEl = adminEl('div', 'admin-route-meta');
+  metaEl.append(...meta);
+  card.append(adminEl('div', 'admin-route-name', title), metaEl);
+  if (status === 'pending') {
+    const actions = adminEl('div', 'admin-route-actions');
+    [['admin-btn-approve', 'Aprobar', onApprove], ['admin-btn-reject', 'Rechazar', onReject]].forEach(([cls, label, onClick]) => {
+      const button = adminEl('button', cls, label);
+      button.type = 'button';
+      button.addEventListener('click', onClick);
+      actions.append(button);
+    });
+    card.append(actions);
+  }
+  return card;
+}
+
+// Estructura común de las tarjetas de sugerencia y de problema notificado
+function adminCard(item, { title, badgeClass, badge, school, valueBox, buttons, resolved }) {
+  const status = ['pending', 'approved', 'rejected'].includes(item.status) ? item.status : '';
+  const card = adminEl('div', `admin-suggestion-card ${status}`);
+  card.dataset.id = item.id;
+
+  const header = adminEl('div', 'admin-suggestion-header');
+  header.append(adminEl('div', 'admin-suggestion-route', title),
+    adminEl('span', `admin-suggestion-badge ${badgeClass}`, badge));
+
+  const email = adminText(item.userEmail);
+  const user = adminEl('div', 'admin-suggestion-user');
+  user.append(adminEl('span', 'admin-suggestion-avatar', email ? email.charAt(0).toUpperCase() : '?'),
+    adminEl('span', '', email || 'Anónimo'));
+  const date = typeof item.createdAt?.toDate === 'function' ?
+    item.createdAt.toDate().toLocaleDateString('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  const meta = adminEl('div', 'admin-suggestion-meta');
+  meta.append(user, adminEl('span', '', date));
+
+  let footer;
+  if (item.status === 'pending') {
+    footer = adminEl('div', 'admin-suggestion-actions');
+    footer.append(...buttons);
+  } else {
+    footer = adminEl('div', 'admin-suggestion-status');
+    footer.append(adminEl('span', `admin-status-badge ${status}`, resolved));
+  }
+
+  card.append(header, adminEl('div', 'admin-suggestion-school', school), valueBox, meta, footer);
+  return card;
 }
 
 const ADMIN_REPORT_ISSUE_LABELS = {
@@ -8135,49 +8177,42 @@ const ADMIN_REPORT_ISSUE_LABELS = {
 };
 
 // Tarjeta de un problema notificado desde la ficha de la vía
-function adminReportCardHTML(report) {
-  const date = report.createdAt?.toDate?.() ?
-    report.createdAt.toDate().toLocaleDateString('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-  const userInitial = report.userEmail ? report.userEmail.charAt(0).toUpperCase() : '?';
-  const isPending = report.status === 'pending';
+function adminReportCard(report) {
   const proposed = report.proposed || {};
-  const issues = (report.issues || []).map(i => escapeHtmlAdmin(ADMIN_REPORT_ISSUE_LABELS[i] || i)).join(' · ');
-  const changes = [
-    proposed.grado1 ? `Grado: ${escapeHtmlAdmin(report.grade || '?')} → <strong>${escapeHtmlAdmin(proposed.grado1)}</strong>` : '',
-    proposed.nombre ? `Nombre: <strong>${escapeHtmlAdmin(proposed.nombre)}</strong>` : ''
-  ].filter(Boolean).join('<br>');
+  const grade = adminText(report.grade) || '?';
+  const issues = (Array.isArray(report.issues) ? report.issues : [])
+    .map(i => ADMIN_REPORT_ISSUE_LABELS[adminText(i)] || adminText(i)).join(' · ');
 
-  return `
-    <div class="admin-suggestion-card ${report.status}" data-id="${report.id}">
-      <div class="admin-suggestion-header">
-        <div class="admin-suggestion-route">${escapeHtmlAdmin(report.routeName || 'Vía')} (${escapeHtmlAdmin(report.grade || '?')})</div>
-        <span class="admin-suggestion-badge report">Problema</span>
-      </div>
-      <div class="admin-suggestion-school">${escapeHtmlAdmin([report.schoolId, report.sector].filter(Boolean).join(' · '))}</div>
-      <div class="admin-suggestion-value">
-        <span class="admin-suggestion-label">${issues}</span>
-        ${changes ? `<span class="admin-suggestion-text">${changes}</span>` : ''}
-        ${report.message ? `<span class="admin-suggestion-text" style="white-space:pre-wrap;">${escapeHtmlAdmin(report.message)}</span>` : ''}
-      </div>
-      <div class="admin-suggestion-meta">
-        <div class="admin-suggestion-user">
-          <span class="admin-suggestion-avatar">${userInitial}</span>
-          <span>${escapeHtmlAdmin(report.userEmail || 'Anónimo')}</span>
-        </div>
-        <span>${date}</span>
-      </div>
-      ${isPending ? `
-        <div class="admin-suggestion-actions">
-          <button class="admin-btn admin-btn-success" onclick="resolveAdminReport('${report.id}')">Marcar resuelto</button>
-          <button class="admin-btn admin-btn-danger" onclick="rejectAdminSuggestion('${report.id}')">Descartar</button>
-        </div>
-      ` : `
-        <div class="admin-suggestion-status">
-          <span class="admin-status-badge ${report.status}">${report.status === 'approved' ? 'Resuelto' : 'Descartado'}</span>
-        </div>
-      `}
-    </div>
-  `;
+  const valueBox = adminEl('div', 'admin-suggestion-value');
+  valueBox.append(adminEl('span', 'admin-suggestion-label', issues));
+  const newGrade = adminText(proposed.grado1);
+  const newName = adminText(proposed.nombre);
+  if (newGrade || newName) {
+    const changes = adminEl('span', 'admin-suggestion-text');
+    if (newGrade) changes.append(`Grado: ${grade} → `, adminEl('strong', '', newGrade));
+    if (newGrade && newName) changes.append(adminEl('br'));
+    if (newName) changes.append('Nombre: ', adminEl('strong', '', newName));
+    valueBox.append(changes);
+  }
+  const message = adminText(report.message);
+  if (message) {
+    const text = adminEl('span', 'admin-suggestion-text', message);
+    text.style.whiteSpace = 'pre-wrap';
+    valueBox.append(text);
+  }
+
+  return adminCard(report, {
+    title: `${adminText(report.routeName) || 'Vía'} (${grade})`,
+    badgeClass: 'report',
+    badge: 'Problema',
+    school: [adminText(report.schoolId), adminText(report.sector)].filter(Boolean).join(' · '),
+    valueBox,
+    buttons: [
+      adminButton('admin-btn-success', 'Marcar resuelto', () => resolveAdminReport(report.id)),
+      adminButton('admin-btn-danger', 'Descartar', () => rejectAdminSuggestion(report.id))
+    ],
+    resolved: report.status === 'approved' ? 'Resuelto' : 'Descartado'
+  });
 }
 
 // Marca el problema como resuelto; la vía se corrige a mano en sus datos
@@ -8202,6 +8237,11 @@ async function resolveAdminReport(reportId) {
 async function approveAdminSuggestion(suggestionId) {
   const suggestion = adminSuggestions.find(s => s.id === suggestionId);
   if (!suggestion) return;
+  // El nombre del campo se escribe en la vía: solo los de la lista
+  if (!ADMIN_SUGGESTION_FIELDS.includes(suggestion.field)) {
+    showToast('Campo no reconocido', 'error');
+    return;
+  }
 
   const inputEl = document.getElementById(`admin-sug-input-${suggestionId}`);
   const finalValue = inputEl ? inputEl.value.trim() : suggestion.suggestedValue;
@@ -8301,7 +8341,7 @@ async function loadAdminSpotterRequests() {
 
     adminSpotterRequests = [];
     snapshot.forEach(doc => {
-      adminSpotterRequests.push({ id: doc.id, ...doc.data() });
+      adminSpotterRequests.push({ ...doc.data(), id: doc.id });
     });
 
     // Ordenar por fecha
@@ -8339,52 +8379,64 @@ function renderAdminSpotterRequests() {
     return;
   }
 
-  listEl.innerHTML = adminSpotterRequests.map(request => {
-    const createdAt = request.createdAt?.toDate?.() ?
+  // Lo escribe quien solicita: todo como texto, y la foto solo de dominios conocidos
+  listEl.replaceChildren(...adminSpotterRequests.map(request => {
+    const createdAt = typeof request.createdAt?.toDate === 'function' ?
       request.createdAt.toDate().toLocaleDateString('es-ES', {
         day: '2-digit',
         month: 'short',
         year: 'numeric'
       }) : '';
+    const firstname = adminText(request.firstname);
+    const lastname = adminText(request.lastname);
+    const fullName = `${firstname} ${lastname}`.trim() || 'Usuario';
 
-    const avatarUrl = request.userPhotoURL ||
-      `https://ui-avatars.com/api/?name=${encodeURIComponent((request.firstname || '') + '+' + (request.lastname || ''))}&background=fbbf24&color=1f2937&size=48`;
+    const avatar = adminEl('img', 'admin-spotter-avatar');
+    avatar.alt = fullName;
+    avatar.addEventListener('error', () => { avatar.src = adminAvatarFallback('U'); }, { once: true });
+    avatar.src = adminSafePhotoUrl(request.userPhotoURL) || adminAvatarFallback(`${firstname}+${lastname}`);
 
-    const fullName = `${escapeHtmlAdmin(request.firstname || '')} ${escapeHtmlAdmin(request.lastname || '')}`.trim() || 'Usuario';
+    const info = adminEl('div', 'admin-spotter-info');
+    info.append(adminEl('div', 'admin-spotter-name', fullName),
+      adminEl('div', 'admin-spotter-email', adminText(request.email)),
+      adminEl('div', 'admin-spotter-date', `Solicitado: ${createdAt}`));
+    const header = adminEl('div', 'admin-spotter-header');
+    header.append(avatar, info);
 
-    return `
-      <div class="admin-spotter-card" data-id="${request.id}">
-        <div class="admin-spotter-header">
-          <img src="${avatarUrl}" alt="${fullName}" class="admin-spotter-avatar" onerror="this.src='https://ui-avatars.com/api/?name=U&background=fbbf24&color=1f2937&size=48'">
-          <div class="admin-spotter-info">
-            <div class="admin-spotter-name">${fullName}</div>
-            <div class="admin-spotter-email">${escapeHtmlAdmin(request.email || '')}</div>
-            <div class="admin-spotter-date">Solicitado: ${createdAt}</div>
-          </div>
-        </div>
-        ${request.message ? `
-          <div class="admin-spotter-message">
-            <div class="admin-spotter-message-label">Motivación:</div>
-            <div class="admin-spotter-message-text">${escapeHtmlAdmin(request.message)}</div>
-          </div>
-        ` : ''}
-        <div class="admin-spotter-actions">
-          <button class="admin-btn admin-btn-danger" onclick="rejectAdminSpotterRequest('${request.id}')">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="16" height="16">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-            Rechazar
-          </button>
-          <button class="admin-btn admin-btn-success" onclick="approveAdminSpotterRequest('${request.id}')">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="16" height="16">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-            </svg>
-            Aprobar
-          </button>
-        </div>
-      </div>
-    `;
-  }).join('');
+    const card = adminEl('div', 'admin-spotter-card');
+    card.dataset.id = request.id;
+    card.append(header);
+
+    const message = adminText(request.message);
+    if (message) {
+      const box = adminEl('div', 'admin-spotter-message');
+      box.append(adminEl('div', 'admin-spotter-message-label', 'Motivación:'),
+        adminEl('div', 'admin-spotter-message-text', message));
+      card.append(box);
+    }
+
+    const actions = adminEl('div', 'admin-spotter-actions');
+    actions.append(
+      adminButton('admin-btn-danger', 'Rechazar', () => rejectAdminSpotterRequest(request.id), 'M6 18L18 6M6 6l12 12'),
+      adminButton('admin-btn-success', 'Aprobar', () => approveAdminSpotterRequest(request.id), 'M5 13l4 4L19 7'));
+    card.append(actions);
+    return card;
+  }));
+}
+
+function adminAvatarFallback(name) {
+  return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=fbbf24&color=1f2937&size=48`;
+}
+
+// Foto de perfil escrita por el usuario: solo https y de los dominios que usan las cuentas
+function adminSafePhotoUrl(value) {
+  try {
+    const url = new URL(adminText(value));
+    const hosts = ['googleusercontent.com', 'firebasestorage.googleapis.com', 'graph.facebook.com', 'fbsbx.com', 'ui-avatars.com'];
+    return url.protocol === 'https:' && hosts.some(h => url.hostname === h || url.hostname.endsWith('.' + h)) ? url.href : '';
+  } catch (_) {
+    return '';
+  }
 }
 
 async function approveAdminSpotterRequest(requestId) {
@@ -8403,10 +8455,11 @@ async function approveAdminSpotterRequest(requestId) {
     const requestData = requestDoc.data();
 
     // Añadir a admins con rol spotter
-    await db.collection('admins').doc(requestData.userId).set({
-      email: requestData.email,
+    // El rol va a la cuenta que creó la solicitud (el id del documento), no a lo que diga un campo
+    await db.collection('admins').doc(requestId).set({
+      email: adminText(requestData.email),
       role: 'spotter',
-      name: `${requestData.firstname || ''} ${requestData.lastname || ''}`.trim(),
+      name: `${adminText(requestData.firstname)} ${adminText(requestData.lastname)}`.trim(),
       addedBy: currentUserId,
       addedAt: firebase.firestore.FieldValue.serverTimestamp(),
       approvedFromRequest: requestId
@@ -8467,7 +8520,7 @@ async function loadAdminApprovedSpotters() {
 
     adminApprovedSpotters = [];
     snapshot.forEach(doc => {
-      adminApprovedSpotters.push({ id: doc.id, ...doc.data() });
+      adminApprovedSpotters.push({ ...doc.data(), id: doc.id });
     });
 
     renderAdminApprovedSpotters();
@@ -8491,26 +8544,26 @@ function renderAdminApprovedSpotters() {
     return;
   }
 
-  listEl.innerHTML = adminApprovedSpotters.map(spotter => {
-    const addedAt = spotter.addedAt?.toDate?.() ?
+  listEl.replaceChildren(...adminApprovedSpotters.map(spotter => {
+    const addedAt = typeof spotter.addedAt?.toDate === 'function' ?
       spotter.addedAt.toDate().toLocaleDateString('es-ES', {
         day: '2-digit',
         month: 'short',
         year: 'numeric'
       }) : '';
 
-    return `
-      <div class="admin-user-row">
-        <div class="admin-user-info">
-          <div class="admin-user-email">${escapeHtmlAdmin(spotter.email || spotter.name || 'Usuario')}</div>
-          <div class="admin-user-role">Spotter desde ${addedAt}</div>
-        </div>
-        <div class="admin-user-actions">
-          <button onclick="revokeAdminSpotter('${spotter.id}')">Revocar</button>
-        </div>
-      </div>
-    `;
-  }).join('');
+    const info = adminEl('div', 'admin-user-info');
+    info.append(adminEl('div', 'admin-user-email', adminText(spotter.email) || adminText(spotter.name) || 'Usuario'),
+      adminEl('div', 'admin-user-role', `Spotter desde ${addedAt}`));
+    const revoke = adminEl('button', '', 'Revocar');
+    revoke.type = 'button';
+    revoke.addEventListener('click', () => revokeAdminSpotter(spotter.id));
+    const actions = adminEl('div', 'admin-user-actions');
+    actions.append(revoke);
+    const row = adminEl('div', 'admin-user-row');
+    row.append(info, actions);
+    return row;
+  }));
 }
 
 async function revokeAdminSpotter(spotterId) {
@@ -8548,7 +8601,8 @@ function escapeHtmlAdmin(text) {
   if (!text) return '';
   const div = document.createElement('div');
   div.textContent = text;
-  return div.innerHTML;
+  // innerHTML no escapa comillas y este resultado también se usa dentro de atributos
+  return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 // ================== MENTIONS SYSTEM ==================
@@ -8625,7 +8679,7 @@ function renderTextWithMentions(text, mentions) {
     result += escapeHtmlMention(text.slice(lastIndex, mention.startIndex));
     // Add mention link
     const mentionText = text.slice(mention.startIndex, mention.endIndex);
-    result += `<span class="mention-link" data-user-id="${escapeHtmlMention(mention.uid)}" onclick="openPublicProfile('${escapeHtmlMention(mention.uid)}')">${escapeHtmlMention(mentionText)}</span>`;
+    result += `<span class="mention-link" data-user-id="${escapeHtmlMention(mention.uid)}" onclick="openPublicProfile('${kxSafeId(mention.uid)}')">${escapeHtmlMention(mentionText)}</span>`;
     lastIndex = mention.endIndex;
   }
 
@@ -11558,7 +11612,7 @@ const FEED_ICON_PIN = '<svg class="feed-pin-icon" viewBox="0 0 24 24" fill="none
 // Botón de guardar: la lógica vive en handleFeedBookmark (delegación de clics por data-action)
 function buildFeedBookmarkButton(postId, bookmarked) {
   return `
-      <button class="feed-action-btn feed-action-bookmark ${bookmarked ? 'bookmarked' : ''}" data-action="bookmark" data-post-id="${postId || ''}" aria-label="Guardar publicación" title="Guardar">
+      <button class="feed-action-btn feed-action-bookmark ${bookmarked ? 'bookmarked' : ''}" data-action="bookmark" data-post-id="${kxEsc(postId || '')}" aria-label="Guardar publicación" title="Guardar">
         <svg viewBox="0 0 24 24" fill="${bookmarked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
           <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
         </svg>
@@ -11639,18 +11693,18 @@ function renderPostCard(post, container) {
   // Header - Editorial style with inline meta
   const headerHTML = `
     <div class="feed-card-header">
-      <img src="${userPhoto || generateAvatarFallback(userName, 200)}" alt="${userName}" class="feed-avatar feed-avatar-clickable" data-user-id="${post.userId || ''}" data-author-photo="${post.userId || ''}" referrerPolicy="no-referrer" onerror="this.src='${generateAvatarFallback(userName, 200)}'; this.onerror=null;">
+      <img src="${userPhoto || generateAvatarFallback(userName, 200)}" alt="${userName}" class="feed-avatar feed-avatar-clickable" data-user-id="${kxEsc(post.userId || '')}" data-author-photo="${kxEsc(post.userId || '')}" referrerPolicy="no-referrer" onerror="this.src='${generateAvatarFallback(userName, 200)}'; this.onerror=null;">
       <div class="feed-header-content">
         <div class="feed-header-row">
-          <span class="feed-username feed-username-clickable" data-user-id="${post.userId || ''}">${userName}</span>
+          <span class="feed-username feed-username-clickable" data-user-id="${kxEsc(post.userId || '')}">${userName}</span>
         </div>
         ${locationName ? `<div class="feed-location-text${kxPostSchoolId(post) ? ' feed-location-link' : ''}"${kxPostSchoolAttrs(post)}>${FEED_ICON_PIN}<span>${locationName}</span></div>` : ''}
-        <div class="feed-time-row"><span class="feed-time">${post.time || 'Ahora'}</span></div>
+        <div class="feed-time-row"><span class="feed-time">${kxEsc(post.time || 'Ahora')}</span></div>
       </div>
       ${currentUser ? `
         <div class="feed-post-menu-wrapper">
           <button class="feed-post-menu-btn" 
-                  data-post-id="${post.id || ''}"
+                  data-post-id="${kxEsc(post.id || '')}"
                   data-is-owner="${isPostAuthor}"
                   aria-label="Opciones de la publicación"
                   title="Opciones">
@@ -11660,23 +11714,23 @@ function renderPostCard(post, container) {
               <circle cx="5" cy="12" r="1"></circle>
             </svg>
           </button>
-          <div class="feed-post-menu-dropdown hidden" data-post-id="${post.id || ''}">
+          <div class="feed-post-menu-dropdown hidden" data-post-id="${kxEsc(post.id || '')}">
             ${isPostAuthor ? `
-              <button class="feed-post-menu-item" data-action="edit" data-post-id="${post.id || ''}">
+              <button class="feed-post-menu-item" data-action="edit" data-post-id="${kxEsc(post.id || '')}">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                   <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                 </svg>
                 <span>Editar</span>
               </button>
-              <button class="feed-post-menu-item feed-post-menu-item-danger" data-action="delete" data-post-id="${post.id || ''}">
+              <button class="feed-post-menu-item feed-post-menu-item-danger" data-action="delete" data-post-id="${kxEsc(post.id || '')}">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                 </svg>
                 <span>Borrar</span>
               </button>
             ` : `
-              <button class="feed-post-menu-item feed-post-menu-item-danger" data-action="report" data-post-id="${post.id || ''}">
+              <button class="feed-post-menu-item feed-post-menu-item-danger" data-action="report" data-post-id="${kxEsc(post.id || '')}">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
                   <line x1="12" y1="9" x2="12" y2="13"></line>
@@ -11699,16 +11753,16 @@ function renderPostCard(post, container) {
   // Texto (descripción)
   if (textContent || post.title) {
     contentHTML += `
-      <div class="feed-text-content" data-post-id="${post.id || ''}">
-        ${post.title ? `<h2 class="feed-text-title">${post.title}</h2>` : ''}
+      <div class="feed-text-content" data-post-id="${kxEsc(post.id || '')}">
+        ${post.title ? `<h2 class="feed-text-title">${kxEsc(post.title)}</h2>` : ''}
         ${textContent ? `
           <div class="feed-text-body-wrapper">
-            <p class="feed-text-body" data-post-id="${post.id || ''}">${renderTextWithMentions(textContent, post.mentions)}</p>
-            <div class="feed-text-edit-wrapper hidden" data-post-id="${post.id || ''}">
-              <textarea class="feed-text-edit-input" data-post-id="${post.id || ''}" rows="4">${textContent}</textarea>
+            <p class="feed-text-body" data-post-id="${kxEsc(post.id || '')}">${renderTextWithMentions(textContent, post.mentions)}</p>
+            <div class="feed-text-edit-wrapper hidden" data-post-id="${kxEsc(post.id || '')}">
+              <textarea class="feed-text-edit-input" data-post-id="${kxEsc(post.id || '')}" rows="4">${kxEsc(textContent)}</textarea>
               <div class="feed-text-edit-actions">
-                <button class="feed-text-edit-cancel" data-post-id="${post.id || ''}">Cancelar</button>
-                <button class="feed-text-edit-save" data-post-id="${post.id || ''}">
+                <button class="feed-text-edit-cancel" data-post-id="${kxEsc(post.id || '')}">Cancelar</button>
+                <button class="feed-text-edit-save" data-post-id="${kxEsc(post.id || '')}">
                   <span class="feed-text-edit-save-text">Guardar</span>
                   <span class="feed-text-edit-save-loading hidden">Guardando...</span>
                 </button>
@@ -11735,7 +11789,7 @@ function renderPostCard(post, container) {
       <div class="feed-ascension-item">
         <span class="ascension-grade-badge">${escapeHtmlMention(a.grade)}</span>
         <span class="ascension-route-name">${escapeHtmlMention(a.name)}</span>
-        <span class="ascension-style ${(a.style || 'redpoint').toLowerCase()}">${a.style || 'REDPOINT'}</span>
+        <span class="ascension-style ${kxEsc(String(a.style || 'redpoint').toLowerCase())}">${kxEsc(a.style || 'REDPOINT')}</span>
       </div>
     `).join('');
 
@@ -11749,16 +11803,16 @@ function renderPostCard(post, container) {
     // Strava-style activity stats
     mediaHTML += `
       <div class="feed-activity-stats">
-        ${post.distance ? `<div class="activity-stat-item"><span class="activity-stat-label">Distancia</span><span class="activity-stat-value">${post.distance}</span></div>` : ''}
-        ${post.elevation ? `<div class="activity-stat-item"><span class="activity-stat-label">Desnivel</span><span class="activity-stat-value">${post.elevation}</span></div>` : ''}
-        ${post.duration ? `<div class="activity-stat-item"><span class="activity-stat-label">Tiempo</span><span class="activity-stat-value">${post.duration}</span></div>` : ''}
+        ${post.distance ? `<div class="activity-stat-item"><span class="activity-stat-label">Distancia</span><span class="activity-stat-value">${kxEsc(post.distance)}</span></div>` : ''}
+        ${post.elevation ? `<div class="activity-stat-item"><span class="activity-stat-label">Desnivel</span><span class="activity-stat-value">${kxEsc(post.elevation)}</span></div>` : ''}
+        ${post.duration ? `<div class="activity-stat-item"><span class="activity-stat-label">Tiempo</span><span class="activity-stat-value">${kxEsc(post.duration)}</span></div>` : ''}
       </div>
     `;
     if (post.achievement) {
       mediaHTML += `
         <div class="feed-achievement">
           <div class="achievement-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
-          <span class="achievement-text">${post.achievement}</span>
+          <span class="achievement-text">${kxEsc(post.achievement)}</span>
         </div>
       `;
     }
@@ -11766,7 +11820,7 @@ function renderPostCard(post, container) {
       mediaHTML += `
         <div class="feed-media-wrapper">
           <div class="feed-image-container">
-            <img src="${post.mapImage}" alt="Mapa de actividad" class="feed-image feed-image-clickable" data-lightbox-src="${post.mapImage}" loading="lazy">
+            <img src="${kxEsc(post.mapImage)}" alt="Mapa de actividad" class="feed-image feed-image-clickable" data-lightbox-src="${kxEsc(post.mapImage)}" loading="lazy">
           </div>
         </div>
       `;
@@ -11781,25 +11835,25 @@ function renderPostCard(post, container) {
 
   const actionsHTML = `
     <div class="feed-actions-bar">
-      <button class="feed-action-btn ${post.liked ? 'liked' : ''}" data-action="like" data-post-id="${post.id || ''}" aria-label="Me gusta">
+      <button class="feed-action-btn ${post.liked ? 'liked' : ''}" data-action="like" data-post-id="${kxEsc(post.id || '')}" aria-label="Me gusta">
         <svg viewBox="0 0 24 24" fill="${likeColor}" stroke="${likeStroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
         </svg>
         <span class="feed-action-count">${likes > 0 ? formatCount(likes) : ''}</span>
       </button>
-      <button class="feed-action-btn" data-action="comment" data-post-id="${post.id || ''}" aria-label="Comentar">
+      <button class="feed-action-btn" data-action="comment" data-post-id="${kxEsc(post.id || '')}" aria-label="Comentar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
         </svg>
         <span class="feed-action-count">${comments > 0 ? formatCount(comments) : ''}</span>
       </button>
-      <button class="feed-action-btn" data-action="share" data-post-id="${post.id || ''}" aria-label="Compartir por mensaje">
+      <button class="feed-action-btn" data-action="share" data-post-id="${kxEsc(post.id || '')}" aria-label="Compartir por mensaje">
         ${KX_SHARE_ICON}
       </button>
       <span class="feed-actions-spacer"></span>${buildFeedBookmarkButton(post.id, post.bookmarked)}
     </div>
     <!-- Inline Comments Section (hidden by default) -->
-    <div class="feed-comments-section hidden" data-post-id="${post.id || ''}">
+    <div class="feed-comments-section hidden" data-post-id="${kxEsc(post.id || '')}">
       <form class="feed-comment-form">
         <img src="${currentUser?.photoURL || generateAvatarFallback(currentUser?.displayName || 'U', 40)}" alt="Tu avatar" class="feed-comment-form-avatar" referrerPolicy="no-referrer" onerror="this.src='${generateAvatarFallback(currentUser?.displayName || 'U', 40)}'; this.onerror=null;">
         <input type="text" class="feed-comment-input" placeholder="Añade un comentario, @ para mencionar" autocomplete="off">
@@ -12236,10 +12290,10 @@ async function loadInlineComments(postId, container) {
       const menuButton = (canEdit || canDelete) ? `
         <div class="feed-comment-menu-wrapper">
           <button class="feed-comment-menu-btn"
-                  data-comment-id="${doc.id}"
-                  data-post-id="${postId}"
-                  data-comment-author-id="${commentAuthorId}"
-                  data-post-author-id="${postAuthorId}"
+                  data-comment-id="${kxEsc(doc.id)}"
+                  data-post-id="${kxEsc(postId)}"
+                  data-comment-author-id="${kxEsc(commentAuthorId)}"
+                  data-post-author-id="${kxEsc(postAuthorId)}"
                   data-can-edit="${canEdit}"
                   data-can-delete="${canDelete}"
                   title="Opciones">
@@ -12259,8 +12313,8 @@ async function loadInlineComments(postId, container) {
       const repliesCount = comment.repliesCount || 0;
 
       html += `
-        <div class="feed-comment-item" data-comment-id="${doc.id}" data-post-id="${postId}">
-          <img src="${photoUrl}" alt="${commentUserName}" class="feed-comment-avatar" data-author-photo="${comment.userId || ''}" referrerPolicy="no-referrer" onerror="this.src='${generateAvatarFallback(comment.userName || 'U', 40)}'; this.onerror=null;">
+        <div class="feed-comment-item" data-comment-id="${kxEsc(doc.id)}" data-post-id="${kxEsc(postId)}">
+          <img src="${photoUrl}" alt="${commentUserName}" class="feed-comment-avatar" data-author-photo="${kxEsc(comment.userId || '')}" referrerPolicy="no-referrer" onerror="this.src='${generateAvatarFallback(comment.userName || 'U', 40)}'; this.onerror=null;">
           <div class="feed-comment-content">
             <div class="feed-comment-header">
               <span class="feed-comment-username">${commentUserName}</span>
@@ -12268,12 +12322,12 @@ async function loadInlineComments(postId, container) {
               ${menuButton}
             </div>
             <div class="feed-comment-text-wrapper">
-              <p class="feed-comment-text" data-comment-id="${doc.id}">${renderTextWithMentions(comment.text || '', comment.mentions)}</p>
-              <div class="feed-comment-edit-wrapper hidden" data-comment-id="${doc.id}">
-                <textarea class="feed-comment-edit-input" data-comment-id="${doc.id}" rows="2">${escapeHtmlMention(comment.text || '')}</textarea>
+              <p class="feed-comment-text" data-comment-id="${kxEsc(doc.id)}">${renderTextWithMentions(comment.text || '', comment.mentions)}</p>
+              <div class="feed-comment-edit-wrapper hidden" data-comment-id="${kxEsc(doc.id)}">
+                <textarea class="feed-comment-edit-input" data-comment-id="${kxEsc(doc.id)}" rows="2">${escapeHtmlMention(comment.text || '')}</textarea>
                 <div class="feed-comment-edit-actions">
-                  <button class="feed-comment-edit-cancel" data-comment-id="${doc.id}">Cancelar</button>
-                  <button class="feed-comment-edit-save" data-comment-id="${doc.id}">
+                  <button class="feed-comment-edit-cancel" data-comment-id="${kxEsc(doc.id)}">Cancelar</button>
+                  <button class="feed-comment-edit-save" data-comment-id="${kxEsc(doc.id)}">
                     <span class="feed-comment-edit-save-text">Guardar</span>
                     <span class="feed-comment-edit-save-loading hidden">Guardando...</span>
                   </button>
@@ -12283,8 +12337,8 @@ async function loadInlineComments(postId, container) {
             <!-- Action Bar: Like, Reply, View Replies -->
             <div class="feed-comment-actions">
               <button class="feed-comment-action-btn feed-comment-like-btn ${isLiked ? 'liked' : ''}"
-                      data-comment-id="${doc.id}"
-                      data-post-id="${postId}"
+                      data-comment-id="${kxEsc(doc.id)}"
+                      data-post-id="${kxEsc(postId)}"
                       title="Me gusta">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
@@ -12292,8 +12346,8 @@ async function loadInlineComments(postId, container) {
                 <span class="feed-comment-action-count">${likesCount > 0 ? likesCount : ''}</span>
               </button>
               <button class="feed-comment-action-btn feed-comment-reply-btn"
-                      data-comment-id="${doc.id}"
-                      data-post-id="${postId}"
+                      data-comment-id="${kxEsc(doc.id)}"
+                      data-post-id="${kxEsc(postId)}"
                       data-comment-author="${commentUserName}"
                       title="Responder">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
@@ -12303,8 +12357,8 @@ async function loadInlineComments(postId, container) {
               </button>
               ${repliesCount > 0 ? `
                 <button class="feed-comment-action-btn feed-comment-view-replies"
-                        data-comment-id="${doc.id}"
-                        data-post-id="${postId}">
+                        data-comment-id="${kxEsc(doc.id)}"
+                        data-post-id="${kxEsc(postId)}">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="6 9 12 15 18 9"></polyline>
                   </svg>
@@ -12313,7 +12367,7 @@ async function loadInlineComments(postId, container) {
               ` : ''}
             </div>
             <!-- Reply Form (hidden by default) -->
-            <div class="feed-comment-reply-form hidden" data-comment-id="${doc.id}" data-post-id="${postId}">
+            <div class="feed-comment-reply-form hidden" data-comment-id="${kxEsc(doc.id)}" data-post-id="${kxEsc(postId)}">
               <input type="text" class="feed-comment-reply-input" placeholder="Escribe una respuesta..." autocomplete="off">
               <button type="button" class="feed-comment-reply-submit" title="Publicar">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -12323,7 +12377,7 @@ async function loadInlineComments(postId, container) {
               </button>
             </div>
             <!-- Replies Container -->
-            <div class="feed-comment-replies hidden" data-comment-id="${doc.id}" data-post-id="${postId}"></div>
+            <div class="feed-comment-replies hidden" data-comment-id="${kxEsc(doc.id)}" data-post-id="${kxEsc(postId)}"></div>
           </div>
         </div>
       `;
@@ -12356,9 +12410,9 @@ async function loadInlineComments(postId, container) {
 
       // Create dropdown HTML
       const dropdownHTML = `
-        <div class="feed-comment-menu-dropdown feed-comment-menu-dropdown-portal" data-comment-id="${commentId}">
+        <div class="feed-comment-menu-dropdown feed-comment-menu-dropdown-portal" data-comment-id="${kxEsc(commentId)}">
           ${canEdit ? `
-            <button class="feed-comment-menu-item" data-action="edit" data-comment-id="${commentId}">
+            <button class="feed-comment-menu-item" data-action="edit" data-comment-id="${kxEsc(commentId)}">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                 <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
@@ -12367,7 +12421,7 @@ async function loadInlineComments(postId, container) {
             </button>
           ` : ''}
           ${canDelete ? `
-            <button class="feed-comment-menu-item feed-comment-menu-item-danger" data-action="delete" data-comment-id="${commentId}">
+            <button class="feed-comment-menu-item feed-comment-menu-item-danger" data-action="delete" data-comment-id="${kxEsc(commentId)}">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
               </svg>
@@ -12831,11 +12885,11 @@ async function loadReplies(postId, commentId, container) {
 
       html += `
         <div class="feed-comment-item feed-reply-item"
-             data-reply-id="${doc.id}"
-             data-parent-id="${commentId}"
-             data-post-id="${postId}"
+             data-reply-id="${kxEsc(doc.id)}"
+             data-parent-id="${kxEsc(commentId)}"
+             data-post-id="${kxEsc(postId)}"
              data-username="${replyUserName}">
-          <img src="${photoUrl}" alt="${replyUserName}" class="feed-comment-avatar" data-author-photo="${reply.userId || ''}" referrerPolicy="no-referrer" onerror="this.src='${generateAvatarFallback(replyUserName, 28)}'; this.onerror=null;">
+          <img src="${photoUrl}" alt="${replyUserName}" class="feed-comment-avatar" data-author-photo="${kxEsc(reply.userId || '')}" referrerPolicy="no-referrer" onerror="this.src='${generateAvatarFallback(replyUserName, 28)}'; this.onerror=null;">
           <div class="feed-comment-content">
             <div class="feed-comment-header">
               <span class="feed-comment-username">${replyUserName}</span>
@@ -12849,9 +12903,9 @@ async function loadReplies(postId, commentId, container) {
               ${isReplyAuthor ? `
                 <div class="feed-comment-menu-wrapper">
                   <button class="feed-comment-menu-btn feed-reply-menu-btn"
-                          data-reply-id="${doc.id}"
-                          data-comment-id="${commentId}"
-                          data-post-id="${postId}"
+                          data-reply-id="${kxEsc(doc.id)}"
+                          data-comment-id="${kxEsc(commentId)}"
+                          data-post-id="${kxEsc(postId)}"
                           title="Opciones">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <circle cx="12" cy="12" r="1"></circle>
@@ -12865,9 +12919,9 @@ async function loadReplies(postId, commentId, container) {
             <p class="feed-comment-text">${renderTextWithMentions(reply.text || '', reply.mentions)}</p>
             <div class="feed-comment-actions">
               <button class="feed-comment-action-btn feed-reply-like-btn ${isLiked ? 'liked' : ''}"
-                      data-reply-id="${doc.id}"
-                      data-comment-id="${commentId}"
-                      data-post-id="${postId}"
+                      data-reply-id="${kxEsc(doc.id)}"
+                      data-comment-id="${kxEsc(commentId)}"
+                      data-post-id="${kxEsc(postId)}"
                       title="Me gusta">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
@@ -12875,9 +12929,9 @@ async function loadReplies(postId, commentId, container) {
                 <span class="feed-comment-action-count">${likesCount > 0 ? likesCount : ''}</span>
               </button>
               <button class="feed-comment-action-btn feed-reply-to-reply-btn"
-                      data-reply-id="${doc.id}"
-                      data-parent-id="${commentId}"
-                      data-post-id="${postId}"
+                      data-reply-id="${kxEsc(doc.id)}"
+                      data-parent-id="${kxEsc(commentId)}"
+                      data-post-id="${kxEsc(postId)}"
                       data-username="${replyUserName}"
                       title="Responder">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
@@ -12888,9 +12942,9 @@ async function loadReplies(postId, commentId, container) {
             </div>
             <!-- Reply-to-reply form (hidden by default) -->
             <div class="feed-comment-reply-form feed-reply-to-reply-form hidden"
-                 data-reply-id="${doc.id}"
-                 data-parent-id="${commentId}"
-                 data-post-id="${postId}">
+                 data-reply-id="${kxEsc(doc.id)}"
+                 data-parent-id="${kxEsc(commentId)}"
+                 data-post-id="${kxEsc(postId)}">
               <input type="text" class="feed-comment-reply-input" placeholder="Escribe una respuesta..." autocomplete="off">
               <button type="button" class="feed-comment-reply-submit" title="Publicar">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -14302,14 +14356,14 @@ function kxMediaHTML(items, { modal = false, tag = '' } = {}) {
   const tiles = items.map((item, index) => ({ video: item.type === 'video', url: item.url, poster: item.poster, plain: item.plain, index }));
   const hasVideo = tiles.some(t => t.video);
   const imgAttrs = (t) => modal
-    ? `class="feed-image feed-image-clickable" data-lightbox-src="${t.url}" data-lightbox-index="${t.index}"`
-    : `class="feed-image feed-image-clickable" data-lightbox-src="${t.url}" data-lightbox-index="${t.index}" loading="lazy" decoding="async"`;
-  const img = (t) => `<img src="${t.url}" alt="Foto de la publicación" ${imgAttrs(t)}>`;
+    ? `class="feed-image feed-image-clickable" data-lightbox-src="${kxEsc(t.url)}" data-lightbox-index="${t.index}"`
+    : `class="feed-image feed-image-clickable" data-lightbox-src="${kxEsc(t.url)}" data-lightbox-index="${t.index}" loading="lazy" decoding="async"`;
+  const img = (t) => `<img src="${kxEsc(t.url)}" alt="Foto de la publicación" ${imgAttrs(t)}>`;
   // Foto de bloque de rocódromo: el ojo alterna entre la foto con las presas dibujadas y la foto limpia
   const tileHTML = (t) => t.video
     ? kxVideoTileHTML(t.url, t.index, t.poster)
     : t.plain
-      ? `<div class="kx-drawn-tile">${img(t)}<button type="button" class="kx-drawn-eye" data-drawn="${t.url}" data-plain="${t.plain}" aria-pressed="true" aria-label="Ver la foto sin las presas marcadas"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>`
+      ? `<div class="kx-drawn-tile">${img(t)}<button type="button" class="kx-drawn-eye" data-drawn="${kxEsc(t.url)}" data-plain="${kxEsc(t.plain)}" aria-pressed="true" aria-label="Ver la foto sin las presas marcadas"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>`
       : img(t);
 
   if (tiles.length === 1 && !hasVideo) {
@@ -14677,18 +14731,18 @@ function renderPostInModal(post, container) {
   // Header - Matches feed card layout: avatar, user+time, location, three-dot menu
   const headerHTML = `
     <div class="feed-card-header">
-      <img src="${userPhoto || generateAvatarFallback(userName, 200)}" alt="${userName}" class="feed-avatar" data-author-photo="${post.userId || ''}" referrerPolicy="no-referrer" onerror="this.src='${generateAvatarFallback(userName, 200)}'; this.onerror=null;">
+      <img src="${userPhoto || generateAvatarFallback(userName, 200)}" alt="${userName}" class="feed-avatar" data-author-photo="${kxEsc(post.userId || '')}" referrerPolicy="no-referrer" onerror="this.src='${generateAvatarFallback(userName, 200)}'; this.onerror=null;">
       <div class="feed-header-content">
         <div class="feed-header-row">
           <span class="feed-username">${userName}</span>
         </div>
         ${locationName ? `<div class="feed-location-text${kxPostSchoolId(post) ? ' feed-location-link' : ''}"${kxPostSchoolAttrs(post)}>${FEED_ICON_PIN}<span>${locationName}</span></div>` : ''}
-        <div class="feed-time-row"><span class="feed-time">${post.time || 'Ahora'}</span></div>
+        <div class="feed-time-row"><span class="feed-time">${kxEsc(post.time || 'Ahora')}</span></div>
       </div>
       ${currentUser ? `
         <div class="feed-post-menu-wrapper">
           <button class="feed-post-menu-btn modal-post-menu-btn"
-                  data-post-id="${postId}"
+                  data-post-id="${kxEsc(postId)}"
                   data-is-owner="${isAuthor}"
                   title="Opciones">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -14697,23 +14751,23 @@ function renderPostInModal(post, container) {
               <circle cx="5" cy="12" r="1"></circle>
             </svg>
           </button>
-          <div class="feed-post-menu-dropdown hidden" data-post-id="${postId}">
+          <div class="feed-post-menu-dropdown hidden" data-post-id="${kxEsc(postId)}">
             ${isAuthor ? `
-              <button class="feed-post-menu-item modal-menu-action" data-action="edit" data-post-id="${postId}">
+              <button class="feed-post-menu-item modal-menu-action" data-action="edit" data-post-id="${kxEsc(postId)}">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                   <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                 </svg>
                 <span>Editar</span>
               </button>
-              <button class="feed-post-menu-item feed-post-menu-item-danger modal-menu-action" data-action="delete" data-post-id="${postId}">
+              <button class="feed-post-menu-item feed-post-menu-item-danger modal-menu-action" data-action="delete" data-post-id="${kxEsc(postId)}">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                 </svg>
                 <span>Borrar</span>
               </button>
             ` : `
-              <button class="feed-post-menu-item feed-post-menu-item-danger modal-menu-action" data-action="report" data-post-id="${postId}">
+              <button class="feed-post-menu-item feed-post-menu-item-danger modal-menu-action" data-action="report" data-post-id="${kxEsc(postId)}">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
                   <line x1="12" y1="9" x2="12" y2="13"></line>
@@ -14749,7 +14803,7 @@ function renderPostInModal(post, container) {
   } else if (post.type === 'text' || post.content) {
     contentHTML = `
       <div class="feed-text-content">
-        ${post.title ? `<h3 class="feed-text-title">${post.title}</h3>` : ''}
+        ${post.title ? `<h3 class="feed-text-title">${kxEsc(post.title)}</h3>` : ''}
         <p class="feed-text-body">${renderTextWithMentions(post.content || '', post.mentions)}</p>
       </div>
     `;
@@ -14772,19 +14826,19 @@ function renderPostInModal(post, container) {
   // Actions bar - matching feed card layout (like + count, comment + count)
   const actionsHTML = `
     <div class="feed-actions-bar modal-actions-bar">
-      <button class="feed-action-btn ${post.liked ? 'liked' : ''}" data-action="like" data-post-id="${post.id || ''}" aria-label="Me gusta">
+      <button class="feed-action-btn ${post.liked ? 'liked' : ''}" data-action="like" data-post-id="${kxEsc(post.id || '')}" aria-label="Me gusta">
         <svg viewBox="0 0 24 24" fill="${likeColor}" stroke="${likeStroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
         </svg>
         <span class="feed-action-count">${likesCount > 0 ? formatCount(likesCount) : ''}</span>
       </button>
-      <button class="feed-action-btn" data-action="comment" data-post-id="${post.id || ''}" aria-label="Comentar">
+      <button class="feed-action-btn" data-action="comment" data-post-id="${kxEsc(post.id || '')}" aria-label="Comentar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
         </svg>
         <span class="feed-action-count">${commentsCount > 0 ? formatCount(commentsCount) : ''}</span>
       </button>
-      <button class="feed-action-btn" data-action="share" data-post-id="${post.id || ''}" aria-label="Compartir por mensaje">
+      <button class="feed-action-btn" data-action="share" data-post-id="${kxEsc(post.id || '')}" aria-label="Compartir por mensaje">
         ${KX_SHARE_ICON}
       </button>
     </div>
@@ -14870,7 +14924,7 @@ async function loadModalComments(postId, container, targetCommentId, targetReply
     <div style="padding: 12px 16px 8px; border-top: 1px solid #f3f4f6;">
       <h4 style="margin: 0; font-size: 15px; font-weight: 600; color: #374151;">Comentarios</h4>
     </div>
-    <div class="feed-comments-section" data-post-id="${postId}" style="display: block;">
+    <div class="feed-comments-section" data-post-id="${kxEsc(postId)}" style="display: block;">
       <form class="feed-comment-form">
         <img src="${currentUser?.photoURL || generateAvatarFallback(currentUser?.displayName || 'U', 40)}" alt="Tu avatar" class="feed-comment-form-avatar" referrerPolicy="no-referrer" onerror="this.src='${generateAvatarFallback(currentUser?.displayName || 'U', 40)}'; this.onerror=null;">
         <input type="text" class="feed-comment-input" placeholder="Añade un comentario, @ para mencionar" autocomplete="off">
