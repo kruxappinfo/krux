@@ -610,22 +610,28 @@ const KruxSession = (() => {
   async function flush() {
     if (flushing || !uid || !user() || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
     flushing = true;
+    let again = false;   // algo cambió mientras se subía: queda otra pasada
     try {
       // Registros de cómo te has sentido de sesiones ya subidas (anotados después o sin conexión)
       for (const id of Object.keys(state.moods || {})) {
-        await col().doc(id).set({ mood: state.moods[id] || null, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
-        delete state.moods[id];
+        const sent = state.moods[id];
+        await col().doc(id).set({ mood: sent || null, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        if (state.moods[id] === sent) delete state.moods[id];
+        else again = true;
         persist();
       }
       for (const item of [...state.finished]) {
-        if (await flushItem(item)) state.finished = state.finished.filter(f => f !== item);
-        else break;
+        if (!(await flushItem(item))) break;
+        // Si se anotó algo mientras se subía (cómo te has sentido), sigue en el móvil hasta subirlo
+        if (item.dirty) again = true;
+        else state.finished = state.finished.filter(f => f !== item);
       }
       if (state.active) await flushItem(state.active);
       persist();
     } catch (e) {
       console.warn('[sesión] sincronización pendiente:', e && e.code || e);
     } finally { flushing = false; }
+    if (again) scheduleFlush();
   }
   const scheduleFlush = (ms = 600) => { clearTimeout(flushTimer); flushTimer = setTimeout(flush, ms); };
 
@@ -963,7 +969,9 @@ const KruxSession = (() => {
       } catch (e) { console.warn('[sesión] historial no disponible:', e && e.code || e); }   // sin red: solo lo local
       const have = new Set(remote.map(s => s.id));
       const local = state.finished.filter(f => !have.has(f.session.id)).map(f => ({ ...f.session, track: f.track }));
-      const moods = state.moods || {};
+      // Lo anotado y aún sin subir manda sobre lo que haya en el servidor
+      const moods = { ...(state.moods || {}) };
+      state.finished.forEach(f => { if ('mood' in f.session) moods[f.session.id] = f.session.mood; });
       return [...local, ...remote].map(x => (x.id in moods ? { ...x, mood: moods[x.id] } : x)).sort((a, b) => b.startedAt - a.startedAt);
     },
     async ascentsOf(sessionId) {
