@@ -11121,7 +11121,7 @@ async function submitPost() {
         submitBtn.textContent = total > 1 ? `Subiendo ${i + 1}/${total}…` : 'Subiendo foto…';
         const photo = await kxPrepareImageForUpload(item.file);
         const storageRef = storageRef0(photo.name);
-        await kxStoragePut(storageRef, photo, checks);
+        await kxStoragePut(storageRef, photo, checks, item.file.kxBlockId);   // lo pone kxbShare (gym-blocks.js)
         const url = await storageRef.getDownloadURL();
         photoUrls.push(url);
         const entry = { type: 'photo', url };
@@ -11129,7 +11129,7 @@ async function submitPost() {
         if (item.plain && !item.orig) {
           const plain = await kxPrepareImageForUpload(item.plain);
           const plainRef = storageRef0(`limpia_${plain.name || 'foto.jpg'}`);
-          await kxStoragePut(plainRef, plain, checks);
+          await kxStoragePut(plainRef, plain, checks, item.plain.kxBlockId);
           entry.plain = await plainRef.getDownloadURL();
         }
         mediaList.push(entry);
@@ -14304,8 +14304,12 @@ async function kxPrepareImageForUpload(file, { maxSide = 1600, quality = 0.82, l
 // Subida a Storage con tipo y caché correctos (v8: ref.put(data, metadata)).
 // Sin checks (foto de perfil) no termina hasta que la foto pasa la revisión, y falla si no la pasa (photo-review.js).
 // Con checks (feed) termina al subir y deja ahí la revisión en marcha, para kxWatchPostPhotos.
-async function kxStoragePut(ref, file, checks) {
-  await ref.put(file, { contentType: file.type || undefined, cacheControl: KX_IMAGE_CACHE_CONTROL });
+// blockId: foto de un bloque de rocódromo con sus presas marcadas; el servidor lo comprueba y no gasta moderación.
+async function kxStoragePut(ref, file, checks, blockId) {
+  await ref.put(file, {
+    contentType: file.type || undefined, cacheControl: KX_IMAGE_CACHE_CONTROL,
+    ...(blockId ? { customMetadata: { blockId } } : {})
+  });
   const check = kxRequirePhoto(ref.fullPath);
   if (!checks) return check;
   check.catch(() => {});   // el fallo se recoge al esperar la lista

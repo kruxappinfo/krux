@@ -1,39 +1,17 @@
 // ================== MODERACIÓN DE FOTOS ==================
-// Al llegar a Storage, las fotos de sectores, vías y rocódromos pasan por Google SafeSearch; las del feed y de perfil, por
-// la moderación de OpenAI (gratuita). Explícita: se aparta. Dudosa: se aparta hasta que un admin decida.
+// Al llegar a Storage, cada foto que verán otros pasa por la moderación de OpenAI (gratuita). Explícita: se aparta. Dudosa: se aparta hasta que un admin decida.
 // Apartar = moverla a quarantine/, que las reglas de Storage no dejan leer a nadie; el enlace para verla solo está en photo_checks. Al aprobarla vuelve a su ruta con su mismo enlace.
 // Las de sector y rocódromo no se publican hasta pasar: la app solo sube el archivo y aquí se añade a su galería (publish).
 // Quien la sube sigue el resultado en photo_status/{ruta}: published | review | blocked.
 // Nada se borra. Resultado en photo_checks/{hash de la ruta}, que solo leen los admins.
 const crypto = require('node:crypto');
 
-// gym-blocks/ no se analiza: es privado de cada usuario.
-const WATCHED = /^(sector-images|route-photos|gym-photos)\//;
+// gym-blocks/ no se analiza: son bloques con sus presas marcadas.
+const WATCHED = /^(sector-images|route-photos|gym-photos|posts|profile-photos)\//;
 const HELD = 'quarantine/';
+const MIN_HANDS = 4;   // el mismo que KXB_MIN_HANDS en gym-blocks.js
 
 const checkId = path => crypto.createHash('sha256').update(path).digest('hex').slice(0, 40);
-
-/** ok | review | blocked. «racy» solo cuenta si es casi seguro: escalar sin camiseta es normal. */
-function classify(s) {
-  if (s.adult === 'VERY_LIKELY') return 'blocked';
-  if (s.adult === 'LIKELY' || s.racy === 'VERY_LIKELY') return 'review';
-  if (s.violence === 'LIKELY' || s.violence === 'VERY_LIKELY') return 'review';
-  return 'ok';
-}
-
-/** Llama a SafeSearch con la identidad de la función: no hay ninguna clave que guardar */
-async function safeSearch(gsUri) {
-  const { GoogleAuth } = require('google-auth-library');
-  const client = await new GoogleAuth({ scopes: 'https://www.googleapis.com/auth/cloud-platform' }).getClient();
-  const { data } = await client.request({
-    url: 'https://vision.googleapis.com/v1/images:annotate',
-    method: 'POST',
-    data: { requests: [{ image: { source: { gcsImageUri: gsUri } }, features: [{ type: 'SAFE_SEARCH_DETECTION' }] }] }
-  });
-  const r = data.responses && data.responses[0];
-  if (!r || r.error || !r.safeSearchAnnotation) throw new Error('SafeSearch: ' + ((r && r.error && r.error.message) || 'sin respuesta'));
-  return r.safeSearchAnnotation;
-}
 
 const metaOf = (m, token) => ({
   contentType: m.contentType,
@@ -48,7 +26,7 @@ const urlOf = (bucketName, path, token) =>
   `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
 
 /** ok | review | blocked con las puntuaciones (0 a 1) de OpenAI. Los umbrales son nuestros; «flagged» es su propio criterio. */
-function classifyFeed(r) {
+function classify(r) {
   const score = k => (r.category_scores && r.category_scores[k]) || 0;
   if (score('sexual') >= 0.85) return 'blocked';
   if (r.flagged || score('sexual') >= 0.4) return 'review';
@@ -71,9 +49,6 @@ async function openaiModeration(gsUri, { admin, object }) {
   if (!r) throw new Error('OpenAI: sin respuesta');
   return r;
 }
-
-const GOOGLE = { watched: WATCHED, annotate: safeSearch, classify, pick: s => ({ adult: s.adult || null, racy: s.racy || null, violence: s.violence || null }) };
-const OPENAI = { watched: /^(posts|profile-photos)\//, annotate: openaiModeration, classify: classifyFeed, pick: r => ({ flagged: !!r.flagged, ...(r.category_scores || {}) }) };
 
 /**
  * Añade la foto a su galería si la app lo pidió (metadato publish). Las apps antiguas no lo piden: lo hacen ellas.
@@ -122,9 +97,9 @@ async function publish(admin, path, bucketName, meta) {
 }
 
 /** Foto recién subida. annotate se inyecta en las pruebas. */
-async function checkPhoto(admin, object, annotate, service = GOOGLE) {
+async function checkPhoto(admin, object, annotate = openaiModeration) {
   const { name: path, bucket: bucketName, contentType } = object;
-  if (!path || !service.watched.test(path) || /^video\//.test(contentType || '')) return null;   // un tipo raro no libra de la revisión
+  if (!path || !WATCHED.test(path) || /^video\//.test(contentType || '')) return null;   // un tipo raro no libra de la revisión
   const db = admin.firestore();
   const ref = db.collection('photo_checks').doc(checkId(path));
   const known = await ref.get();
@@ -136,10 +111,24 @@ async function checkPhoto(admin, object, annotate, service = GOOGLE) {
     .where('md5', '==', object.md5Hash).where('status', '==', 'approved').limit(1).get()).empty;
   if (sameApproved) return release(admin, object, known);
 
-  const scores = await (annotate || service.annotate)(`gs://${bucketName}/${path}`, { admin, object });
-  const status = service.classify(scores);
-  if (status !== 'ok') return hold(admin, object, status, service.pick(scores));
+  if (await isMarkedBlock(db, object)) return release(admin, object, known);
+
+  const scores = await annotate(`gs://${bucketName}/${path}`, { admin, object });
+  const status = classify(scores);
+  if (status !== 'ok') return hold(admin, object, status, { flagged: !!scores.flagged, ...(scores.category_scores || {}) });
   return release(admin, object, known);
+}
+
+/**
+ * ¿Es la foto de un bloque de rocódromo de su autor, con sus presas marcadas? Esas no gastan moderación (decisión del producto).
+ * Se comprueba en su bloque guardado: el dato que manda la app solo dice cuál es.
+ */
+async function isMarkedBlock(db, object) {
+  const uid = (/^posts\/([^/]+)\//.exec(object.name) || [])[1];
+  const id = String((object.metadata || {}).blockId || '');
+  if (!uid || !/^[A-Za-z0-9]{10,40}$/.test(id)) return false;
+  const block = await db.collection('users').doc(uid).collection('gym_blocks').doc(id).get();
+  return block.exists && (block.get('holds') || []).filter(h => h && h.t !== 'foot').length >= MIN_HANDS;
 }
 
 /** Da por buena la foto: la publica (si toca) y avisa a quien la subió */
@@ -186,9 +175,9 @@ async function retry(fn, wait = 1500) {
 }
 
 /** Revisión con reintentos. Si no hay manera de analizarla no se publica: la mira un admin */
-async function moderate(admin, object, annotate, wait = 1500, service = GOOGLE) {
+async function moderate(admin, object, annotate, wait = 1500) {
   try {
-    return await retry(() => checkPhoto(admin, object, annotate, service), wait);
+    return await retry(() => checkPhoto(admin, object, annotate), wait);
   } catch (error) {
     await hold(admin, object, 'review', null);
     throw error;
@@ -229,4 +218,4 @@ async function applyDecision(admin, id, before, after, bucketName) {
   return 'approved';
 }
 
-module.exports = { GOOGLE, OPENAI, classify, classifyFeed, checkPhoto, moderate, applyDecision, checkId, HELD };
+module.exports = { classify, checkPhoto, moderate, applyDecision, checkId, HELD };

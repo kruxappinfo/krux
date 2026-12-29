@@ -51,6 +51,18 @@ describe('publicar con fotos', () => {
   });
 });
 
+describe('foto de un bloque de rocódromo', () => {
+  it('dice al servidor de qué bloque es; las demás no llevan nada', async () => {
+    const c = vm.createContext({ KX_IMAGE_CACHE_CONTROL: 'x', kxRequirePhoto: async () => {} });
+    vm.runInContext(grab('app_3.js', 'kxStoragePut'), c);
+    const sent = [];
+    const ref = { fullPath: 'posts/u/1.jpg', put: async (f, meta) => { sent.push(meta.customMetadata); } };
+    await c.kxStoragePut(ref, { type: 'image/jpeg' }, [], 'bloque1');
+    await c.kxStoragePut(ref, { type: 'image/jpeg' }, [], undefined);
+    expect(sent).toEqual([{ blockId: 'bloque1' }, undefined]);
+  });
+});
+
 describe('foto retirada', () => {
   const run = (src, onLine = true) => {
     const c = vm.createContext({ navigator: { onLine }, KXPR_MISSING: 'hueco' });

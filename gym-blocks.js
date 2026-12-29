@@ -26,6 +26,7 @@ const KXB_COLORS = [
 ];
 const KXB_MAX_HOLDS = 60;
 // Mínimo de presas de mano (inicio, mano o top) para guardar un bloque: la foto tiene que ser de un muro con su bloque marcado.
+// El número no se dice en pantalla a propósito.
 // Las reglas de Firestore exigen el mismo número de presas para mostrarlo a otros (gym_blocks_public).
 const KXB_MIN_HANDS = 4;
 const kxbHands = holds => (holds || []).filter(h => h.t !== 'foot').length;
@@ -720,9 +721,7 @@ const KruxBlockEditor = (() => {
 
   function count() {
     const n = holds.length;
-    const missing = KXB_MIN_HANDS - kxbHands(holds);
-    root.querySelector('#kxb-ed-count').textContent = (n ? `${n} ${n === 1 ? 'presa' : 'presas'}` : 'Ninguna presa')
-      + (n && missing > 0 ? ` · ${missing === 1 ? 'falta 1 de mano' : `faltan ${missing} de mano`}` : '');
+    root.querySelector('#kxb-ed-count').textContent = n ? `${n} ${n === 1 ? 'presa' : 'presas'}` : 'Ninguna presa';
   }
 
   function paint() {
@@ -1003,7 +1002,7 @@ const KruxBlockEditor = (() => {
     const a = b.dataset.kxb;
     if (a === 'cancel') return finish(null);
     if (a === 'done') {
-      if (kxbHands(holds) < KXB_MIN_HANDS) { toast(`Marca al menos ${KXB_MIN_HANDS} presas de mano\nCuentan el inicio y el top; los pies, no`, 'info'); return; }
+      if (kxbHands(holds) < KXB_MIN_HANDS) { toast('Marca todas las presas del bloque', 'info'); return; }
       return finish(holds);
     }
     act(a);
@@ -1148,10 +1147,11 @@ async function kxbShare(blocks, blobs = []) {
   const files = [];
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i];
+    const own = f => Object.assign(f, { kxBlockId: b.id });   // el feed dice al servidor de qué bloque es la foto
     const src = blobs[i] || await (await fetch(b.photoUrl)).blob();
     const bmp = await kxbDecode(src);
     // Con dibujo y sin él: en el feed se alterna con el ojo
-    try { files.push({ file: new File([await kxbBakeImage(bmp, b.holds || [])], `bloque_${i + 1}.jpg`, { type: 'image/jpeg' }), plain: new File([src], `bloque_${i + 1}_limpia.jpg`, { type: 'image/jpeg' }) }); }
+    try { files.push({ file: own(new File([await kxbBakeImage(bmp, b.holds || [])], `bloque_${i + 1}.jpg`, { type: 'image/jpeg' })), plain: own(new File([src], `bloque_${i + 1}_limpia.jpg`, { type: 'image/jpeg' })) }); }
     finally { if (bmp.close) bmp.close(); }
   }
   const ascents = blocks.map(kxbPostAscent).filter(a => a.ascentId && a.routeName);
@@ -1857,7 +1857,7 @@ const KruxGymBlocks = (() => {
       refreshAll();
     } catch (err) {
       console.error('[Bloques] Ficha del rocódromo:', err);
-      toast(err && err.code === 'kxb/hands' ? `Para enseñarlo, marca al menos ${KXB_MIN_HANDS} presas de mano` : 'No se pudo cambiar', 'error');
+      toast(err && err.code === 'kxb/hands' ? 'Marca todas las presas del bloque para enseñarlo' : 'No se pudo cambiar', 'error');
     } finally {
       busy = false;
       if (current) renderViewer();

@@ -91,29 +91,20 @@ exports.onRouteVote = functions.firestore
     return null;
   });
 
-// Foto nueva en Storage: SafeSearch decide si se queda, se aparta o espera a un admin (photos.js)
-const onPhoto = service => async object => {
-  let status;
-  try {
-    status = await photos.moderate(admin, object, undefined, undefined, service);
-  } catch (error) {
-    functions.logger.error('foto sin revisar', { path: object.name, error: error.message });
-    return null;
-  }
-  if (status) functions.logger.info('foto', { path: object.name, status });
-  return null;
-};
-
+// Foto nueva en Storage: la moderación decide si se queda, se aparta o espera a un admin (photos.js).
+// La clave está en el almacén de secretos de Google (firebase functions:secrets:set OPENAI_API_KEY).
 exports.onPhotoUpload = functions
-  .runWith({ timeoutSeconds: 60 })
-  .storage.object()
-  .onFinalize(onPhoto(photos.GOOGLE));
-
-// Feed y perfiles: la clave está en el almacén de secretos de Google (firebase functions:secrets:set OPENAI_API_KEY)
-exports.onFeedPhotoUpload = functions
   .runWith({ timeoutSeconds: 60, memory: '512MB', secrets: ['OPENAI_API_KEY'] })
   .storage.object()
-  .onFinalize(onPhoto(photos.OPENAI));
+  .onFinalize(async object => {
+    try {
+      const status = await photos.moderate(admin, object);
+      if (status) functions.logger.info('foto', { path: object.name, status });
+    } catch (error) {
+      functions.logger.error('foto sin revisar', { path: object.name, error: error.message });
+    }
+    return null;
+  });
 
 exports.onPhotoDecision = functions.firestore
   .document('photo_checks/{id}')

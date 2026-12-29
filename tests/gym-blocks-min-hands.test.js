@@ -11,6 +11,10 @@ describe('mínimo de presas', () => {
     expect(hands([{ t: 'start' }, { t: 'hand' }, { t: 'top' }, { t: 'foot' }, { t: 'foot' }])).toBe(3);
     expect(hands(undefined)).toBe(0);
   });
+  it('el servidor usa el mismo y en pantalla no se dice', () => {
+    expect(fs.readFileSync('functions-push/photos.js', 'utf8')).toContain(`const MIN_HANDS = ${min};`);
+    expect(src).not.toMatch(/\$\{KXB_MIN_HANDS\}|faltan? \$\{/);
+  });
   it('las reglas piden el mismo número', () => {
     const rules = fs.readFileSync('firestore.rules', 'utf8');
     if (rules.includes('d.holds.size() >=')) expect(rules).toContain(`d.holds.size() >= ${min} && d.holds.size() <= 60`);
