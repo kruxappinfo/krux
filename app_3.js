@@ -7359,15 +7359,18 @@ async function loadAdminRoutes() {
       query = query.where('status', '==', statusFilter);
     }
 
-    const snapshot = await query.orderBy('createdAt', 'desc').limit(50).get();
+    // Se ordena aquí: where + orderBy pediría un índice compuesto que no existe y la lista fallaba
+    const snapshot = await query.get();
 
     let routes = [];
     snapshot.forEach(doc => {
       const data = doc.data();
-      if (schoolFilter === 'all' || data.school === schoolFilter) {
+      if (schoolFilter === 'all' || [data.schoolId, data.schoolName, data.school].includes(schoolFilter)) {
         routes.push({ ...data, id: doc.id });
       }
     });
+    routes.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    routes = routes.slice(0, 50);
 
     adminData.routes = routes;
 
@@ -7385,8 +7388,9 @@ async function loadAdminRoutes() {
 
     listEl.replaceChildren(...routes.map(route => adminPendingCard({
       status: route.status,
-      title: adminText(route.name) || 'Sin nombre',
-      meta: [[adminText(route.school) || 'Escuela desconocida', adminText(route.sector), adminText(route.grade)].join(' · ')
+      title: adminText(route.nombre) || adminText(route.name) || 'Sin nombre',
+      meta: [[adminText(route.schoolName) || adminText(route.schoolId) || adminText(route.school) || 'Escuela desconocida',
+        adminText(route.sector), adminText(route.grado1) || adminText(route.grade)].filter(Boolean).join(' · ')
         + adminStatusSuffix(route.status, 'Aprobada', 'Rechazada')],
       onApprove: () => approveAdminRoute(route.id),
       onReject: () => rejectAdminRoute(route.id)
