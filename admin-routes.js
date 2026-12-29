@@ -1012,7 +1012,7 @@ async function saveRouteEdits() {
             modalidad,
             coordinates: newCoords,
             editedAt: firebase.firestore.FieldValue.serverTimestamp(),
-            editedBy: currentUser.email,
+            editedBy: currentUser.uid,
             // Actualizar también geojsonFeature
             'geojsonFeature.properties.nombre': nombre,
             'geojsonFeature.properties.grado1': grado1,
