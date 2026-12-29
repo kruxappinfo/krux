@@ -25,6 +25,10 @@ const KXB_COLORS = [
   { key: 'marron', label: 'Marrón', hex: '#8A5A33' }
 ];
 const KXB_MAX_HOLDS = 60;
+// Mínimo de presas de mano (inicio, mano o top) para guardar un bloque: la foto tiene que ser de un muro con su bloque marcado.
+// Las reglas de Firestore exigen el mismo número de presas para mostrarlo a otros (gym_blocks_public).
+const KXB_MIN_HANDS = 4;
+const kxbHands = holds => (holds || []).filter(h => h.t !== 'foot').length;
 const KXB_PHOTO_SIDE = 1600;
 const KXB_ANALYSIS_SIDE = 720;
 const KXB_THUMB_SIDE = 480;
@@ -716,7 +720,9 @@ const KruxBlockEditor = (() => {
 
   function count() {
     const n = holds.length;
-    root.querySelector('#kxb-ed-count').textContent = n ? `${n} ${n === 1 ? 'presa' : 'presas'}` : 'Ninguna presa';
+    const missing = KXB_MIN_HANDS - kxbHands(holds);
+    root.querySelector('#kxb-ed-count').textContent = (n ? `${n} ${n === 1 ? 'presa' : 'presas'}` : 'Ninguna presa')
+      + (n && missing > 0 ? ` · ${missing === 1 ? 'falta 1 de mano' : `faltan ${missing} de mano`}` : '');
   }
 
   function paint() {
@@ -997,7 +1003,7 @@ const KruxBlockEditor = (() => {
     const a = b.dataset.kxb;
     if (a === 'cancel') return finish(null);
     if (a === 'done') {
-      if (!holds.length) { toast('Toca al menos una presa del bloque', 'info'); return; }
+      if (kxbHands(holds) < KXB_MIN_HANDS) { toast(`Marca al menos ${KXB_MIN_HANDS} presas de mano\nCuentan el inicio y el top; los pies, no`, 'info'); return; }
       return finish(holds);
     }
     act(a);
@@ -1110,6 +1116,7 @@ const KruxGymBlocksData = {
 
   // Mostrar u ocultar un bloque propio en la ficha del rocódromo
   async setShared(uid, block, on) {
+    if (on && kxbHands(block.holds) < KXB_MIN_HANDS) throw Object.assign(new Error('hands'), { code: 'kxb/hands' });
     if (on) { await this.save(uid, block.id, { shared: true }); await this.publish(uid, block); }
     else { await this.unpublish(block.id); await this.save(uid, block.id, { shared: false }); }
     block.shared = on;
@@ -1850,7 +1857,7 @@ const KruxGymBlocks = (() => {
       refreshAll();
     } catch (err) {
       console.error('[Bloques] Ficha del rocódromo:', err);
-      toast('No se pudo cambiar', 'error');
+      toast(err && err.code === 'kxb/hands' ? `Para enseñarlo, marca al menos ${KXB_MIN_HANDS} presas de mano` : 'No se pudo cambiar', 'error');
     } finally {
       busy = false;
       if (current) renderViewer();
@@ -1885,6 +1892,7 @@ const KruxGymBlocks = (() => {
       const have = new Set(pub.docs.map(d => d.id));
       for (const b of todo) {
         if (b.shared === true && have.has(b.id)) continue;
+        if (kxbHands(b.holds) < KXB_MIN_HANDS) continue;   // anterior al mínimo: solo lo ve su autor
         if (b.shared !== true) await KruxGymBlocksData.save(uid, b.id, { shared: true });
         await KruxGymBlocksData.publish(uid, b);
       }

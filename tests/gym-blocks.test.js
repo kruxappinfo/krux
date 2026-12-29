@@ -272,7 +272,7 @@ describe('bloques en la ficha del rocódromo', () => {
 
   it('compartir guarda la marca antes de publicar; dejar de compartir borra la copia antes', async () => {
     const { D, log } = data();
-    const b = block();
+    const b = block({ holds: ['start', 'hand', 'hand', 'top'].map(t => ({ t, p: [0, 0, 1, 0, 1, 1] })) });
     await D.setShared('u1', b, true);
     expect(log.map(l => l[0] + ' ' + l[1])).toEqual(['set users/u1/gym_blocks/b1', 'set gym_blocks_public/b1']);
     expect(b.shared).toBe(true);
@@ -280,6 +280,13 @@ describe('bloques en la ficha del rocódromo', () => {
     await D.setShared('u1', b, false);
     expect(log.map(l => l[0] + ' ' + l[1])).toEqual(['delete gym_blocks_public/b1', 'set users/u1/gym_blocks/b1']);
     expect(b.shared).toBe(false);
+  });
+
+  it('un bloque con pocas presas de mano no se comparte ni se marca', async () => {
+    const { D, log } = data();
+    const b = block({ holds: ['start', 'hand', 'top', 'foot', 'foot'].map(t => ({ t, p: [0, 0, 1, 0, 1, 1] })) });
+    await expect(D.setShared('u1', b, true)).rejects.toMatchObject({ code: 'kxb/hands' });
+    expect(log).toEqual([]);
   });
 
   it('borrar el bloque quita primero la copia pública', async () => {
