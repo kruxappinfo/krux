@@ -20,24 +20,35 @@ const rejectUndefined = v => {
 function editor(existing, { failSet = false } = {}) {
   const state = { saved: { drawings: existing }, toasts: [] };
   const ref = {
-    get: async () => ({ exists: true, data: () => structuredClone(state.saved) }),
-    set: async d => { rejectUndefined(d); if (failSet) throw new Error('sin red'); state.saved = structuredClone(d); }
+    set() { throw new Error('una vía nueva se guarda en lote con su dibujo'); },
+    get: async () => ({ exists: true, data: () => structuredClone(state.saved) })
+  };
+  state.routes = {};
+  const batch = () => {
+    const writes = [];
+    return {
+      set: (r, d) => { rejectUndefined(d); writes.push([r, d]); },
+      commit: async () => {
+        if (failSet) throw new Error('sin red');
+        writes.forEach(([r, d]) => { if (r === ref) state.saved = structuredClone(d); else state.routes[r.id] = d; });
+      }
+    };
   };
   const ctx = vm.createContext({
     closeAnchorModal() {}, updateDrawingControls() {}, updateInstructions() {}, redrawCanvas() {},
     closeRouteDrawingEditor() {}, setTimeout() {}, kxEsc: x => x, console: { log() {}, error() {} },
     normalizeSectorName: x => x, kxBackupRouteDrawings: async () => null,
     renderRoutesList: () => '', document: { getElementById: () => null }, // esta pantalla no tiene lista
-    auth: { currentUser: { uid: 'u1' } }, db: { collection: () => ({ doc: () => ref }) },
+    auth: { currentUser: { uid: 'u1' } }, db: { batch, collection: c => ({ doc: id => (c === 'pending_routes' ? { id } : ref) }) },
     firebase: { firestore: { FieldValue: { serverTimestamp: () => 'ts' } } },
     showRDToast: (msg, type) => state.toasts.push(`${type}: ${msg}`)
   });
   vm.runInContext(`var rdDrawingsLoadFailed=false, rdCurrentBranchId=-1, rdBifurcatingDrawing=null, rdEditMode=false,
     rdOriginalDrawing=null, rdCurrentRoute=null, rdDrawingPoints=[], rdDrawingMode=false, rdBranchesData=[],
-    rdMandatoryDrawingMode=true, rdPendingRouteInfo=null, rdRoutesList=[],
+    rdMandatoryDrawingMode=true, rdPendingRouteInfo=null, rdRoutesList=[], rdPendingDraft=null,
     rdCurrentSector={schoolId:'e', sectorName:'s', imageId:'img1'}, rdRouteDrawings=${JSON.stringify(existing)};\n${FNS}`, ctx);
   state.draw = async name => {
-    vm.runInContext(`rdPendingRouteInfo={docId:'d', routeName:'${name}'}; rdRoutesList=[{nombre:'${name}', grado:'6a'}];
+    vm.runInContext(`rdPendingRouteInfo={docId:'d', routeName:'${name}'}; rdPendingDraft={docId:'id-${name}', data:{nombre:'${name}', status:'pending'}}; rdRoutesList=[{nombre:'${name}', grado:'6a'}];
       selectRouteForDrawingMandatory('${name}');`, ctx);
     if (!vm.runInContext('rdDrawingMode', ctx)) return 'bloqueada';
     vm.runInContext('rdDrawingPoints=[{x:1,y:1},{x:2,y:2}]', ctx);
@@ -55,6 +66,7 @@ describe('dibujo de una vía propuesta', () => {
     expect(s.toasts.filter(t => t.startsWith('error'))).toEqual([]);
     expect(s.toasts).toContain('success: Vía añadida correctamente con su dibujo');
     expect(names(s).filter(n => n === 'Prueba 2')).toHaveLength(1);
+    expect(s.routes['id-Prueba 2']).toEqual({ nombre: 'Prueba 2', status: 'pending' });
     expect(names(s)).toEqual(expect.arrayContaining(['Vieja', 'Otra foto', 'Prueba 2']));
   });
   it('se puede dibujar otra vía nueva en la misma foto', async () => {
@@ -70,5 +82,6 @@ describe('dibujo de una vía propuesta', () => {
     const s = editor([], { failSet: true });
     expect(await s.draw('Prueba 2')).toBe(2);
     expect(s.toasts).toEqual(['error: Error al guardar: sin red']);
+    expect(s.routes).toEqual({});
   });
 });

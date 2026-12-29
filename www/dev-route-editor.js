@@ -24,7 +24,6 @@ let devCurrentSchoolSectors = [];
 let devPendingSectorNames = new Set(); // Sectores propios aún pendientes de aprobación
 let devPendingRouteCoords = null;
 let devRouteMarker = null;
-let devPendingRouteDocId = null;
 
 // --- Menú Spotter ---
 let devSpotterMenuOpen = false;
@@ -149,7 +148,6 @@ function _resetDevEditorSession() {
   devCurrentSchoolSectors = [];
   devPendingSectorNames = new Set();
   devPendingRouteCoords = null;
-  devPendingRouteDocId = null;
   _devEditorRole = null;
   try {
     const temp = mlMap && mlMap.getSource && mlMap.getSource('dev-temp-routes');
@@ -988,25 +986,52 @@ async function saveDevRoute() {
       }
     };
 
-    const docRef = await db.collection('pending_routes').add(routeData);
-    devPendingRouteDocId = docRef.id;
+    // Todavía no se guarda: la vía llega a Firestore al terminar el dibujo (o al decir que se deja sin foto).
+    // Así el panel de admin no recibe vías a medias y abandonar no deja nada suelto.
+    const draft = { docId: db.collection('pending_routes').doc().id, data: routeData };
 
-    // La vía no se pinta aquí: aparece cuando se completa el dibujo (y, si es de un spotter, se aprueba).
     // Se sale del modo para que el editor de dibujo no compita con los toques del mapa.
     deactivateDevMode();
 
-    const openDrawing = () => openDrawingEditorForPendingRoute(routeData.nombre, routeData.sector, docRef.id, hasSectorPhoto);
-
-    // Sin foto del sector se ofrece subirla antes
-
-    if (!hasSectorPhoto) {
-      promptSectorPhoto(schoolId, routeData.sector, openDrawing);
-    } else {
-      openDrawing();
-    }
+    if (hasSectorPhoto) _devDrawRoute(draft);
+    else _devAskRoutePhoto(draft);
   } catch (error) {
     console.error('[DevEditor] Error guardando vía:', error);
     _devFormError('dev-route-modal', 'No se pudo guardar: ' + error.message);
+  }
+}
+
+/** Dibujo de la vía sobre la foto. El editor la guarda junto con su dibujo al terminar. */
+async function _devDrawRoute(draft) {
+  const { schoolId, sector, nombre } = draft.data;
+  let opened = false;
+  try {
+    opened = await openRouteDrawingEditorForPendingRoute(schoolId, sector, nombre, draft.docId, draft.data);
+  } catch (error) {
+    console.error('[DevEditor] Error abriendo el dibujo:', error);
+  }
+  if (opened) return;
+  const retry = await showConfirm('La vía aún no se ha guardado. Si no lo reintentas, se descarta.', 'No se pudo abrir la foto', 'Reintentar');
+  if (retry) return _devDrawRoute(draft);
+  showDevToast('Vía descartada', 'warning');
+}
+
+/** El sector no tiene foto: subirla y dibujar, o guardar la vía sin dibujo. */
+function _devAskRoutePhoto(draft) {
+  promptSectorPhoto(draft.data.schoolId, draft.data.sector, () => _devSaveWithoutDrawing(draft), {
+    onUploaded: () => _devDrawRoute(draft),
+    onCancel: () => _devAskRoutePhoto(draft)
+  });
+}
+
+async function _devSaveWithoutDrawing(draft) {
+  try {
+    await db.collection('pending_routes').doc(draft.docId).set(draft.data);
+    showDevToast('Vía guardada sin dibujo\nEl sector aún no tiene foto', 'success');
+  } catch (error) {
+    console.error('[DevEditor] Error guardando vía sin dibujo:', error);
+    showDevToast('No se pudo guardar la vía. Vuelve a intentarlo.', 'error');
+    _devAskRoutePhoto(draft);
   }
 }
 
@@ -1083,31 +1108,6 @@ async function loadPendingRoutesFromFirestore() {
 // ============================================
 // ABRIR EDITOR DE DIBUJO PARA VÍA PENDIENTE
 // ============================================
-
-/**
- * Abre el editor de dibujo para una vía pendiente recién creada
- * @param {string} routeName - Nombre de la vía
- * @param {string} sectorName - Nombre del sector
- * @param {string} docId - ID del documento en Firestore
- */
-async function openDrawingEditorForPendingRoute(routeName, sectorName, docId, hasPhoto) {
-  if (!mlCurrentSchool) {
-    showDevToast('No se puede determinar la escuela actual', 'error');
-    return;
-  }
-
-  // Verificar que existe imagen del sector
-  if (!hasPhoto) {
-    showDevToast('Vía guardada sin dibujo\nEl sector aún no tiene foto', 'warning');
-    return;
-  }
-
-  if (typeof openRouteDrawingEditorForPendingRoute === 'function') {
-    await openRouteDrawingEditorForPendingRoute(mlCurrentSchool, sectorName, routeName, docId);
-  } else {
-    showDevToast('Abre la foto del sector para dibujar la vía', 'warning');
-  }
-}
 
 // ============================================
 // EXPORTAR GEOJSON
@@ -1910,7 +1910,8 @@ async function saveSector() {
  * @param {string} sectorName
  * @param {Function|null} onNo  Callback ejecutado si el usuario dice No
  */
-function promptSectorPhoto(schoolId, sectorName, onNo) {
+// flow (al registrar una vía): { onUploaded, onCancel }. Entonces hay que elegir: tocar fuera no decide nada.
+function promptSectorPhoto(schoolId, sectorName, onNo, flow = null) {
   const existing = document.getElementById('spotter-sector-photo-prompt');
   if (existing) existing.remove();
 
@@ -1923,7 +1924,7 @@ function promptSectorPhoto(schoolId, sectorName, onNo) {
       <h3 id="spotter-photo-title">Este sector no tiene foto</h3>
       <p>Las vías se dibujan sobre la foto de la pared. ¿Añades una para <strong>${_devEsc(sectorName)}</strong>?</p>
       <div class="dev-route-modal-footer">
-        <button type="button" class="dev-btn-cancel" id="spotter-photo-no">Ahora no</button>
+        <button type="button" class="dev-btn-cancel" id="spotter-photo-no">${flow ? 'Guardar sin foto' : 'Ahora no'}</button>
         <button type="button" class="dev-btn-save" id="spotter-photo-yes">Añadir foto</button>
       </div>
     </div>`;
@@ -1938,12 +1939,14 @@ function promptSectorPhoto(schoolId, sectorName, onNo) {
   overlay.querySelector('#spotter-photo-yes').addEventListener('click', () => {
     overlay.remove();
     if (typeof window.showSectorUploadModal === 'function') {
-      window.showSectorUploadModal(schoolId, encodeURIComponent(sectorName));
+      window.showSectorUploadModal(schoolId, encodeURIComponent(sectorName), flow);
     }
   });
   overlay.querySelector('#spotter-photo-no').addEventListener('click', decline);
-  overlay.addEventListener('click', e => { if (e.target === overlay) decline(); });
-  overlay.addEventListener('keydown', e => { if (e.key === 'Escape') decline(); });
+  if (!flow) {
+    overlay.addEventListener('click', e => { if (e.target === overlay) decline(); });
+    overlay.addEventListener('keydown', e => { if (e.key === 'Escape') decline(); });
+  }
 }
 
 // ============================================

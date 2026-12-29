@@ -419,10 +419,11 @@ async function openDrawingEditorForRoute(routeId) {
  * @param {string} routeName - Nombre de la vía
  * @param {string} docId - ID del documento en Firestore
  */
-async function openRouteDrawingEditorForPendingRoute(schoolId, sectorName, routeName, docId) {
+async function openRouteDrawingEditorForPendingRoute(schoolId, sectorName, routeName, docId, routeData) {
+  rdPendingDraft = { docId, data: routeData };
   rdShowOpening();
   try {
-    await rdOpenPendingRoute(schoolId, sectorName, routeName, docId);
+    return await rdOpenPendingRoute(schoolId, sectorName, routeName, docId);
   } finally {
     rdHideOpening();
   }
@@ -435,7 +436,7 @@ function rdShowOpening() {
   el.id = 'rd-opening';
   el.className = 'rd-opening';
   el.setAttribute('role', 'status');
-  el.innerHTML = '<span class="rd-opening-spin" aria-hidden="true"></span><p><strong>Vía guardada</strong>Abriendo la foto del sector…</p>';
+  el.innerHTML = '<span class="rd-opening-spin" aria-hidden="true"></span><p><strong>Un momento…</strong>Abriendo la foto del sector</p>';
   document.body.appendChild(el);
 }
 
@@ -462,9 +463,8 @@ function rdFetchVias(url) {
   });
 }
 
-function rdGetPendingRoute(docId) {
-  return rdShared('pending/' + docId, () => db.collection('pending_routes').doc(docId).get());
-}
+// Vía nueva sin guardar todavía: { docId, data }. Se escribe a la vez que su dibujo (saveRouteDrawing).
+let rdPendingDraft = null;
 
 /** Descarga la foto mientras cargan los datos. Nunca falla: el editor ya avisa si la foto no carga */
 function rdPreloadImage(url) {
@@ -477,6 +477,7 @@ function rdPreloadImage(url) {
   });
 }
 
+/** @returns {boolean} true si se abrió el editor o el selector de foto */
 async function rdOpenPendingRoute(schoolId, sectorName, routeName, docId) {
   // Permisos y TODAS las imágenes del sector
   const [hasAccess, images] = await Promise.all([
@@ -485,18 +486,18 @@ async function rdOpenPendingRoute(schoolId, sectorName, routeName, docId) {
   ]);
   if (!hasAccess) {
     showRDToast('Solo administradores y spotters pueden dibujar vías', 'error');
-    return;
+    return false;
   }
   if (!images || images.length === 0) {
     showRDToast('No hay imagen disponible para este sector', 'error');
-    return;
+    return false;
   }
 
   // Si solo hay una imagen, usarla directamente
   if (images.length === 1) {
     const selectedImage = images[0];
     await continueOpeningPendingRouteEditor(schoolId, sectorName, routeName, docId, selectedImage);
-    return;
+    return true;
   }
 
   // Si hay múltiples imágenes, intentar detectar automáticamente por proximidad
@@ -510,6 +511,7 @@ async function rdOpenPendingRoute(schoolId, sectorName, routeName, docId) {
     // No pudimos determinar, mostrar selector manual
     showImageSelectorForPendingRoute(schoolId, sectorName, routeName, docId, images);
   }
+  return true;
 }
 
 /**
@@ -519,20 +521,14 @@ async function rdOpenPendingRoute(schoolId, sectorName, routeName, docId) {
  */
 async function detectBestImageByProximity(schoolId, sectorName, docId, images) {
   try {
-    // 1. Obtener coordenadas de la vía pendiente desde Firestore
+    // 1. Coordenadas de la vía nueva
     const school = MAPLIBRE_SCHOOLS[schoolId];
     if (!school || !school.geojson || !school.geojson.vias) return null;
-    const [pendingDoc, geojson, drawingsDoc] = await Promise.all([
-      rdGetPendingRoute(docId),
+    const [geojson, drawingsDoc] = await Promise.all([
       rdFetchVias(school.geojson.vias),
       db.collection('sector_route_drawings').doc(`${schoolId}_${normalizeSectorName(sectorName)}`).get()
     ]);
-    if (!pendingDoc.exists) {
-      console.log('[RouteDrawing] No se encontró la vía pendiente');
-      return null;
-    }
-
-    const pendingData = pendingDoc.data();
+    const pendingData = rdPendingDraft.data;
     const pendingCoords = pendingData.coordinates; // [lng, lat]
     if (!pendingCoords || pendingCoords.length < 2) {
       console.log('[RouteDrawing] La vía pendiente no tiene coordenadas');
@@ -674,10 +670,18 @@ function showImageSelectorForPendingRoute(schoolId, sectorName, routeName, docId
           </div>
         `).join('')}
       </div>
-      <button class="rd-image-selector-cancel" onclick="closeImageSelectorModal()">Cancelar</button>
+      <button class="rd-image-selector-cancel" onclick="rdCancelPendingSelector()">Cancelar</button>
     </div>
   `;
   document.body.appendChild(modal);
+}
+
+/** Cancelar en el selector de foto de una vía nueva */
+function rdCancelPendingSelector() {
+  if (!confirm('¿Descartar la vía?\n\nAún no se ha guardado: se guarda al terminar el dibujo.')) return;
+  rdPendingDraft = null;
+  closeImageSelectorModal();
+  showRDToast('Vía descartada', 'warning');
 }
 
 /**
@@ -931,16 +935,12 @@ async function loadSectorRoutesWithPending(schoolId, sectorName, pendingRouteNam
     const existingRoute = rdRoutesList.find(r => r.nombre === pendingRouteName);
     if (!existingRoute) {
       // Obtener datos de la vía pendiente desde Firestore
-      const pendingDoc = await rdGetPendingRoute(rdPendingRouteInfo.docId);
-      if (pendingDoc.exists) {
-        const pendingData = pendingDoc.data();
-        rdRoutesList.unshift({
-          nombre: pendingRouteName,
-          grado: pendingData.grado1 || '?',
-          sector: sectorName,
-          isPending: true
-        });
-      }
+      rdRoutesList.unshift({
+        nombre: pendingRouteName,
+        grado: rdPendingDraft?.data.grado1 || '?',
+        sector: sectorName,
+        isPending: true
+      });
     }
 
     console.log('[RouteDrawing] Vías cargadas (con pendiente):', rdRoutesList.length);
@@ -991,7 +991,7 @@ function createDrawingEditorMandatory(imageUrl, pendingRouteName) {
               <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/>
             </svg>
           </button>
-          <button class="rd-btn-icon rd-btn-cancel-mandatory" onclick="rdCancelMandatoryDrawing()" title="Cancelar (eliminará la vía)">
+          <button class="rd-btn-icon rd-btn-cancel-mandatory" onclick="rdCancelMandatoryDrawing()" title="Descartar la vía" aria-label="Descartar la vía">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="18" y1="6" x2="6" y2="18"/>
               <line x1="6" y1="6" x2="18" y2="18"/>
@@ -1118,7 +1118,7 @@ function selectRouteForDrawingMandatory(routeId) {
 }
 
 /**
- * Cancela el modo de dibujo obligatorio y elimina la vía pendiente
+ * Descarta la vía nueva (aún no está guardada) y cierra el editor
  */
 async function rdCancelMandatoryDrawing() {
   if (!rdMandatoryDrawingMode || !rdPendingRouteInfo) {
@@ -1127,26 +1127,11 @@ async function rdCancelMandatoryDrawing() {
   }
 
   // Confirmar cancelación
-  const confirmed = confirm(`¿Estás seguro de cancelar?\n\nLa vía "${rdPendingRouteInfo.routeName}" será ELIMINADA porque no se ha dibujado en la imagen.`);
+  const confirmed = confirm(`¿Descartar la vía "${rdPendingRouteInfo.routeName}"?\n\nAún no se ha guardado: se guarda al terminar el dibujo.`);
 
   if (!confirmed) return;
 
-  const routeNameToRemove = rdPendingRouteInfo.routeName;
-
-  try {
-    // Eliminar la vía pendiente de Firestore
-    await db.collection('pending_routes').doc(rdPendingRouteInfo.docId).delete();
-
-    // También eliminar del mapa temporal si existe
-    removePendingRouteFromMap(routeNameToRemove);
-
-    showRDToast('Vía eliminada porque no se dibujó', 'warning');
-
-    console.log('[RouteDrawing] Vía pendiente eliminada:', routeNameToRemove);
-  } catch (error) {
-    console.error('[RouteDrawing] Error eliminando vía pendiente:', error);
-    showRDToast('Error al eliminar la vía: ' + error.message, 'error');
-  }
+  showRDToast('Vía descartada', 'warning');
 
   // Limpiar y cerrar
   rdPendingRouteInfo = null;
@@ -3689,13 +3674,23 @@ async function saveRouteDrawing(drawing, isEditing = false) {
 
     // Guardar en Firestore
     await kxBackupRouteDrawings(docRef, 'guardar-trazado', { snapshot: doc });
-    await docRef.set({
+    const payload = {
       schoolId: rdCurrentSector.schoolId,
       sectorName: rdCurrentSector.sectorName,
       drawings: allDrawings,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
       updatedBy: auth.currentUser?.uid
-    }, { merge: true });
+    };
+    if (rdMandatoryDrawingMode && rdPendingDraft) {
+      // Vía nueva: ella y su dibujo se guardan juntos o no se guarda ninguno
+      const batch = db.batch();
+      batch.set(docRef, payload, { merge: true });
+      batch.set(db.collection('pending_routes').doc(rdPendingDraft.docId), rdPendingDraft.data);
+      await batch.commit();
+      rdPendingDraft = null;
+    } else {
+      await docRef.set(payload, { merge: true });
+    }
 
     const message = isEditing ? 'Dibujo actualizado correctamente' : 'Dibujo guardado correctamente';
     showRDToast(message, 'success');
@@ -4409,6 +4404,7 @@ function closeRouteDrawingEditor() {
   rdDrawingPoints = [];
   rdRoutesList = [];
   rdPendingRouteInfo = null;
+  rdPendingDraft = null;
   rdMandatoryDrawingMode = false;
   rdEditMode = false;
   rdOriginalDrawing = null;
@@ -5383,6 +5379,7 @@ window.openRouteDrawingEditorForPendingRoute = openRouteDrawingEditorForPendingR
 window.closeRouteDrawingEditor = closeRouteDrawingEditor;
 window.selectImageForPendingRoute = selectImageForPendingRoute;
 window.closeImageSelectorModal = closeImageSelectorModal;
+window.rdCancelPendingSelector = rdCancelPendingSelector;
 window.selectRouteForDrawing = selectRouteForDrawing;
 window.selectRouteForDrawingMandatory = selectRouteForDrawingMandatory;
 window.deleteRouteDrawing = deleteRouteDrawing;

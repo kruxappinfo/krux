@@ -1056,7 +1056,11 @@ function getDistance(touch1, touch2) {
 /**
  * Muestra el modal de subida de imagen
  */
-function showSectorUploadModal(schoolId, encodedSectorName) {
+// Subida que forma parte de otro proceso (registrar una vía): { onUploaded, onCancel }
+let sectorUploadFlow = null;
+
+function showSectorUploadModal(schoolId, encodedSectorName, flow = null) {
+  sectorUploadFlow = flow;
   const sectorName = decodeURIComponent(encodedSectorName);
 
   // Cerrar visor si está abierto
@@ -1382,7 +1386,14 @@ async function uploadSectorImage(schoolId, encodedSectorName) {
 
     const msg = total === 1 ? 'Imagen añadida a la galería' : `${total} imágenes añadidas a la galería`;
     showSectorToast(msg, 'success');
+    const flow = sectorUploadFlow;
+    sectorUploadFlow = null;
     closeSectorUploadModal();
+
+    if (flow) {
+      flow.onUploaded();
+      return;
+    }
 
     setTimeout(() => {
       openSectorImageViewer(schoolId, sectorName, existingImages.length);
@@ -1452,6 +1463,10 @@ function closeSectorUploadModal() {
     modal.remove();
   }
   pendingSectorFiles = [];
+
+  const flow = sectorUploadFlow;
+  sectorUploadFlow = null;
+  if (flow) flow.onCancel();
 }
 
 // ============================================
