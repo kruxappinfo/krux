@@ -1272,7 +1272,6 @@ async function savePOI() {
       coordinates: devPOICoords,
       schoolId: mlCurrentSchool || null,
       createdBy: user.uid,
-      createdByEmail: user.email,
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       status: initialStatus
     });
@@ -1380,7 +1379,6 @@ async function saveSchool() {
       descripcion: descripcion,
       coordinates: devSchoolCoords,
       createdBy: user.uid,
-      createdByEmail: user.email,
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       status: initialStatus
     });
@@ -1885,7 +1883,6 @@ async function saveSector() {
       vertices: devSectorVertices.map(v => ({ lng: v[0], lat: v[1] })),
       schoolId: schoolId,
       createdBy: user.uid,
-      createdByEmail: user.email,
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       status: initialStatus
     });

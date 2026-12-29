@@ -45,7 +45,7 @@ async function kxApprovePending(collection, docId) {
   const approval = () => ({
     status: 'approved',
     approvedAt: firebase.firestore.FieldValue.serverTimestamp(),
-    approvedBy: user.email || user.uid
+    approvedBy: user.uid
   });
 
   try {

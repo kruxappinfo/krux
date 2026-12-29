@@ -8,6 +8,7 @@ const functions = require('firebase-functions/v1');
 const admin = require('firebase-admin');
 const community = require('./community');
 const photos = require('./photos');
+const account = require('./account');
 
 admin.initializeApp();
 
@@ -109,5 +110,21 @@ exports.onPhotoUpload = functions
 exports.onPhotoDecision = functions.firestore
   .document('photo_checks/{id}')
   .onUpdate((change, context) => photos.applyDecision(admin, context.params.id, change.before.data(), change.after.data()));
+
+// Cuenta eliminada: el servidor borra sus datos (account.js). Si algo falla, Google lo reintenta durante días.
+exports.onAccountDeleted = functions
+  .runWith({ timeoutSeconds: 540, memory: '512MB', failurePolicy: true })
+  .auth.user()
+  .onDelete(async user => {
+    await account.erase(admin, user.uid);
+    functions.logger.info('cuenta eliminada');
+    return null;
+  });
+
+// El perfil lo puede leer cualquiera con sesión: el correo no se guarda en él. Las apps antiguas aún lo escriben al crearlo.
+exports.onProfileCreated = functions.firestore
+  .document('users/{uid}')
+  .onCreate(snap => (snap.get('email') === undefined ? null
+    : snap.ref.update({ email: admin.firestore.FieldValue.delete() })));
 
 exports._test = { plain, message };

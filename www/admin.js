@@ -1244,7 +1244,7 @@ async function rejectRouteFromMap(routeId) {
         await db.collection('pending_routes').doc(routeId).update({
             status: 'rejected',
             rejectedAt: firebase.firestore.FieldValue.serverTimestamp(),
-            rejectedBy: currentUser.email,
+            rejectedBy: currentUser.uid,
             rejectionReason: reason || null
         });
 
@@ -1793,7 +1793,7 @@ async function saveRouteEdits() {
             modalidad,
             coordinates: newCoords,
             editedAt: firebase.firestore.FieldValue.serverTimestamp(),
-            editedBy: currentUser.email,
+            editedBy: currentUser.uid,
             'geojsonFeature.properties.nombre': nombre,
             'geojsonFeature.properties.grado1': grado1,
             'geojsonFeature.properties.sector': sector,
@@ -2815,7 +2815,7 @@ async function resolveReport(reportId) {
         await db.collection('routeSuggestions').doc(reportId).update({
             status: 'approved',
             resolvedAt: firebase.firestore.FieldValue.serverTimestamp(),
-            resolvedBy: currentUser.email
+            resolvedBy: currentUser.uid
         });
         showToast('Problema marcado como resuelto', 'success');
         loadSuggestions();
@@ -2879,7 +2879,7 @@ async function approveSuggestion(suggestionId, fieldName) {
             status: 'approved',
             approvedValue: finalValue,
             approvedAt: firebase.firestore.FieldValue.serverTimestamp(),
-            approvedBy: currentUser.email
+            approvedBy: currentUser.uid
         });
 
         showToast('Sugerencia aprobada y vía actualizada', 'success');
@@ -2907,7 +2907,7 @@ async function rejectSuggestion(suggestionId) {
         await db.collection('routeSuggestions').doc(suggestionId).update({
             status: 'rejected',
             rejectedAt: firebase.firestore.FieldValue.serverTimestamp(),
-            rejectedBy: currentUser.email
+            rejectedBy: currentUser.uid
         });
 
         showToast('Sugerencia rechazada', 'info');
@@ -3259,7 +3259,7 @@ async function rejectItem(collection, docId, reloadFn) {
         await db.collection(collection).doc(docId).update({
             status: 'rejected',
             rejectedAt: firebase.firestore.FieldValue.serverTimestamp(),
-            rejectedBy: currentUser.email,
+            rejectedBy: currentUser.uid,
             rejectionReason: reason || ''
         });
         showToast('Rechazado correctamente', 'info');

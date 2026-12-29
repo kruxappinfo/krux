@@ -352,59 +352,15 @@ async function deleteAccount() {
 
     // Segunda confirmación (más explícita)
     const secondConfirm = await showConfirm(
-        'ÚLTIMA ADVERTENCIA: Se eliminarán todos tus datos, favoritos, proyectos y ascensos. ¿Deseas continuar?',
+        'ÚLTIMA ADVERTENCIA: Se eliminarán tu perfil, ascensos, sesiones, entrenamientos, publicaciones, fotos y mensajes. Las vías y sectores que hayas aportado al mapa se quedan sin tu nombre. ¿Deseas continuar?',
         '🗑️ Confirmar eliminación'
     );
 
     if (!secondConfirm) return false;
 
     try {
-        const uid = user.uid;
-
-        // 1. Eliminar datos del usuario en Firestore
-        const userRef = db.collection('users').doc(uid);
-
-        // Eliminar subcolecciones (favorites, projects, ascents)
-        const subCollections = ['favorites', 'projects', 'ascents'];
-        for (const subCol of subCollections) {
-            const snapshot = await userRef.collection(subCol).get();
-            const batch = db.batch();
-            snapshot.docs.forEach(doc => batch.delete(doc.ref));
-            if (snapshot.docs.length > 0) {
-                await batch.commit();
-            }
-        }
-
-        // Sus publicaciones (con comentarios, avisos y archivos) y sus seguimientos: si no, quedan publicaciones
-        // de una cuenta que ya no existe y seguidores fantasma en otros perfiles
-        if (typeof kxDeletePostEverywhere === 'function') {
-            const posts = await db.collection('posts').where('userId', '==', uid).get();
-            for (const p of posts.docs) {
-                try { await kxDeletePostEverywhere(p.id, p.data()); }
-                catch (e) { console.warn('[Cuenta] Publicación sin borrar:', e); }
-            }
-        }
-        const following = await userRef.collection('following').get();
-        for (const f of following.docs) {
-            // Me quito de sus seguidores y le resto uno, en el mismo lote (lo exige la regla del contador)
-            const b = db.batch();
-            b.delete(db.collection('users').doc(f.id).collection('followers').doc(uid));
-            b.update(db.collection('users').doc(f.id), { 'stats.followersCount': firebase.firestore.FieldValue.increment(-1) });
-            b.delete(f.ref);
-            try { await b.commit(); } catch (e) { console.warn('[Cuenta] Seguimiento sin borrar:', e); }
-        }
-
-        // Eliminar documento principal del usuario
-        await userRef.delete();
-
-        // 2. Eliminar de la colección de admins si existe
-        try {
-            await db.collection('admins').doc(uid).delete();
-        } catch (e) {
-            // Ignorar si no existe
-        }
-
-        // 3. Eliminar la cuenta de Firebase Auth
+        // Los datos los borra el servidor al desaparecer la cuenta (functions-push/account.js). Si Firebase pide
+        // iniciar sesión otra vez, falla aquí y no se ha borrado nada.
         await user.delete();
 
         showToast('Cuenta eliminada', 'success');
@@ -487,7 +443,8 @@ function updateAuthUI(user) {
         const userPhotoIcon = document.getElementById('user-photo-icon');
 
         const userName = user.displayName || user.email || 'Usuario';
-        const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(userName)}&background=153E35&color=fff&size=200`;
+        // Servicio externo: recibe el nombre, nunca el correo
+        const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(user.displayName || 'Usuario')}&background=153E35&color=fff&size=200`;
 
         if (photoUrl) {
             if (userPhoto) {
@@ -566,8 +523,7 @@ async function createUserDocument(user) {
         if (!doc.exists) {
             // Create new user document
             await userRef.set({
-                displayName: user.displayName,
-                email: user.email,
+                displayName: user.displayName,   // sin el correo: este documento lo lee cualquiera con sesión
                 photoURL: user.photoURL,
                 createdAt: firebase.firestore.FieldValue.serverTimestamp(),
                 favorites: [],
