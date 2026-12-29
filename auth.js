@@ -155,7 +155,6 @@ function setupLoginEventListeners() {
                     // En Capacitor usamos el plugin nativo
                     console.log('Usando Google Auth nativo de Capacitor');
                     const googleUser = await GoogleAuth.signIn();
-                    console.log('Google user:', googleUser);
 
                     // Crear credencial de Firebase con el ID token
                     const credential = firebase.auth.GoogleAuthProvider.credential(googleUser.authentication.idToken);

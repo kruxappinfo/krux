@@ -256,15 +256,13 @@
           }
 
           const result = await window.GoogleAuth.signIn();
-          console.log('[MobileAuth] Google Auth result:', JSON.stringify(result));
-
           // Autenticar con Firebase usando el token de Google
           if (result && result.authentication && result.authentication.idToken) {
             const credential = firebase.auth.GoogleAuthProvider.credential(result.authentication.idToken);
             await firebase.auth().signInWithCredential(credential);
             onLoginSuccess();
           } else {
-            console.error('[MobileAuth] Google signIn no devolvió idToken. Result:', JSON.stringify(result));
+            console.error('[MobileAuth] Google signIn no devolvió idToken');
             showError('Error de autenticación con Google. Inténtalo de nuevo.');
           }
         } else {

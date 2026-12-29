@@ -285,7 +285,6 @@ async function initPushNotifications() {
 
       // Listener para el token
       PushNotifications.addListener('registration', (token) => {
-        console.log('[Push] Token:', token.value);
         // Enviar token al servidor
         sendTokenToServer(token.value);
       });
@@ -324,7 +323,6 @@ async function initPushNotifications() {
  */
 async function sendTokenToServer(token) {
   // TODO: Implementar envío al backend
-  console.log('[Push] Token a enviar al servidor:', token);
 }
 
 // ====================================

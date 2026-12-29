@@ -26,7 +26,7 @@ const KruxPush = (() => {
     try {
       await tokens(uid).doc(token).set({ token, platform: platform(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
       savedFor = uid;
-    } catch (e) { console.warn('[Push] No se pudo guardar el token:', e); }
+    } catch (e) { console.warn('[Push] No se pudo guardar el token:', e && e.code); }
   }
 
   // Abre lo que corresponde a la notificación tocada (mismo destino que en la campana)
@@ -155,7 +155,7 @@ const KruxPush = (() => {
   async function stop() {
     const u = firebase.auth().currentUser;
     if (!u || !token) return;
-    try { await tokens(u.uid).doc(token).delete(); } catch (e) { console.warn('[Push] No se pudo borrar el token:', e); }
+    try { await tokens(u.uid).doc(token).delete(); } catch (e) { console.warn('[Push] No se pudo borrar el token:', e && e.code); }
     if (!isNative()) {
       try { await firebase.messaging().deleteToken(); } catch (_) { /* ya no estaba */ }
       token = null;
