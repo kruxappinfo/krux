@@ -25,7 +25,7 @@ function kxWaitPhoto(path, ms = 45000) {
   });
 }
 
-/** Feed y perfil: resuelve si la foto pasa la revisión; si no, falla con un texto para mostrar (error.kxPhoto) */
+/** Foto de perfil (y base de la del feed): resuelve si la foto pasa la revisión; si no, falla con un texto para mostrar (error.kxPhoto) */
 async function kxRequirePhoto(path) {
   if (!/^(posts|profile-photos)\//.test(path)) return;
   const result = await kxWaitPhoto(path);
@@ -34,8 +34,28 @@ async function kxRequirePhoto(path) {
     blocked: 'Una foto no se puede publicar: parece contenido no permitido. Quítala e inténtalo de nuevo.',
     review: 'Una foto necesita que la revise un administrador. Cuando la apruebe, vuelve a intentarlo.'
   }[result] || 'La revisión de la foto está tardando. Inténtalo de nuevo en un momento.';
-  throw Object.assign(new Error(text), { kxPhoto: true });
+  throw Object.assign(new Error(text), { kxPhoto: true, result });
 }
+
+/** Feed: la publicación ya ha salido. Solo se dice algo a su autor si una foto no ha pasado la revisión. */
+async function kxWatchPostPhotos(checks) {
+  const results = (await Promise.allSettled(checks)).map(c => c.reason && c.reason.result);
+  if (results.includes('blocked')) showToast('Hemos retirado una foto de tu publicación\nParece contenido no permitido', 'error');
+  else if (results.includes('review')) showToast('Una foto de tu publicación está pendiente de revisión\nSe verá cuando la apruebe un administrador', 'info');
+}
+
+// Foto de una publicación que ya no está (retirada o en revisión): un hueco neutro en vez de la imagen rota.
+// «error» no burbujea: se escucha en captura. Sin conexión no se toca, porque la foto puede existir.
+const KXPR_MISSING = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#E4E8E1"/><text x="200" y="155" text-anchor="middle" font-family="system-ui,sans-serif" font-size="17" fill="#59635C">Foto no disponible</text></svg>');
+function kxprMissingPhoto(e) {
+  const img = e.target;
+  if (!img || img.tagName !== 'IMG' || navigator.onLine === false) return;
+  if (!/firebasestorage\.googleapis\.com\/.*\/o\/posts%2F/i.test(img.src)) return;
+  img.removeAttribute('srcset');
+  img.src = KXPR_MISSING;
+  img.alt = 'Foto no disponible';
+}
+document.addEventListener('error', kxprMissingPhoto, true);
 
 /** Aviso cuando la foto no se ha publicado al momento. Función pura. */
 function kxPhotoMessage(result) {

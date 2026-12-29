@@ -11094,7 +11094,7 @@ async function submitPost() {
     const photoUrls = [];
     const videoUrls = [];
     const mediaList = [];
-    const checks = [];   // revisión de cada foto, en marcha mientras se suben las demás
+    const checks = [];   // revisión de cada foto: va por detrás y no retrasa la publicación
     const total = postData.media.length;
     for (let i = 0; i < total; i++) {
       const item = postData.media[i];
@@ -11155,10 +11155,7 @@ async function submitPost() {
         mediaList.push(entry);
       }
     }
-    if (checks.length) {
-      submitBtn.textContent = checks.length > 1 ? 'Revisando fotos…' : 'Revisando foto…';
-      await Promise.all(checks);
-    }
+    kxWatchPostPhotos(checks);   // sin esperar: se publica ya y solo se avisa al autor si alguna no pasa
     submitBtn.textContent = postData.editing ? 'Guardando…' : 'Publicando…';
 
     // Determine post type
@@ -14305,8 +14302,8 @@ async function kxPrepareImageForUpload(file, { maxSide = 1600, quality = 0.82, l
 }
 
 // Subida a Storage con tipo y caché correctos (v8: ref.put(data, metadata)).
-// No termina hasta que la foto pasa la revisión (photo-review.js); si no la pasa, falla y no se publica nada.
-// checks: lista donde dejar la espera para seguir subiendo mientras tanto; hay que esperarla antes de guardar.
+// Sin checks (foto de perfil) no termina hasta que la foto pasa la revisión, y falla si no la pasa (photo-review.js).
+// Con checks (feed) termina al subir y deja ahí la revisión en marcha, para kxWatchPostPhotos.
 async function kxStoragePut(ref, file, checks) {
   await ref.put(file, { contentType: file.type || undefined, cacheControl: KX_IMAGE_CACHE_CONTROL });
   const check = kxRequirePhoto(ref.fullPath);
@@ -15412,6 +15409,7 @@ async function savePostEdit(postId, content, existingPhotos, newPhotos, videos, 
 
   try {
     let photoUrls = [...existingPhotos];
+    const checks = [];
 
     // Upload new photos
     if (newPhotos.length > 0) {
@@ -15422,7 +15420,7 @@ async function savePostEdit(postId, content, existingPhotos, newPhotos, videos, 
         const filename = `${timestamp}_${i}_${photo.name}`;
         const storageRef = storage.ref(`posts/${currentUser.uid}/${filename}`);
 
-        await kxStoragePut(storageRef, photo);
+        await kxStoragePut(storageRef, photo, checks);
         const url = await storageRef.getDownloadURL();
         photoUrls.push(url);
       }
@@ -15457,7 +15455,7 @@ async function savePostEdit(postId, content, existingPhotos, newPhotos, videos, 
       const oldPoster = entry.poster;
       if (change) {
         const posterRef = storage.ref(`posts/${currentUser.uid}/${Date.now()}_portada_${change.file.name}`);
-        await kxStoragePut(posterRef, change.file);
+        await kxStoragePut(posterRef, change.file, checks);
         entry.poster = await posterRef.getDownloadURL();
       } else {
         delete entry.poster;
@@ -15488,6 +15486,7 @@ async function savePostEdit(postId, content, existingPhotos, newPhotos, videos, 
     };
 
     await db.collection('posts').doc(postId).update(updateData);
+    kxWatchPostPhotos(checks);
 
     showToast('Publicación actualizada', 'success');
 
