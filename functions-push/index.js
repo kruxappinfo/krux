@@ -95,15 +95,20 @@ exports.onRouteVote = functions.firestore
 // Foto nueva en Storage: la moderación decide si se queda, se aparta o espera a un admin (photos.js).
 // La clave está en el almacén de secretos de Google (firebase functions:secrets:set OPENAI_API_KEY).
 exports.onPhotoUpload = functions
-  .runWith({ timeoutSeconds: 60, memory: '512MB', secrets: ['OPENAI_API_KEY'] })
+  .runWith({ timeoutSeconds: 60, memory: '512MB', secrets: ['OPENAI_API_KEY'], failurePolicy: true })
   .storage.object()
   .onFinalize(async object => {
+    let pending = null;
     try {
-      const status = await photos.moderate(admin, object);
+      const status = await photos.moderate(admin, object);   // repetirla en un reintento es inofensivo
       if (status) functions.logger.info('foto', { path: object.name, status });
     } catch (error) {
       functions.logger.error('foto sin revisar', { path: object.name, error: error.message });
+      if (error.unheld) pending = error;
     }
+    // Si esto falla, el error sale y Google lo reintenta: sin apuntarla, la foto podría quedarse
+    if (await account.noteOrphan(admin, object)) functions.logger.info('foto de una cuenta eliminada');
+    if (pending) throw pending;
     return null;
   });
 
@@ -116,8 +121,18 @@ exports.onAccountDeleted = functions
   .runWith({ timeoutSeconds: 540, memory: '512MB', failurePolicy: true })
   .auth.user()
   .onDelete(async user => {
-    await account.erase(admin, user.uid);
+    await account.erase(admin, user.uid, undefined, user.email);
     functions.logger.info('cuenta eliminada');
+    return null;
+  });
+
+// Segunda pasada, cada hora: lo que se escribiera con la sesión aún abierta (account.js)
+exports.sweepDeletedAccounts = functions
+  .runWith({ timeoutSeconds: 540, memory: '512MB' })
+  .pubsub.schedule('every 60 minutes')
+  .onRun(async () => {
+    const done = await account.sweep(admin);
+    if (done) functions.logger.info('segunda pasada', { cuentas: done });
     return null;
   });
 

@@ -179,7 +179,10 @@ async function moderate(admin, object, annotate, wait = 1500) {
   try {
     return await retry(() => checkPhoto(admin, object, annotate), wait);
   } catch (error) {
-    await hold(admin, object, 'review', null);
+    try { await hold(admin, object, 'review', null); } catch (e) {
+      // Ni analizada ni apartada: sigue a la vista y hay que reintentarlo. Con 404 ya no está (borrada o apartada antes)
+      if (e.code !== 404) error.unheld = true;
+    }
     throw error;
   }
 }

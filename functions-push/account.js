@@ -1,6 +1,8 @@
 // ================== BORRADO DE CUENTA ==================
 // Al eliminarse una cuenta de Firebase Auth (desde cualquier versión de la app) el servidor borra lo que era de esa persona.
 // Se puede repetir sin efectos: si se corta a medias, Google lo reintenta (failurePolicy en index.js).
+// Durante una hora la app aún puede escribir con la sesión vieja, y una foto en revisión puede terminar después: por eso queda una
+// marca en deleted_accounts/{uid} (solo el servidor la ve) y sweep() repite el borrado pasado ese plazo y la quita.
 //   Se borra      perfil y todo lo que cuelga (sesiones con GPS, entrenamientos, peso, tests…), publicaciones, comentarios, mensajes
 //                 enviados, ascensos, avisos, seguimientos, fotos de vía y de rocódromo, votos sobre vías pendientes e incidencias.
 //   Se conserva   sin nombre ni correo: vías, sectores y puntos aportados, fotos de sector (llevan los trazados), votos de grado, estado y aleje.
@@ -8,6 +10,8 @@ const crypto = require('node:crypto');
 const { checkId, HELD } = require('./photos');
 
 const PAGE = 200;
+// Rutas de Storage que llevan el uid de su dueño
+const OWNED = /^(?:(?:profile-photos|posts|gym-photos|gym-blocks)\/([^/]+)\/|route-photos\/[^/]+\/([^/]+)\/[^/]+$)/;
 const GONE = { userId: 'eliminado', userName: 'Usuario eliminado' };
 const SENT_PENDING = ['pending_routes', 'pending_poi', 'pending_sectors', 'pending_schools'];
 const OPINIONS = ['aleje_votes', 'estado_votes', 'grade_votes'];
@@ -72,9 +76,43 @@ async function removePhoto(db, bucket, path) {
   await db.collection('photo_status').doc(encodeURIComponent(path)).delete();
 }
 
+/** ¿Existe la cuenta? Ante cualquier otro error no se supone nada. */
+const isAlive = (admin, uid) => admin.auth().getUser(uid).then(() => true, error => {
+  if (error.code === 'auth/user-not-found') return false;
+  throw error;
+});
+
+// Turno: el borrado inicial, sus reintentos y la segunda pasada no trabajan a la vez sobre la misma cuenta. Caduca solo (una función dura 9 min)
+const LEASE_MS = 10 * 60 * 1000;
+const claim = (db, FieldValue, mark, turn) => db.runTransaction(async tx => {
+  const snap = await tx.get(mark);
+  if (snap.exists && snap.get('turn') && snap.get('until') > Date.now()) throw new Error('borrado en curso');
+  tx.set(mark, { turn, until: Date.now() + LEASE_MS, again: false, at: (snap.exists && snap.get('at')) || FieldValue.serverTimestamp() }, { merge: true });
+});
+// Solo suelta el turno quien lo tiene; al acabar la segunda pasada, además, quita la marca
+const release = (db, mark, turn, last) => db.runTransaction(async tx => {
+  const snap = await tx.get(mark);
+  if (!snap.exists || snap.get('turn') !== turn) return;
+  if (last && !snap.get('again')) tx.delete(mark); else tx.update(mark, { turn: null, until: 0 });
+});
+
 /** Borra los datos de una cuenta que ya no existe. Si una parte falla se intentan las demás, y al final avisa para reintentar. */
-async function erase(admin, uid, bucketName) {
+async function erase(admin, uid, bucketName, email, last = false) {
   if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{6,128}$/.test(uid)) throw new Error('uid no válido');
+  const db = admin.firestore(), mark = db.collection('deleted_accounts').doc(uid), turn = crypto.randomUUID();
+  await claim(db, admin.firestore.FieldValue, mark, turn);
+  let done = false;
+  try {
+    // Nunca sobre una cuenta que exista (restaurada con el mismo uid). La segunda pasada la olvida; antes, se reintenta por si Auth va con retraso
+    const alive = await isAlive(admin, uid);
+    if (alive && !last) throw new Error('la cuenta existe');
+    if (!alive) await eraseData(admin, uid, bucketName, email);
+    done = true;
+    return !alive;
+  } finally { await release(db, mark, turn, last && done); }
+}
+
+async function eraseData(admin, uid, bucketName, email) {
   const db = admin.firestore(), bucket = admin.storage().bucket(bucketName);
   const { FieldValue, FieldPath } = admin.firestore;
   const mine = (name, field) => db.collection(name).where(field, '==', uid);
@@ -105,15 +143,37 @@ async function erase(admin, uid, bucketName) {
     await db.collection('route-photo-tombstones').doc(d.id).set({ deletedBy: 'cuenta eliminada', deletedAt: FieldValue.serverTimestamp() });
     await d.ref.delete();
   }));
+  // Subidas que terminaron tarde (noteOrphan): las de vía no están en una carpeta propia
+  await step('subidas tardías', async () => {
+    const files = (await db.collection('deleted_accounts').doc(uid).get()).get('files') || [];
+    for (const path of files) { const m = OWNED.exec(path); if (m && (m[1] || m[2]) === uid) await removePhoto(db, bucket, path); }
+  });
   // Horarios, precios o enlaces de un rocódromo se quedan sin autor; las fotos se borran
   await step('rocódromos', () => drain(mine('gym_info', 'authorId'), d => (d.get('kind') === 'photo'
     ? d.ref.delete() : d.ref.update({ authorId: 'eliminado', authorName: 'Usuario eliminado' }))));
 
   for (const name of SENT_PENDING) {
-    await step(name, () => walk(mine(name, 'createdBy').orderBy(FieldPath.documentId()), async d => {
-      if (d.get('createdByEmail') !== undefined) await d.ref.update({ createdByEmail: FieldValue.delete() });
-    }));
+    await step(name, async () => {
+      await drain(mine(name, 'createdBy'), d => d.ref.update({ createdBy: null, createdByEmail: FieldValue.delete() }));
+      // Quien la revisó: las versiones antiguas guardaban su correo y las nuevas su identificador
+      for (const field of ['approvedBy', 'rejectedBy', 'editedBy']) {
+        for (const who of [uid, email].filter(Boolean)) await drain(db.collection(name).where(field, '==', who), d => d.ref.update({ [field]: null }));
+      }
+    });
   }
+  // Las fotos de sector se quedan (llevan los trazados), sin decir quién las subió. La lista está dentro de cada documento: hay que recorrerlos
+  await step('fotos de sector', () => walk(db.collection('sector_images').orderBy(FieldPath.documentId()), d => {
+    const isMine = x => x.uploadedBy === uid || (Array.isArray(x.images) && x.images.some(i => i && i.uploadedBy === uid));
+    if (!isMine(d.data())) return null;
+    return db.runTransaction(async tx => {
+      const now = await tx.get(d.ref);
+      if (!now.exists || !isMine(now.data())) return;
+      const update = {};
+      if (now.get('uploadedBy') === uid) update.uploadedBy = null;
+      if (Array.isArray(now.get('images'))) update.images = now.get('images').map(i => (i && i.uploadedBy === uid ? { ...i, uploadedBy: null } : i));
+      tx.update(d.ref, update);
+    });
+  }));
   await step('sugerencias', () => drain(mine('routeSuggestions', 'userId'), d => d.ref.update({
     userId: 'eliminado', userEmail: FieldValue.delete(), userName: FieldValue.delete() })));
   await step('denuncias', () => drain(mine('gym_reports', 'reporterId'), d => d.ref.update({ reporterId: 'eliminado', reporterName: 'Usuario eliminado' })));
@@ -151,4 +211,39 @@ async function erase(admin, uid, bucketName) {
   if (failed.length) throw new Error(failed.join(' | '));
 }
 
-module.exports = { erase };
+const SESSION_MS = 70 * 60 * 1000;   // una sesión ya abierta vale hasta 60 minutos
+
+/** Segunda pasada: repite el borrado de las cuentas eliminadas hace más de una hora y quita su marca. */
+async function sweep(admin, bucketName, now = Date.now()) {
+  const due = await admin.firestore().collection('deleted_accounts')
+    .where('at', '<=', admin.firestore.Timestamp.fromMillis(now - SESSION_MS)).limit(20).get();
+  const failed = [];
+  let done = 0;
+  for (const mark of due.docs) {
+    try {
+      if (await erase(admin, mark.id, bucketName, undefined, true)) done++;
+    } catch (error) { failed.push(error.message); }
+  }
+  if (failed.length) throw new Error(failed.join(' | '));
+  return done;
+}
+
+
+/**
+ * Tras revisar una foto: si la cuenta de quien la subió ya no existe, la apunta para la próxima pasada, que la borra con todo lo suyo.
+ * Así una subida lenta no revive datos, y solo sweep() borra: con turno y comprobando antes que la cuenta sigue sin existir.
+ */
+async function noteOrphan(admin, object) {
+  const m = OWNED.exec(object.name || ''), uid = m && (m[1] || m[2]);
+  if (!uid || await isAlive(admin, uid)) return false;
+  const db = admin.firestore(), mark = db.collection('deleted_accounts').doc(uid);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(mark);
+    // again: si justo hay una pasada en marcha, no quita la marca al acabar
+    tx.set(mark, { again: true, files: admin.firestore.FieldValue.arrayUnion(object.name),
+      ...(snap.exists ? {} : { at: admin.firestore.Timestamp.fromMillis(0) }) }, { merge: true });
+  });
+  return true;
+}
+
+module.exports = { erase, sweep, noteOrphan };
