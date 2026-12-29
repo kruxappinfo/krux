@@ -22,6 +22,7 @@ mkdir -p "$WWW_DIR"
 echo "📄 Copiando HTML..."
 cp "$PROJECT_ROOT/index.html" "$WWW_DIR/"
 cp "$PROJECT_ROOT/offline.html" "$WWW_DIR/"
+cp "$PROJECT_ROOT/privacidad.html" "$WWW_DIR/"
 [ -f "$PROJECT_ROOT/admin-users.html" ] && cp "$PROJECT_ROOT/admin-users.html" "$WWW_DIR/"
 
 # Copiar archivos CSS
