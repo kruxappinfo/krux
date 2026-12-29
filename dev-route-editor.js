@@ -938,7 +938,11 @@ async function saveDevRoute() {
     const user = auth.currentUser;
     const schoolId = mlCurrentSchool;
     const schoolName = MAPLIBRE_SCHOOLS[schoolId]?.name || schoolId;
-    const initialStatus = await getInitialStatus();
+    // A la vez: el rol y si el sector tiene foto (sin foto no hay dónde dibujar)
+    const [initialStatus, hasSectorPhoto] = await Promise.all([
+      getInitialStatus(),
+      typeof window.sectorHasImage === 'function' ? window.sectorHasImage(schoolId, sector).catch(() => true) : true
+    ]);
 
     const routeData = {
       // Datos de la vía
@@ -991,17 +995,9 @@ async function saveDevRoute() {
     // Se sale del modo para que el editor de dibujo no compita con los toques del mapa.
     deactivateDevMode();
 
-    const openDrawing = () => {
-      showDevToast('Vía guardada\nAhora dibújala sobre la foto del sector', 'info');
-      setTimeout(() => {
-        openDrawingEditorForPendingRoute(routeData.nombre, routeData.sector, docRef.id);
-      }, 500);
-    };
+    const openDrawing = () => openDrawingEditorForPendingRoute(routeData.nombre, routeData.sector, docRef.id, hasSectorPhoto);
 
-    // Sin foto del sector no hay dónde dibujar: se ofrece subirla antes
-    const hasSectorPhoto = typeof window.sectorHasImage === 'function'
-      ? await window.sectorHasImage(schoolId, routeData.sector)
-      : true;
+    // Sin foto del sector se ofrece subirla antes
 
     if (!hasSectorPhoto) {
       promptSectorPhoto(schoolId, routeData.sector, openDrawing);
@@ -1094,15 +1090,14 @@ async function loadPendingRoutesFromFirestore() {
  * @param {string} sectorName - Nombre del sector
  * @param {string} docId - ID del documento en Firestore
  */
-async function openDrawingEditorForPendingRoute(routeName, sectorName, docId) {
+async function openDrawingEditorForPendingRoute(routeName, sectorName, docId, hasPhoto) {
   if (!mlCurrentSchool) {
     showDevToast('No se puede determinar la escuela actual', 'error');
     return;
   }
 
   // Verificar que existe imagen del sector
-  const imageUrl = await getSectorImageUrl(mlCurrentSchool, sectorName);
-  if (!imageUrl) {
+  if (!hasPhoto) {
     showDevToast('Vía guardada sin dibujo\nEl sector aún no tiene foto', 'warning');
     return;
   }

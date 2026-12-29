@@ -420,15 +420,73 @@ async function openDrawingEditorForRoute(routeId) {
  * @param {string} docId - ID del documento en Firestore
  */
 async function openRouteDrawingEditorForPendingRoute(schoolId, sectorName, routeName, docId) {
-  // Verificar permisos
-  const hasAccess = await isRouteDrawingAdminOrSpotter();
+  rdShowOpening();
+  try {
+    await rdOpenPendingRoute(schoolId, sectorName, routeName, docId);
+  } finally {
+    rdHideOpening();
+  }
+}
+
+/** Aviso mientras se prepara la foto: con mala cobertura tarda y sin él parece un fallo */
+function rdShowOpening() {
+  if (document.getElementById('rd-opening')) return;
+  const el = document.createElement('div');
+  el.id = 'rd-opening';
+  el.className = 'rd-opening';
+  el.setAttribute('role', 'status');
+  el.innerHTML = '<span class="rd-opening-spin" aria-hidden="true"></span><p><strong>Vía guardada</strong>Abriendo la foto del sector…</p>';
+  document.body.appendChild(el);
+}
+
+function rdHideOpening() {
+  document.getElementById('rd-opening')?.remove();
+}
+
+// Al abrir una vía nueva, varios pasos leen lo mismo: se pide una vez y se comparte durante un minuto.
+const _rdShared = new Map();
+function rdShared(key, load) {
+  const hit = _rdShared.get(key);
+  if (hit && Date.now() - hit.at < 60000) return hit.promise;
+  const promise = load();
+  _rdShared.set(key, { at: Date.now(), promise });
+  promise.catch(() => _rdShared.delete(key));   // un fallo no se recuerda
+  return promise;
+}
+
+function rdFetchVias(url) {
+  return rdShared(url, async () => {
+    const response = await fetch(url + '?v=' + Date.now());
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  });
+}
+
+function rdGetPendingRoute(docId) {
+  return rdShared('pending/' + docId, () => db.collection('pending_routes').doc(docId).get());
+}
+
+/** Descarga la foto mientras cargan los datos. Nunca falla: el editor ya avisa si la foto no carga */
+function rdPreloadImage(url) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = img.onerror = resolve;
+    setTimeout(resolve, 8000);
+    img.src = url;
+  });
+}
+
+async function rdOpenPendingRoute(schoolId, sectorName, routeName, docId) {
+  // Permisos y TODAS las imágenes del sector
+  const [hasAccess, images] = await Promise.all([
+    isRouteDrawingAdminOrSpotter(),
+    getSectorGalleryImages(schoolId, sectorName)
+  ]);
   if (!hasAccess) {
     showRDToast('Solo administradores y spotters pueden dibujar vías', 'error');
     return;
   }
-
-  // Obtener TODAS las imágenes del sector
-  const images = await getSectorGalleryImages(schoolId, sectorName);
   if (!images || images.length === 0) {
     showRDToast('No hay imagen disponible para este sector', 'error');
     return;
@@ -462,7 +520,13 @@ async function openRouteDrawingEditorForPendingRoute(schoolId, sectorName, route
 async function detectBestImageByProximity(schoolId, sectorName, docId, images) {
   try {
     // 1. Obtener coordenadas de la vía pendiente desde Firestore
-    const pendingDoc = await db.collection('pending_routes').doc(docId).get();
+    const school = MAPLIBRE_SCHOOLS[schoolId];
+    if (!school || !school.geojson || !school.geojson.vias) return null;
+    const [pendingDoc, geojson, drawingsDoc] = await Promise.all([
+      rdGetPendingRoute(docId),
+      rdFetchVias(school.geojson.vias),
+      db.collection('sector_route_drawings').doc(`${schoolId}_${normalizeSectorName(sectorName)}`).get()
+    ]);
     if (!pendingDoc.exists) {
       console.log('[RouteDrawing] No se encontró la vía pendiente');
       return null;
@@ -476,15 +540,6 @@ async function detectBestImageByProximity(schoolId, sectorName, docId, images) {
     }
 
     // 2. Cargar todas las vías del sector con sus coordenadas
-    const school = MAPLIBRE_SCHOOLS[schoolId];
-    if (!school || !school.geojson || !school.geojson.vias) {
-      return null;
-    }
-
-    const response = await fetch(school.geojson.vias + '?v=' + Date.now());
-    if (!response.ok) return null;
-
-    const geojson = await response.json();
     const sectorRoutes = geojson.features
       .filter(f => f.properties.sector === sectorName)
       .map(f => ({
@@ -498,9 +553,6 @@ async function detectBestImageByProximity(schoolId, sectorName, docId, images) {
     }
 
     // 3. Cargar TODOS los dibujos del sector (sin filtrar por imagen)
-    const drawingsDocId = `${schoolId}_${normalizeSectorName(sectorName)}`;
-    const drawingsDoc = await db.collection('sector_route_drawings').doc(drawingsDocId).get();
-
     if (!drawingsDoc.exists) {
       console.log('[RouteDrawing] No hay dibujos existentes en el sector');
       return null;
@@ -814,16 +866,31 @@ async function continueOpeningPendingRouteEditor(schoolId, sectorName, routeName
 
   rdCurrentSector = { schoolId, sectorName, imageId: selectedImage.id };
 
-  // Cargar vías del sector (incluyendo la pendiente)
-  await loadSectorRoutesWithPending(schoolId, sectorName, routeName);
+  rdShowOpening();
+  try {
+    await Promise.all([
+      // Vías del sector (incluyendo la pendiente)
+      loadSectorRoutesWithPending(schoolId, sectorName, routeName),
+      // Dibujos existentes FILTRADOS por la imagen seleccionada
+      rdLoadSectorDrawings(schoolId, sectorName, selectedImage.id),
+      rdPreloadImage(selectedImage.url)
+    ]);
 
-  // Cargar dibujos existentes FILTRADOS por la imagen seleccionada
-  await loadRouteDrawings(schoolId, sectorName, selectedImage.id);
-  await migrateRapelPoints(schoolId, sectorName, selectedImage.id);
-  await loadAuxElements(schoolId, sectorName, selectedImage.id);
+    // Crear el editor con modo obligatorio
+    createDrawingEditorMandatory(selectedImage.url, routeName);
+  } finally {
+    rdHideOpening();
+  }
+}
 
-  // Crear el editor con modo obligatorio
-  createDrawingEditorMandatory(selectedImage.url, routeName);
+/** Dibujos y elementos auxiliares de una foto con una sola lectura del documento del sector */
+async function rdLoadSectorDrawings(schoolId, sectorName, imageId) {
+  // Si la lectura falla, cada función lo intenta por su cuenta y bloquea el guardado como siempre
+  const snap = await db.collection('sector_route_drawings').doc(`${schoolId}_${normalizeSectorName(sectorName)}`).get().catch(() => null);
+  await loadRouteDrawings(schoolId, sectorName, imageId, snap);
+  const hasOldRapel = !snap || (snap.exists && (snap.data().rapelPoints || []).length > 0);
+  if (hasOldRapel) await migrateRapelPoints(schoolId, sectorName, imageId);
+  await loadAuxElements(schoolId, sectorName, imageId, hasOldRapel ? null : snap);
 }
 
 /**
@@ -845,10 +912,7 @@ async function loadSectorRoutesWithPending(schoolId, sectorName, pendingRouteNam
   }
 
   try {
-    const response = await fetch(school.geojson.vias + '?v=' + Date.now());
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-    const geojson = await response.json();
+    const geojson = await rdFetchVias(school.geojson.vias);
 
     if (geojson.features) {
       rdRoutesList = geojson.features
@@ -867,7 +931,7 @@ async function loadSectorRoutesWithPending(schoolId, sectorName, pendingRouteNam
     const existingRoute = rdRoutesList.find(r => r.nombre === pendingRouteName);
     if (!existingRoute) {
       // Obtener datos de la vía pendiente desde Firestore
-      const pendingDoc = await db.collection('pending_routes').doc(rdPendingRouteInfo.docId).get();
+      const pendingDoc = await rdGetPendingRoute(rdPendingRouteInfo.docId);
       if (pendingDoc.exists) {
         const pendingData = pendingDoc.data();
         rdRoutesList.unshift({
@@ -1196,14 +1260,15 @@ async function getRouteData(schoolId, routeId) {
  * Carga dibujos existentes de Firestore
  * @param {string} imageId - ID de imagen específica para filtrar (opcional)
  */
-async function loadRouteDrawings(schoolId, sectorName, imageId = null) {
+async function loadRouteDrawings(schoolId, sectorName, imageId = null, snap = null) {
   rdRouteDrawings = [];
   rdOtherDrawings = [];
   rdDrawingsLoadFailed = false;
+  const prepared = rdLoadPreparedDrawings(schoolId, sectorName);   // a la vez que los dibujos; nunca falla
 
   try {
     const docId = `${schoolId}_${normalizeSectorName(sectorName)}`;
-    const doc = await db.collection('sector_route_drawings').doc(docId).get();
+    const doc = snap || await db.collection('sector_route_drawings').doc(docId).get();
 
     if (doc.exists) {
       const data = doc.data();
@@ -1232,7 +1297,7 @@ async function loadRouteDrawings(schoolId, sectorName, imageId = null) {
     showRDToast('No se pudieron cargar los dibujos. Cierra y vuelve a abrir el editor antes de guardar.', 'error');
   }
 
-  await rdLoadPreparedDrawings(schoolId, sectorName);
+  await prepared;
 }
 
 // ============================================
@@ -4239,12 +4304,12 @@ async function saveAuxElements() {
 /**
  * Carga los elementos auxiliares de Firestore
  */
-async function loadAuxElements(schoolId, sectorName, imageId = null) {
+async function loadAuxElements(schoolId, sectorName, imageId = null, snap = null) {
   rdAuxElements = [];
 
   try {
     const docId = `${schoolId}_${normalizeSectorName(sectorName)}`;
-    const doc = await db.collection('sector_route_drawings').doc(docId).get();
+    const doc = snap || await db.collection('sector_route_drawings').doc(docId).get();
 
     if (doc.exists && doc.data().auxElements) {
       const allAuxElements = doc.data().auxElements;
