@@ -255,9 +255,12 @@ const KruxGymInfo = (() => {
     const toUpload = typeof kxPrepareImageForUpload === 'function' ? await kxPrepareImageForUpload(file) : file;
     const ext = /png/.test(toUpload.type) ? 'png' : /webp/.test(toUpload.type) ? 'webp' : 'jpg';
     const path = `gym-photos/${uid()}/${gymId}_${Date.now()}.${ext}`;
-    const snap = await storage.ref(path).put(toUpload, { contentType: toUpload.type || undefined, cacheControl: 'public,max-age=31536000,immutable' });
-    const photoUrl = await snap.ref.getDownloadURL();
-    await col().add({ ...base(gymId, 'photo'), photoUrl, storagePath: path });
+    // La publica el servidor cuando pasa la revisión (functions-push/photos.js)
+    await storage.ref(path).put(toUpload, {
+      contentType: toUpload.type || undefined, cacheControl: 'public,max-age=31536000,immutable',
+      customMetadata: { publish: '1', gymId: String(gymId), authorName: base(gymId, 'photo').authorName }
+    });
+    return kxWaitPhoto(path);
   }
 
   // Solo cuenta administradora (las reglas de Firestore lo exigen): editar el texto o enlace, o borrar una aportación
@@ -577,8 +580,10 @@ const KruxGymSheet = (() => {
       if (addKind === 'photo') {
         const f = el.querySelector('#kxg-file').files[0];
         if (!f) { toast('Elige una foto', 'info'); return; }
-        await KruxGymInfo.addPhoto(gym.id, f);
-        toast('Foto publicada', 'success');
+        toast('Subiendo y revisando la foto…', 'info');
+        const result = await KruxGymInfo.addPhoto(gym.id, f);
+        if (result === 'published') toast('Foto publicada', 'success');
+        else toast(kxPhotoMessage(result), result === 'blocked' ? 'error' : 'info');
       } else if (addKind === 'facility') {
         const keys = [...el.querySelectorAll('input[name="kxg-fac"]:checked')].map(i => i.value);
         if (!keys.length) { toast('Elige al menos una instalación', 'info'); return; }
