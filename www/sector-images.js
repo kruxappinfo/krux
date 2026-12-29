@@ -1782,6 +1782,8 @@ const KX_TOPO = {
   shadow: 'rgba(14, 20, 17, 0.45)'
 };
 
+const KX_TOPO_PENDING = '#FF8D67';
+
 function kxTracePath(ctx, points) {
   ctx.beginPath();
   ctx.moveTo(points[0].x, points[0].y);
@@ -2056,7 +2058,9 @@ function svDrawingDone(drawing) {
 }
 
 // opts.done: vía hecha por el usuario, con una marca verde en la esquina de la chapa
+// opts.pending: vía sin confirmar, chapa clara con aro naranja (igual que su punto en el mapa)
 function kxDrawTopoBadge(ctx, x, y, number, color, opts = {}) {
+  if (opts.pending) color = KX_TOPO.chalk;
   const radius = opts.radius || 9;
   ctx.save();
   ctx.globalAlpha = opts.alpha === undefined ? 1 : opts.alpha;
@@ -2064,9 +2068,9 @@ function kxDrawTopoBadge(ctx, x, y, number, color, opts = {}) {
   ctx.shadowBlur = 0;
 
   // Aro de contraste: blanco si la vía está resaltada, granito si no
-  ctx.fillStyle = opts.highlighted ? '#ffffff' : 'rgba(32, 41, 35, 0.9)';
+  ctx.fillStyle = opts.pending ? KX_TOPO_PENDING : opts.highlighted ? '#ffffff' : 'rgba(32, 41, 35, 0.9)';
   ctx.beginPath();
-  ctx.arc(x, y, radius + (opts.highlighted ? 2.5 : 1.5), 0, Math.PI * 2);
+  ctx.arc(x, y, radius + (opts.pending || opts.highlighted ? 2.5 : 1.5), 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = color;
@@ -2362,7 +2366,7 @@ function svLoadSectorData(schoolId, sectorName) {
   const key = `${schoolId}_${normalizeSectorName(sectorName)}`;
   if (!svSectorData || svSectorData.key !== key) {
     const data = { key, routes: svFetchSectorRoutes(schoolId, sectorName), drawings: null };
-    data.drawings = svFetchSectorDrawings(key).catch(error => {
+    data.drawings = Promise.all([svFetchSectorDrawings(key), data.routes]).then(([doc, routes]) => svHideDiscarded(doc, routes)).catch(error => {
       console.error('[SectorViewer] Error cargando dibujos:', error);
       if (svSectorData === data) svSectorData = null;   // la siguiente foto lo reintenta
       return null;
@@ -2370,6 +2374,13 @@ function svLoadSectorData(schoolId, sectorName) {
     svSectorData = data;
   }
   return svSectorData;
+}
+
+// Quita los dibujos de propuestas descartadas. Solo los que llevan communityId: los demás no se tocan
+function svHideDiscarded(data, routes) {
+  const ids = routes && routes.communityIds;
+  if (!data || !ids) return data;
+  return { ...data, drawings: (data.drawings || []).filter(d => !d.communityId || ids.has(d.communityId)) };
 }
 
 // Documento de trazados del sector (solo lectura); null si no hay
@@ -3105,6 +3116,7 @@ function getLineScaleFactor() {
  * Dibuja solo la LÍNEA de una vía (sin el punto de inicio)
  */
 function drawOverlayRouteLine(drawing, canvasWidth, canvasHeight) {
+  const pending = svIsPending(drawing);
   const paths = getScaledPathsMulti(drawing, canvasWidth, canvasHeight);
   if (paths.length === 0) return;
 
@@ -3119,6 +3131,12 @@ function drawOverlayRouteLine(drawing, canvasWidth, canvasHeight) {
   const lineOpts = isZoomed
     ? { width: (isHighlighted ? 2.5 : 2) * scaleFactor, dash: [8 * scaleFactor, 6 * scaleFactor], alpha: 0.7, highlighted: isHighlighted }
     : { width: (isHighlighted ? 4 : 3) * scaleFactor, highlighted: isHighlighted };
+  // Pendiente de confirmar: puntos sueltos, también con zoom (las confirmadas van a trazo continuo o de guiones)
+  if (pending) {
+    lineOpts.width = (isZoomed ? 3 : 4.5) * scaleFactor;
+    lineOpts.dash = [0.1, lineOpts.width * 2.2];
+    lineOpts.alpha = 1;
+  }
 
   // Dibujar cada path (tronco + ramas)
   paths.forEach(path => {
@@ -3308,6 +3326,7 @@ function drawOverlayRoutePoint(drawing, canvasWidth, canvasHeight) {
     radius: (isZoomed ? 6 : 9) * scaleFactor,
     alpha: isZoomed ? 0.85 : 1,
     highlighted: isHighlighted,
+    pending: svIsPending(drawing),
     done: svDrawingDone(drawing)
   });
 
@@ -3743,6 +3762,15 @@ function showLockedRoutePopup(drawing, number) {
   }
 
   const routeIdForBtn = drawing.routeId;
+  // Una pendiente abre su ficha para confirmarla; una vía normal, su sitio en el mapa
+  const openRoute = () => {
+    if (route?.isPending && typeof window.kxcOpen === 'function') {
+      closeSectorImageViewer();
+      window.kxcOpen(route.communityId);
+    } else {
+      svNavigateToRouteOnMap(routeIdForBtn);
+    }
+  };
 
   const popup = document.createElement('div');
   popup.id = 'sv-locked-popup';
@@ -3754,6 +3782,10 @@ function showLockedRoutePopup(drawing, number) {
       <span class="sv-locked-nav-arrow">&#x279C;</span>
     </div>
   `;
+
+  if (route?.isPending) {
+    popup.querySelector('.sv-locked-name').insertAdjacentHTML('afterend', '<span class="sv-pending-tag">Pendiente</span>');
+  }
 
   // Posicionar cerca del punto de inicio (un poco arriba y a la derecha)
   popup.style.position = 'fixed';
@@ -3777,14 +3809,14 @@ function showLockedRoutePopup(drawing, number) {
     e.preventDefault();
     if (popupTouchStarted) {
       popupTouchStarted = false;
-      svNavigateToRouteOnMap(routeIdForBtn);
+      openRoute();
     }
   }, { passive: false });
 
   popup.addEventListener('click', (e) => {
     e.stopPropagation();
     e.preventDefault();
-    svNavigateToRouteOnMap(routeIdForBtn);
+    openRoute();
   });
 
   // Ajustar si se sale de la pantalla
@@ -3805,6 +3837,12 @@ function showLockedRoutePopup(drawing, number) {
 // ============================================
 // LEYENDA DE VÍAS DEL VISOR
 // ============================================
+
+/** ¿El trazado es de una propuesta que la comunidad aún no ha confirmado? */
+function svIsPending(drawing) {
+  return !!drawing && drawing.routeId === undefined && svRoutesList.some(r => r.isPending &&
+    (drawing.communityId ? r.communityId === drawing.communityId : r.nombre === drawing.routeName));
+}
 
 /**
  * Datos de la vía de un trazado (nombre con variante y grado)
@@ -3864,6 +3902,9 @@ function renderViewerLegend() {
   footer.innerHTML = `<div class="sv-legend" id="sv-legend" role="group" aria-label="Vías dibujadas en esta foto">${chips}</div>`;
   footer.querySelectorAll('.sv-legend-chip').forEach(chip => {
     chip.addEventListener('click', () => svSelectLegendRoute(chip.dataset.key));
+    if (svIsPending(svDrawings.find(d => kxDrawingKey(d) === chip.dataset.key))) {
+      chip.insertAdjacentHTML('beforeend', '<span class="sv-pending-tag">Pendiente</span>');
+    }
   });
   svSyncLegend();
 }
@@ -3980,7 +4021,15 @@ async function svFetchSectorRoutes(schoolId, sectorName) {
         return null;
       })
     : Promise.resolve(null);
-  const [features, approvedSnapshot] = await Promise.all([staticLoad, approvedLoad]);
+  // Pendientes de confirmar por la comunidad (solo con sesión; sin ella las reglas no las dejan leer)
+  const pendingLoad = (typeof db !== 'undefined' && db && typeof auth !== 'undefined' && auth.currentUser)
+    ? db.collection('pending_routes')
+      .where('status', '==', 'pending')
+      .where('schoolId', '==', schoolId)
+      .where('sector', '==', sectorName)
+      .where('comunidad', '==', true).get().catch(() => null)
+    : Promise.resolve(null);
+  const [features, approvedSnapshot, pendingSnapshot] = await Promise.all([staticLoad, approvedLoad, pendingLoad]);
 
   const list = [];
   // Las vías del sector van primero; después las del resto de la escuela, porque
@@ -4019,6 +4068,17 @@ async function svFetchSectorRoutes(schoolId, sectorName) {
     });
     list.push(...approvedRoutes);
   }
+
+  if (pendingSnapshot) {
+    pendingSnapshot.forEach(doc => {
+      const data = doc.data();
+      if (list.some(r => r.nombre === data.nombre)) return;
+      list.push({ routeId: doc.id, communityId: doc.id, nombre: data.nombre, grado: data.grado1 || '?', sector: data.sector, isPending: true });
+    });
+  }
+  // Propuestas vigentes: el dibujo de una descartada no se enseña. null = no se sabe, y entonces no se oculta nada
+  list.communityIds = approvedSnapshot && pendingSnapshot ? new Set() : null;
+  if (list.communityIds) [approvedSnapshot, pendingSnapshot].forEach(s => s.forEach(doc => list.communityIds.add(doc.id)));
 
   console.log('[SectorViewer] Total vías del sector:', list.length);
   return list;

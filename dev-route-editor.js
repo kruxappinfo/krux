@@ -960,9 +960,9 @@ async function saveDevRoute() {
       schoolId: schoolId,
       schoolName: schoolName,
       createdBy: user.uid,
-      createdByEmail: user.email,
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       status: initialStatus,
+      comunidad: true,   // la ve y la vota la gente: por eso no lleva el correo del autor
 
       // GeoJSON Feature data para exportar (sin arrays anidados para Firestore)
       geojsonFeature: {
@@ -1028,6 +1028,7 @@ async function _devSaveWithoutDrawing(draft) {
   try {
     await db.collection('pending_routes').doc(draft.docId).set(draft.data);
     showDevToast('Vía guardada sin dibujo\nEl sector aún no tiene foto', 'success');
+    if (typeof kxcLoad === 'function') kxcLoad(true);
   } catch (error) {
     console.error('[DevEditor] Error guardando vía sin dibujo:', error);
     showDevToast('No se pudo guardar la vía. Vuelve a intentarlo.', 'error');

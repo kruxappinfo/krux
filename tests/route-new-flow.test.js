@@ -58,7 +58,8 @@ describe('la vía nueva se guarda al terminar', () => {
     expect(a.routes).toEqual({});
     a.prompt.onNo();
     await tick();
-    expect(a.routes.nuevo).toMatchObject({ nombre: 'Nueva', status: 'pending', createdBy: 'u1' });
+    expect(a.routes.nuevo).toMatchObject({ nombre: 'Nueva', status: 'pending', createdBy: "u1", comunidad: true });
+    expect(a.routes.nuevo).not.toHaveProperty("createdByEmail");
   });
   it('si falla al guardar sin foto vuelve a preguntar', async () => {
     const a = app({ photos: [], failSet: 1 });

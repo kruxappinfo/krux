@@ -1,0 +1,9 @@
+/* Ficha de una vía pendiente (community-routes.js). La hoja base es .dev-route-modal de app_2.css */
+.kxc-status { margin: 0; padding: 0.875rem 1rem; border-radius: var(--kx-radius-sm); background: rgba(255, 141, 103, 0.16); font-size: var(--kx-fs-body); line-height: 1.4; color: var(--kx-granite); }
+.kxc-status strong { display: block; }
+.kxc-hint { margin: 0; font-size: var(--kx-fs-body); line-height: 1.45; color: var(--kx-ink-2); }
+.kxc-photo { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--kx-line); border-radius: var(--kx-radius-sm); background: transparent; color: var(--kx-forest); font: inherit; font-weight: 700; }
+.kxc-vote { flex: 1; min-height: 3rem; border: 2px solid var(--kx-forest); border-radius: var(--kx-radius-sm); background: transparent; color: var(--kx-forest); font: inherit; font-size: var(--kx-fs-body); font-weight: 700; }
+.kxc-vote[aria-pressed="true"] { background: var(--kx-forest); color: #fff; }
+.kxc-vote:disabled { opacity: 0.6; }
+.sv-pending-tag { margin-left: 0.375rem; padding: 0.125rem 0.375rem; border-radius: 0.375rem; background: #FF8D67; color: #202923; font-size: 0.6875rem; font-weight: 700; }

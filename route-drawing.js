@@ -3636,6 +3636,8 @@ async function saveRouteDrawing(drawing, isEditing = false) {
     if (rdCurrentSector.imageId) {
       drawing.imageId = rdCurrentSector.imageId;
     }
+    // Enlaza el dibujo con su propuesta: si se descarta, deja de verse en la foto
+    if (rdMandatoryDrawingMode && rdPendingDraft) drawing.communityId = rdPendingDraft.docId;
 
     // Si estamos editando, el dibujo ya fue removido temporalmente del array
     // Solo necesitamos añadirlo de nuevo
@@ -3688,6 +3690,7 @@ async function saveRouteDrawing(drawing, isEditing = false) {
       batch.set(db.collection('pending_routes').doc(rdPendingDraft.docId), rdPendingDraft.data);
       await batch.commit();
       rdPendingDraft = null;
+      if (typeof kxcLoad === 'function') kxcLoad(true);   // que se vea ya como pendiente
     } else {
       await docRef.set(payload, { merge: true });
     }

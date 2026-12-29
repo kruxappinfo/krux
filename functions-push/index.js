@@ -6,6 +6,7 @@
 
 const functions = require('firebase-functions/v1');
 const admin = require('firebase-admin');
+const community = require('./community');
 
 admin.initializeApp();
 
@@ -75,6 +76,17 @@ exports.pushOnNotification = functions.firestore
     });
     await Promise.all(dead);
     functions.logger.info('push', { type: n.type, sent: res.successCount, failed: res.failureCount, removed: dead.length });
+    return null;
+  });
+
+// Voto sobre una vía pendiente: el servidor recuenta y decide (community.js)
+exports.onRouteVote = functions.firestore
+  .document('route_votes/{voteId}')
+  .onWrite(async change => {
+    const vote = change.after.exists ? change.after.data() : change.before.data();
+    if (!vote || typeof vote.routeId !== 'string' || !vote.routeId) return null;
+    const status = await community.recount(admin, vote.routeId);
+    functions.logger.info('voto de vía', { routeId: vote.routeId, status });
     return null;
   });
 
