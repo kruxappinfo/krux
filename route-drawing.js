@@ -2768,7 +2768,8 @@ async function selectAnchorType(anchorType) {
   const isEditing = rdEditMode && rdOriginalDrawing;
 
   const drawing = {
-    routeId: rdCurrentRoute.routeId,
+    // Una vía recién propuesta aún no tiene routeId y Firestore rechaza un campo undefined
+    ...(rdCurrentRoute.routeId !== undefined && { routeId: rdCurrentRoute.routeId }),
     routeName: rdCurrentRoute.nombre,
     ...((rdCurrentRoute.variantIndex || 0) > 0 && { variantIndex: rdCurrentRoute.variantIndex }),
     points: rdDrawingPoints,
@@ -2787,7 +2788,9 @@ async function selectAnchorType(anchorType) {
   }
 
   // Guardar dibujo
-  await saveRouteDrawing(drawing, isEditing);
+  const saved = await saveRouteDrawing(drawing, isEditing);
+  // Vía nueva: si no se ha guardado, se conserva el trazo para reintentar y no se anuncia como añadida
+  if (!saved && rdMandatoryDrawingMode) return;
 
   // Resetear estado de dibujo
   rdDrawingPoints = [];
@@ -3557,7 +3560,7 @@ function rdCancelBifurcation() {
 async function saveRouteDrawing(drawing, isEditing = false) {
   if (rdDrawingsLoadFailed) {
     showRDToast('No se puede guardar: los dibujos no se cargaron. Vuelve a abrir el editor.', 'error');
-    return;
+    return false;
   }
   try {
     const docId = `${rdCurrentSector.schoolId}_${normalizeSectorName(rdCurrentSector.sectorName)}`;
@@ -3620,6 +3623,7 @@ async function saveRouteDrawing(drawing, isEditing = false) {
 
     // Redibujar
     redrawCanvas();
+    return true;
 
   } catch (error) {
     console.error('[RouteDrawing] Error guardando dibujo:', error);
@@ -3630,6 +3634,7 @@ async function saveRouteDrawing(drawing, isEditing = false) {
     if (isEditing && rdOriginalDrawing) {
       rdRouteDrawings.push(rdOriginalDrawing);
     }
+    return false;
   }
 }
 
