@@ -9,6 +9,7 @@ const admin = require('firebase-admin');
 const community = require('./community');
 const photos = require('./photos');
 const account = require('./account');
+const counters = require('./counters');
 const { scrub, COLLECTIONS } = require('./scrub');
 
 admin.initializeApp();
@@ -150,5 +151,16 @@ const scrubOn = collection => functions
   .onWrite(change => scrub(admin, change.after).then(() => null));
 const [routes, poi, sectors, schools] = COLLECTIONS.map(scrubOn);
 Object.assign(exports, { onPendingRouteEmail: routes, onPendingPoiEmail: poi, onPendingSectorEmail: sectors, onPendingSchoolEmail: schools });
+
+// Comentarios y respuestas creados o borrados: el contador se vuelve a contar (counters.js). Editar uno no cuenta.
+const recountOn = (document, parentOf, sub, field) => functions
+  .runWith({ failurePolicy: true, maxInstances: 5 })
+  .firestore.document(document)
+  .onWrite((change, context) => (change.before.exists === change.after.exists ? null
+    : counters.recount(admin, parentOf(context.params), sub, field)));
+exports.onPostComment = recountOn('posts/{postId}/comments/{commentId}',
+  p => `posts/${p.postId}`, 'comments', 'commentsCount');
+exports.onCommentReply = recountOn('posts/{postId}/comments/{commentId}/replies/{replyId}',
+  p => `posts/${p.postId}/comments/${p.commentId}`, 'replies', 'repliesCount');
 
 exports._test = { plain, message };

@@ -328,7 +328,7 @@ describe('route-photos.js: contrato con los archivos de reglas', () => {
   it('storage.rules y la propuesta 0c son la misma versión y no hay comodín global', () => {
     const proposal = fs.readFileSync(path.join(ROOT, 'docs/security-phase0/storage.rules.phase0c.proposal'), 'utf8');
     // Bloque añadido después (2026-11-26): gym-blocks/{uid} (bloques de rocódromo). Se quita y se renumera el último apartado
-    let st = STORAGE_RULES;
+    let st = require('./storage-antes-limites.cjs')(STORAGE_RULES);
     const gbStart = st.indexOf('    // 6. Bloques de rocódromo (gym-blocks.js)');
     if (gbStart > 0) {
       const gbEnd = st.indexOf('    }\n\n', st.indexOf('match /gym-blocks/{uid}/{file}')) + '    }\n\n'.length;

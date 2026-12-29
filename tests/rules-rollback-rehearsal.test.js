@@ -211,7 +211,7 @@ describe('los archivos de reglas conservados (anteriores y nuevas)', () => {
   it('storage.rules es copia idéntica de la propuesta 0c y no contiene el comodín global', () => {
     // Bloque añadido después (2026-11-26): gym-blocks/{uid} (fotos privadas de bloques de rocódromo). Se quita, y se
     // devuelve su número al último apartado, antes de comparar con la propuesta 0c
-    let st = fs.readFileSync(path.join(ROOT, 'storage.rules'), 'utf8');
+    let st = require('./storage-antes-limites.cjs')(fs.readFileSync(path.join(ROOT, 'storage.rules'), 'utf8'));
     const gbStart = st.indexOf('    // 6. Bloques de rocódromo (gym-blocks.js)');
     if (gbStart > 0) {
       const gbEnd = st.indexOf('    }\n\n', st.indexOf('match /gym-blocks/{uid}/{file}')) + '    }\n\n'.length;

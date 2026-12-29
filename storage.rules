@@ -45,19 +45,31 @@ service firebase.storage {
     }
     // Igual que la regla de sector_images en Firestore y que isSectorImageAdmin() del cliente: admin, spotter o super-admin.
     function canEditSectorImages() { return isSuperAdmin() || isAdminOrSpotter(); }
+    // SVG queda fuera: es una imagen que puede llevar código.
+    function isMedia(kind) {
+      return request.resource.contentType.lower().matches(kind + '/.*') && !request.resource.contentType.lower().matches('.*svg.*');
+    }
+    function isUnknownType() { return request.resource.contentType == 'application/octet-stream'; }
     function isImage() { return request.resource.contentType.matches('image/(jpeg|jpg|png|webp)'); }
 
-    // 1. Fotos de perfil: solo el dueño escribe. Sin límite de tamaño ni de tipo (igual que hoy: las apps antiguas suben el original sin reducir).
+    // 1. Fotos de perfil: solo el dueño escribe. Hasta 20 MB (las apps antiguas suben el original sin reducir).
+    //    Solo imágenes; «octet-stream» es lo que manda el SDK cuando el móvil no sabe el tipo, y no se ejecuta al abrirlo.
     match /profile-photos/{userId}/{allPaths=**} {
       allow read: if true;
-      allow write: if signedIn() && request.auth.uid == userId;
+      allow create, update: if signedIn() && request.auth.uid == userId
+        && request.resource.size < 20 * 1024 * 1024
+        && (isMedia('image') || isUnknownType());
+      allow delete: if signedIn() && request.auth.uid == userId;
     }
     // (profile-banners/ existía en las reglas desplegadas pero ningún código lo usa y el bucket no tiene objetos: queda denegado.)
 
     // 2. Publicaciones (fotos, vídeos de hasta 300 MB y portadas): solo el dueño escribe y borra; deletePost solo lo ejecuta el autor.
     match /posts/{userId}/{allPaths=**} {
       allow read: if true;
-      allow write: if signedIn() && request.auth.uid == userId;
+      allow create, update: if signedIn() && request.auth.uid == userId
+        && request.resource.size <= 310 * 1024 * 1024
+        && (isMedia('image') || isMedia('video') || isUnknownType());
+      allow delete: if signedIn() && request.auth.uid == userId;
     }
 
     // 3. Imágenes de sector (topos): la app solo deja subir y borrar a admin y spotter; hoy cualquiera con sesión podía.
