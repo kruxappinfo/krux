@@ -9,6 +9,7 @@ const admin = require('firebase-admin');
 const community = require('./community');
 const photos = require('./photos');
 const account = require('./account');
+const { scrub, COLLECTIONS } = require('./scrub');
 
 admin.initializeApp();
 
@@ -141,5 +142,13 @@ exports.onProfileCreated = functions.firestore
   .document('users/{uid}')
   .onCreate(snap => (snap.get('email') === undefined ? null
     : snap.ref.update({ email: admin.firestore.FieldValue.delete() })));
+
+// Propuestas: las apps antiguas escriben el correo al enviarlas o revisarlas (scrub.js)
+const scrubOn = collection => functions
+  .runWith({ failurePolicy: true })
+  .firestore.document(`${collection}/{id}`)
+  .onWrite(change => scrub(admin, change.after).then(() => null));
+const [routes, poi, sectors, schools] = COLLECTIONS.map(scrubOn);
+Object.assign(exports, { onPendingRouteEmail: routes, onPendingPoiEmail: poi, onPendingSectorEmail: sectors, onPendingSchoolEmail: schools });
 
 exports._test = { plain, message };
