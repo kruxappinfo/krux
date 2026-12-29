@@ -612,7 +612,7 @@ function showImageSelectorForPendingRoute(schoolId, sectorName, routeName, docId
     <div class="rd-image-selector-container">
       <div class="rd-image-selector-header">
         <h3>Selecciona la foto donde dibujar la vía</h3>
-        <p class="rd-image-selector-subtitle">${routeName}</p>
+        <p class="rd-image-selector-subtitle">${kxEsc(routeName)}</p>
       </div>
       <div class="rd-image-selector-grid">
         ${images.map((img, index) => `
@@ -661,7 +661,7 @@ function showImageSelectorForRoute(schoolId, sectorName, routeName, images) {
     <div class="rd-image-selector-container">
       <div class="rd-image-selector-header">
         <h3>Selecciona la foto donde dibujar la vía</h3>
-        ${routeName ? `<p class="rd-image-selector-subtitle">${routeName}</p>` : ''}
+        ${routeName ? `<p class="rd-image-selector-subtitle">${kxEsc(routeName)}</p>` : ''}
       </div>
       <div class="rd-image-selector-grid">
         ${images.map((img, index) => `
@@ -915,8 +915,8 @@ function createDrawingEditorMandatory(imageUrl, pendingRouteName) {
       <!-- Header simplificado con info de la vía -->
       <div class="rd-editor-header rd-mandatory-header">
         <div class="rd-header-left">
-          <h2>${pendingRouteName}</h2>
-          <span class="rd-route-grade-header" style="background-color: ${gradeColor}">${gradeText}</span>
+          <h2>${kxEsc(pendingRouteName)}</h2>
+          <span class="rd-route-grade-header" style="background-color: ${gradeColor}">${kxEsc(gradeText)}</span>
           <span class="rd-mandatory-badge">Dibujo obligatorio</span>
         </div>
         <div class="rd-header-actions">
@@ -992,7 +992,7 @@ function renderRoutesListMandatory(pendingRouteName) {
   }
 
   return rdRoutesList.map(route => {
-    const hasDrawing = rdRouteDrawings.find(d => d.routeId === route.routeId || (!d.routeId && d.routeName === route.nombre));
+    const hasDrawing = rdRouteDrawings.find(d => rdDrawingIsOfRoute(d, route));
     const gradeColor = kxGradeColorSafe(route.grado);
     const isPendingRoute = route.nombre === pendingRouteName;
 
@@ -1034,7 +1034,7 @@ function selectRouteForDrawingMandatory(routeId) {
   }
 
   // Verificar si ya existe un dibujo
-  const existingDrawing = rdRouteDrawings.find(d => d.routeId === route.routeId || (!d.routeId && d.routeName === route.nombre));
+  const existingDrawing = rdRouteDrawings.find(d => rdDrawingIsOfRoute(d, route));
   if (existingDrawing) {
     showRDToast('Esta vía ya tiene un dibujo. Elimínalo primero para redibujar.', 'warning');
     rdCurrentRoute = route;
@@ -1387,6 +1387,23 @@ function rdFindDrawing(route) {
  */
 function rdInImage(drawing, imageId) {
   return drawing.imageId ? drawing.imageId === imageId : imageId === 'legacy_0';
+}
+
+/**
+ * ¿El dibujo es de esta vía? Las vías recién propuestas no tienen routeId: dos sin id
+ * solo coinciden si se llaman igual (undefined === undefined no vale como coincidencia).
+ */
+function rdDrawingIsOfRoute(drawing, route) {
+  if (drawing.routeId !== undefined && route.routeId !== undefined) return drawing.routeId === route.routeId;
+  return !drawing.routeId && drawing.routeName === route.nombre;
+}
+
+/**
+ * Repinta la lista de vías. El editor de una vía nueva no tiene lista lateral.
+ */
+function rdRefreshRouteList() {
+  const list = document.getElementById('rd-route-list');
+  if (list) list.innerHTML = renderRoutesList();
 }
 
 /**
@@ -3174,7 +3191,7 @@ function startEditingBranch(route, drawing, branchId) {
   updateInstructions(`Editando ${editTarget} de: ${route.nombre}. Arrastra un punto para moverlo; doble toque para eliminarlo.`);
   updateDrawingControls();
 
-  document.getElementById('rd-route-list').innerHTML = renderRoutesList();
+  rdRefreshRouteList();
   redrawCanvas();
 
   console.log('[RouteDrawing] Editando vía:', route.nombre, 'rama:', branchId, 'con', rdDrawingPoints.length, 'puntos');
@@ -3226,7 +3243,7 @@ async function deleteBranch(routeId, branchId) {
 
     showRDToast(`Ramal ${branchId} eliminado`, 'success');
 
-    document.getElementById('rd-route-list').innerHTML = renderRoutesList();
+    rdRefreshRouteList();
     redrawCanvas();
 
   } catch (error) {
@@ -3265,7 +3282,7 @@ function rdCancelEdit() {
   updateInstructions('Edición cancelada. Selecciona una vía para continuar.');
 
   // Actualizar lista
-  document.getElementById('rd-route-list').innerHTML = renderRoutesList();
+  rdRefreshRouteList();
 
   // Redibujar
   redrawCanvas();
@@ -3619,7 +3636,7 @@ async function saveRouteDrawing(drawing, isEditing = false) {
     showRDToast(message, 'success');
 
     // Actualizar lista de vías
-    document.getElementById('rd-route-list').innerHTML = renderRoutesList();
+    rdRefreshRouteList();
 
     // Redibujar
     redrawCanvas();
@@ -3686,7 +3703,7 @@ async function deleteRouteDrawing(routeId, variantIndex = 0) {
     showRDToast('Dibujo eliminado', 'success');
 
     // Actualizar lista
-    document.getElementById('rd-route-list').innerHTML = renderRoutesList();
+    rdRefreshRouteList();
 
     // Redibujar
     redrawCanvas();
@@ -4530,7 +4547,7 @@ async function rdApplyPreparedDrawings() {
     }, { merge: true });
 
     rdRouteDrawings = rdRouteDrawings.filter(d => !added.some(a => rdSameDrawing(d, a))).concat(added);
-    document.getElementById('rd-route-list').innerHTML = renderRoutesList();
+    rdRefreshRouteList();
     redrawCanvas();
     updateInstructions(`${added.length} trazados cargados.`);
   } catch (error) {
