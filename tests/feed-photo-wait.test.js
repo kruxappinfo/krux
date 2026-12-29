@@ -1,4 +1,4 @@
-// Feed: nada se publica hasta que todas las fotos pasan la revisión
+// Feed: se publica al momento y la revisión va por detrás; el autor solo se entera si una foto no pasa
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -8,11 +8,12 @@ const grab = (file, name) => {
   const start = src.search(new RegExp(`^(async )?function ${name}\\(`, 'm'));
   return src.slice(start, src.indexOf('\n}\n', start) + 2);
 };
+const pause = ms => new Promise(r => setTimeout(r, ms));
 
 async function publish(results) {
-  const log = { posts: [], toasts: [], order: [] };
+  const log = { posts: [], toasts: [], order: [], labels: [] };
   const names = Object.keys(results);
-  const btn = { classList: { add() {}, remove() {} } };
+  const btn = { set textContent(t) { log.labels.push(t); }, classList: { add() {}, remove() {} } };
   const ctx = vm.createContext({
     console: { log() {}, warn() {}, error() {} }, log() {}, setTimeout: () => 0, clearTimeout() {}, Date, Promise,
     currentUser: { uid: 'u', displayName: 'Luz' }, KX_IMAGE_CACHE_CONTROL: 'x', postMentionAutocomplete: null,
@@ -22,30 +23,47 @@ async function publish(results) {
     kxPrepareImageForUpload: async f => f, kxAuthorPhoto: async () => '', closeCreatePostModal() {}, updateSubmitButton() {},
     firebase: { firestore: { FieldValue: { serverTimestamp: () => 'ts' } } },
     db: { collection: () => ({ add: async d => { log.order.push('publica'); log.posts.push(d); return { id: 'p' }; } }) },
-    kxWaitPhoto: async p => { await new Promise(r => setImmediate(r)); log.order.push('revisa'); return results[names.find(n => p.endsWith(n))]; }
+    kxWaitPhoto: async p => { await pause(40); log.order.push('revisa'); return results[names.find(n => p.endsWith(n))]; }
   });
-  vm.runInContext([grab('photo-review.js', 'kxRequirePhoto'), grab('app_3.js', 'kxStoragePut'), grab('app_3.js', 'submitPost')].join('\n'), ctx);
+  vm.runInContext([grab('photo-review.js', 'kxRequirePhoto'), grab('photo-review.js', 'kxWatchPostPhotos'),
+    grab('app_3.js', 'kxStoragePut'), grab('app_3.js', 'submitPost')].join('\n'), ctx);
   await vm.runInContext('submitPost()', ctx);
+  await pause(80);
   return log;
 }
 
 describe('publicar con fotos', () => {
-  it('publica después de revisar todas', async () => {
+  it('publica sin esperar a la revisión ni mencionarla', async () => {
     const r = await publish({ 'a.jpg': 'published', 'b.jpg': 'published' });
-    expect(r.posts).toHaveLength(1);
     expect(r.posts[0].photos).toHaveLength(2);
-    expect(r.order.filter(x => x === 'revisa')).toHaveLength(2);
-    expect(r.order.at(-1)).toBe('publica');
+    expect(r.order.indexOf('publica')).toBeLessThan(r.order.indexOf('revisa'));
+    expect(r.labels.join()).not.toMatch(/revisa/i);
+    expect(r.toasts).toEqual(['success: Publicación creada']);
   });
-  it.each([['blocked', 'no permitido'], ['review', 'administrador'], ['timeout', 'tardando']])('con una foto en «%s» no publica nada y lo explica', async (result, text) => {
+  it.each([['blocked', 'no permitido'], ['review', 'administrador']])('con una foto en «%s» avisa al autor después', async (result, text) => {
     const r = await publish({ 'a.jpg': 'published', 'b.jpg': result });
-    expect(r.posts).toEqual([]);
-    expect(r.toasts.at(-1)).toContain('error: ');
-    expect(r.toasts.at(-1)).toContain(text);
+    expect(r.posts).toHaveLength(1);
+    expect(r.toasts).toHaveLength(2);
+    expect(r.toasts[1]).toContain(text);
   });
-  it('lo que no es del feed ni del perfil no espera', async () => {
-    const c = vm.createContext({ kxWaitPhoto: () => { throw new Error('no debía esperar'); } });
-    vm.runInContext(grab('photo-review.js', 'kxRequirePhoto'), c);
-    await expect(vm.runInContext("kxRequirePhoto('gym-blocks/u/1.jpg')", c)).resolves.toBeUndefined();
+  it('si la revisión tarda no molesta', async () => {
+    expect((await publish({ 'a.jpg': 'timeout' })).toasts).toEqual(['success: Publicación creada']);
+  });
+});
+
+describe('foto retirada', () => {
+  const run = (src, onLine = true) => {
+    const c = vm.createContext({ navigator: { onLine }, KXPR_MISSING: 'hueco' });
+    vm.runInContext(grab('photo-review.js', 'kxprMissingPhoto'), c);
+    const img = { tagName: 'IMG', src, removeAttribute() {} };
+    c.kxprMissingPhoto({ target: img });
+    return img.src;
+  };
+  const post = 'https://firebasestorage.googleapis.com/v0/b/x/o/posts%2Fu%2F1.jpg?alt=media';
+  it('deja un hueco neutro solo en fotos de publicaciones y con conexión', () => {
+    expect(run(post)).toBe('hueco');
+    expect(run(post, false)).toBe(post);
+    const sector = post.replace('posts%2F', 'sector-images%2F');
+    expect(run(sector)).toBe(sector);
   });
 });
