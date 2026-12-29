@@ -2023,3 +2023,32 @@
 .rd-share-join:active {
   background: rgba(220, 233, 223, 0.12);
 }
+
+/* Aviso mientras se abre la foto para dibujar una vía nueva */
+.rd-opening {
+  position: fixed;
+  inset: 0;
+  z-index: 10002;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1.5rem;
+  background: rgba(15, 20, 17, 0.92);
+  color: #fff;
+  font-family: var(--kx-font, 'Inter', sans-serif);
+  text-align: center;
+}
+.rd-opening p { margin: 0; font-size: 1rem; line-height: 1.5; }
+.rd-opening strong { display: block; font-size: 1.125rem; }
+.rd-opening-spin {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: rd-opening-spin 0.9s linear infinite;
+}
+@keyframes rd-opening-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .rd-opening-spin { animation-duration: 3s; } }
