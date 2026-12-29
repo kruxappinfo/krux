@@ -1,11 +1,14 @@
 {
   "name": "krux-functions-push",
   "private": true,
-  "description": "Notificaciones push de KRUX: envía por FCM cada notificación nueva de la app",
+  "description": "Notificaciones push de KRUX: env\u00eda por FCM cada notificaci\u00f3n nueva de la app",
   "main": "index.js",
-  "engines": { "node": "22" },
+  "engines": {
+    "node": "22"
+  },
   "dependencies": {
     "firebase-admin": "^12.7.0",
-    "firebase-functions": "^4.9.0"
+    "firebase-functions": "^4.9.0",
+    "google-auth-library": "^9.15.1"
   }
 }

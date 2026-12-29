@@ -1289,7 +1289,6 @@ async function uploadSectorImage(schoolId, encodedSectorName) {
 
   const sectorName = decodeURIComponent(encodedSectorName);
   const normalizedName = normalizeSectorName(sectorName);
-  const docId = `${schoolId}_${normalizedName}`;
 
   const progressEl = document.getElementById('sector-progress');
   const progressFill = document.getElementById('progress-fill');
@@ -1300,7 +1299,7 @@ async function uploadSectorImage(schoolId, encodedSectorName) {
   btn.disabled = true;
 
   const existingImages = await getSectorGalleryImages(schoolId, sectorName);
-  const newImages = [];
+  const results = [];
   const total = pendingSectorFiles.length;
 
   try {
@@ -1321,7 +1320,8 @@ async function uploadSectorImage(schoolId, encodedSectorName) {
           schoolId,
           sectorName,
           imageId,
-          uploadedBy: auth.currentUser?.email || 'unknown',
+          publish: '1',   // el servidor la añade a la galería cuando pasa la revisión (functions-push/photos.js)
+          uid: auth.currentUser?.uid || '',
           uploadedAt: new Date().toISOString()
         }
       });
@@ -1338,54 +1338,21 @@ async function uploadSectorImage(schoolId, encodedSectorName) {
         );
       });
 
-      const downloadURL = await uploadTask.snapshot.ref.getDownloadURL();
-      newImages.push({
-        id: imageId,
-        url: downloadURL,
-        storagePath: imagePath,
-        order: existingImages.length + newImages.length,
-        uploadedAt: new Date().toISOString(),
-        uploadedBy: auth.currentUser?.uid,
-        uploadedByEmail: auth.currentUser?.email
-      });
+      results.push(kxWaitPhoto(imagePath));
     }
 
-    // Guardar todas las imágenes nuevas en Firestore
-    const docRef = db.collection('sector_images').doc(docId);
-    const doc = await docRef.get();
-
-    if (doc.exists) {
-      const data = doc.data();
-      let images = [];
-      if (data.imageUrl && !data.images) {
-        images = [{
-          id: 'legacy_0',
-          url: data.imageUrl,
-          storagePath: data.storagePath || `sector-images/${schoolId}/${normalizedName}.jpg`,
-          order: 0,
-          uploadedAt: data.uploadedAt,
-          uploadedBy: data.uploadedBy
-        }];
-      } else if (data.images) {
-        images = data.images;
-      }
-      await docRef.update({
-        images: [...images, ...newImages],
-        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
-    } else {
-      await docRef.set({
-        schoolId,
-        sectorName,
-        normalizedName,
-        images: newImages,
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
+    progressText.textContent = total === 1 ? 'Revisando la foto…' : 'Revisando las fotos…';
+    const done = await Promise.all(results);
+    const published = done.filter(r => r === 'published').length;
+    const pendingResult = done.find(r => r !== 'published');
+    if (pendingResult) showSectorToast(kxPhotoMessage(pendingResult), pendingResult === 'blocked' ? 'error' : 'info');
+    if (!published) {
+      closeSectorUploadModal();
+      return;
     }
 
-    const msg = total === 1 ? 'Imagen añadida a la galería' : `${total} imágenes añadidas a la galería`;
-    showSectorToast(msg, 'success');
+    const msg = published === 1 ? 'Imagen añadida a la galería' : `${published} imágenes añadidas a la galería`;
+    if (!pendingResult) showSectorToast(msg, 'success');
     const flow = sectorUploadFlow;
     sectorUploadFlow = null;
     closeSectorUploadModal();

@@ -7,6 +7,7 @@
 const functions = require('firebase-functions/v1');
 const admin = require('firebase-admin');
 const community = require('./community');
+const photos = require('./photos');
 
 admin.initializeApp();
 
@@ -89,5 +90,25 @@ exports.onRouteVote = functions.firestore
     functions.logger.info('voto de vía', { routeId: vote.routeId, status });
     return null;
   });
+
+// Foto nueva en Storage: SafeSearch decide si se queda, se aparta o espera a un admin (photos.js)
+exports.onPhotoUpload = functions
+  .runWith({ timeoutSeconds: 60 })
+  .storage.object()
+  .onFinalize(async object => {
+    let status;
+    try {
+      status = await photos.moderate(admin, object);
+    } catch (error) {
+      functions.logger.error('foto sin revisar', { path: object.name, error: error.message });
+      return null;
+    }
+    if (status) functions.logger.info('foto', { path: object.name, status });
+    return null;
+  });
+
+exports.onPhotoDecision = functions.firestore
+  .document('photo_checks/{id}')
+  .onUpdate((change, context) => photos.applyDecision(admin, context.params.id, change.before.data(), change.after.data()));
 
 exports._test = { plain, message };
