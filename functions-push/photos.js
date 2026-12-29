@@ -1,12 +1,13 @@
 // ================== MODERACIÓN DE FOTOS ==================
-// Las fotos de sectores, vías y rocódromos pasan por Google SafeSearch al llegar a Storage. Explícita: se aparta. Dudosa: se aparta hasta que un admin decida.
+// Al llegar a Storage, las fotos de sectores, vías y rocódromos pasan por Google SafeSearch; las del feed y de perfil, por
+// la moderación de OpenAI (gratuita). Explícita: se aparta. Dudosa: se aparta hasta que un admin decida.
 // Apartar = moverla a quarantine/, que las reglas de Storage no dejan leer a nadie; el enlace para verla solo está en photo_checks. Al aprobarla vuelve a su ruta con su mismo enlace.
 // Las de sector y rocódromo no se publican hasta pasar: la app solo sube el archivo y aquí se añade a su galería (publish).
 // Quien la sube sigue el resultado en photo_status/{ruta}: published | review | blocked.
 // Nada se borra. Resultado en photo_checks/{hash de la ruta}, que solo leen los admins.
 const crypto = require('node:crypto');
 
-// El feed y los perfiles (posts/, profile-photos/) irán con otro servicio. gym-blocks/ es privado de cada usuario.
+// gym-blocks/ no se analiza: es privado de cada usuario.
 const WATCHED = /^(sector-images|route-photos|gym-photos)\//;
 const HELD = 'quarantine/';
 
@@ -45,6 +46,34 @@ const setStatus = (admin, path, status) => admin.firestore().collection('photo_s
 
 const urlOf = (bucketName, path, token) =>
   `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
+
+/** ok | review | blocked con las puntuaciones (0 a 1) de OpenAI. Los umbrales son nuestros; «flagged» es su propio criterio. */
+function classifyFeed(r) {
+  const score = k => (r.category_scores && r.category_scores[k]) || 0;
+  if (score('sexual') >= 0.85) return 'blocked';
+  if (r.flagged || score('sexual') >= 0.4) return 'review';
+  return 'ok';
+}
+
+/** Moderación de OpenAI. Se envía la imagen y no su enlace, que es permanente. */
+async function openaiModeration(gsUri, { admin, object }) {
+  const [bytes] = await admin.storage().bucket(object.bucket).file(object.name, { generation: object.generation }).download();
+  const res = await fetch('https://api.openai.com/v1/moderations', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
+    body: JSON.stringify({
+      model: 'omni-moderation-latest',
+      input: [{ type: 'image_url', image_url: { url: `data:${/^image\//.test(object.contentType || '') ? object.contentType : 'image/jpeg'};base64,${bytes.toString('base64')}` } }]
+    })
+  });
+  if (!res.ok) throw new Error(`OpenAI: ${res.status}`);   // sin el cuerpo: podría repetir datos de la petición
+  const r = ((await res.json()).results || [])[0];
+  if (!r) throw new Error('OpenAI: sin respuesta');
+  return r;
+}
+
+const GOOGLE = { watched: WATCHED, annotate: safeSearch, classify, pick: s => ({ adult: s.adult || null, racy: s.racy || null, violence: s.violence || null }) };
+const OPENAI = { watched: /^(posts|profile-photos)\//, annotate: openaiModeration, classify: classifyFeed, pick: r => ({ flagged: !!r.flagged, ...(r.category_scores || {}) }) };
 
 /**
  * Añade la foto a su galería si la app lo pidió (metadato publish). Las apps antiguas no lo piden: lo hacen ellas.
@@ -93,24 +122,34 @@ async function publish(admin, path, bucketName, meta) {
 }
 
 /** Foto recién subida. annotate se inyecta en las pruebas. */
-async function checkPhoto(admin, object, annotate = safeSearch) {
-  const { name: path, bucket: bucketName, contentType, generation } = object;
-  if (!path || !WATCHED.test(path) || !/^image\//.test(contentType || '')) return null;
+async function checkPhoto(admin, object, annotate, service = GOOGLE) {
+  const { name: path, bucket: bucketName, contentType } = object;
+  if (!path || !service.watched.test(path) || /^video\//.test(contentType || '')) return null;   // un tipo raro no libra de la revisión
   const db = admin.firestore();
   const ref = db.collection('photo_checks').doc(checkId(path));
   const known = await ref.get();
   // La que un admin acaba de devolver a su sitio vuelve a disparar esto: es la misma imagen (md5), no se repite
   if (known.exists && known.get('status') === 'approved' && object.md5Hash && known.get('md5') === object.md5Hash) return 'approved';
 
-  const scores = await annotate(`gs://${bucketName}/${path}`);
-  const status = classify(scores);
-  if (status !== 'ok') return hold(admin, object, status, scores);
+  // Una imagen que un admin ya aprobó pasa directa aunque se suba otra vez (el autor de una publicación la reintenta)
+  const sameApproved = object.md5Hash && !(await db.collection('photo_checks')
+    .where('md5', '==', object.md5Hash).where('status', '==', 'approved').limit(1).get()).empty;
+  if (sameApproved) return release(admin, object, known);
+
+  const scores = await (annotate || service.annotate)(`gs://${bucketName}/${path}`, { admin, object });
+  const status = service.classify(scores);
+  if (status !== 'ok') return hold(admin, object, status, service.pick(scores));
+  return release(admin, object, known);
+}
+
+/** Da por buena la foto: la publica (si toca) y avisa a quien la subió */
+async function release(admin, { name: path, bucket: bucketName, generation }, known) {
   const [meta] = await admin.storage().bucket(bucketName).file(path).getMetadata();
   if (String(meta.generation) !== String(generation)) return null;
   await publish(admin, path, bucketName, meta);
   await setStatus(admin, path, 'published');
-  if (known.exists) await ref.delete();   // sustituye a una apartada en la misma ruta
-  return status;
+  if (known.exists) await known.ref.delete();   // sustituye a una apartada en la misma ruta
+  return 'ok';
 }
 
 /** Aparta la foto. scores = null: no se pudo analizar y la mira un admin. */
@@ -125,7 +164,7 @@ async function hold(admin, { name: path, bucket: bucketName, generation, md5Hash
   // Atado a la versión analizada: si la sustituyen ahora mismo, ni se copia ni se borra la nueva
   await admin.storage().bucket(bucketName).file(path, { generation }).copy(held, metaOf(meta, preview));   // enlace nuevo: el que ya circulaba no la abre
   // El registro va antes que el borrado: si algo falla en medio, la foto nunca queda sin rastro
-  await ref.set({ path, status, scores: pick(scores || {}), md5: md5Hash || null, token,
+  await ref.set({ path, status, scores: scores || {}, md5: md5Hash || null, token,
     preview: urlOf(bucketName, HELD + ref.id, preview), at: admin.firestore.FieldValue.serverTimestamp() });
   try {
     await file.delete({ ignoreNotFound: true, ifGenerationMatch: generation });
@@ -146,12 +185,10 @@ async function retry(fn, wait = 1500) {
   }
 }
 
-const pick = s => ({ adult: s.adult || null, racy: s.racy || null, violence: s.violence || null });
-
 /** Revisión con reintentos. Si no hay manera de analizarla no se publica: la mira un admin */
-async function moderate(admin, object, annotate = safeSearch, wait = 1500) {
+async function moderate(admin, object, annotate, wait = 1500, service = GOOGLE) {
   try {
-    return await retry(() => checkPhoto(admin, object, annotate), wait);
+    return await retry(() => checkPhoto(admin, object, annotate, service), wait);
   } catch (error) {
     await hold(admin, object, 'review', null);
     throw error;
@@ -192,4 +229,4 @@ async function applyDecision(admin, id, before, after, bucketName) {
   return 'approved';
 }
 
-module.exports = { classify, checkPhoto, moderate, applyDecision, checkId, HELD };
+module.exports = { GOOGLE, OPENAI, classify, classifyFeed, checkPhoto, moderate, applyDecision, checkId, HELD };

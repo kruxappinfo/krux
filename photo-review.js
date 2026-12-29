@@ -25,6 +25,18 @@ function kxWaitPhoto(path, ms = 45000) {
   });
 }
 
+/** Feed y perfil: resuelve si la foto pasa la revisión; si no, falla con un texto para mostrar (error.kxPhoto) */
+async function kxRequirePhoto(path) {
+  if (!/^(posts|profile-photos)\//.test(path)) return;
+  const result = await kxWaitPhoto(path);
+  if (result === 'published') return;
+  const text = {
+    blocked: 'Una foto no se puede publicar: parece contenido no permitido. Quítala e inténtalo de nuevo.',
+    review: 'Una foto necesita que la revise un administrador. Cuando la apruebe, vuelve a intentarlo.'
+  }[result] || 'La revisión de la foto está tardando. Inténtalo de nuevo en un momento.';
+  throw Object.assign(new Error(text), { kxPhoto: true });
+}
+
 /** Aviso cuando la foto no se ha publicado al momento. Función pura. */
 function kxPhotoMessage(result) {
   if (result === 'blocked') return 'La foto no se puede publicar: parece contenido no permitido';

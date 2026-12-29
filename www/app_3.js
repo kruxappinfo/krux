@@ -6666,7 +6666,7 @@ function initEditProfile() {
       }
     } catch (error) {
       console.error('Error updating profile:', error);
-      showToast('Error al guardar', 'error', { detail: kxFriendlyError(error) });
+      showToast('Error al guardar', 'error', { detail: error.kxPhoto ? error.message : kxFriendlyError(error) });
     }
 
     submitBtn.textContent = originalText;
@@ -11094,6 +11094,7 @@ async function submitPost() {
     const photoUrls = [];
     const videoUrls = [];
     const mediaList = [];
+    const checks = [];   // revisión de cada foto, en marcha mientras se suben las demás
     const total = postData.media.length;
     for (let i = 0; i < total; i++) {
       const item = postData.media[i];
@@ -11109,7 +11110,7 @@ async function submitPost() {
           if (item.cover && item.cover.file) {
             submitBtn.textContent = 'Subiendo portada…';
             const posterRef = storageRef0(`portada_${item.cover.file.name}`);
-            await kxStoragePut(posterRef, item.cover.file);
+            await kxStoragePut(posterRef, item.cover.file, checks);
             entry.poster = await posterRef.getDownloadURL();
           } else if (item.poster) {
             entry.poster = item.poster;
@@ -11120,7 +11121,7 @@ async function submitPost() {
         submitBtn.textContent = total > 1 ? `Subiendo ${i + 1}/${total}…` : 'Subiendo foto…';
         const photo = await kxPrepareImageForUpload(item.file);
         const storageRef = storageRef0(photo.name);
-        await kxStoragePut(storageRef, photo);
+        await kxStoragePut(storageRef, photo, checks);
         const url = await storageRef.getDownloadURL();
         photoUrls.push(url);
         const entry = { type: 'photo', url };
@@ -11128,7 +11129,7 @@ async function submitPost() {
         if (item.plain && !item.orig) {
           const plain = await kxPrepareImageForUpload(item.plain);
           const plainRef = storageRef0(`limpia_${plain.name || 'foto.jpg'}`);
-          await kxStoragePut(plainRef, plain);
+          await kxStoragePut(plainRef, plain, checks);
           entry.plain = await plainRef.getDownloadURL();
         }
         mediaList.push(entry);
@@ -11148,11 +11149,15 @@ async function submitPost() {
         const coverFile = item.cover ? item.cover.file : await kxVideoPosterFromFile(video);
         if (coverFile) {
           const posterRef = storageRef0(`portada_${coverFile.name}`);
-          await kxStoragePut(posterRef, coverFile);
+          await kxStoragePut(posterRef, coverFile, checks);
           entry.poster = await posterRef.getDownloadURL();
         }
         mediaList.push(entry);
       }
+    }
+    if (checks.length) {
+      submitBtn.textContent = checks.length > 1 ? 'Revisando fotos…' : 'Revisando foto…';
+      await Promise.all(checks);
     }
     submitBtn.textContent = postData.editing ? 'Guardando…' : 'Publicando…';
 
@@ -11254,6 +11259,8 @@ async function submitPost() {
       errorMessage = 'No tienes permisos para subir archivos';
     } else if (error.code === 'storage/quota-exceeded') {
       errorMessage = 'Se ha excedido la cuota de almacenamiento';
+    } else if (error.code === 'storage/object-not-found') {
+      errorMessage = 'Una de las fotos no ha pasado la revisión';   // apartada antes de pedir su enlace
     } else if (error.code === 'unauthenticated') {
       errorMessage = 'Debes iniciar sesión para publicar';
     } else if (error.message) {
@@ -14297,9 +14304,15 @@ async function kxPrepareImageForUpload(file, { maxSide = 1600, quality = 0.82, l
   }
 }
 
-// Subida a Storage con tipo y caché correctos (v8: ref.put(data, metadata))
-function kxStoragePut(ref, file) {
-  return ref.put(file, { contentType: file.type || undefined, cacheControl: KX_IMAGE_CACHE_CONTROL });
+// Subida a Storage con tipo y caché correctos (v8: ref.put(data, metadata)).
+// No termina hasta que la foto pasa la revisión (photo-review.js); si no la pasa, falla y no se publica nada.
+// checks: lista donde dejar la espera para seguir subiendo mientras tanto; hay que esperarla antes de guardar.
+async function kxStoragePut(ref, file, checks) {
+  await ref.put(file, { contentType: file.type || undefined, cacheControl: KX_IMAGE_CACHE_CONTROL });
+  const check = kxRequirePhoto(ref.fullPath);
+  if (!checks) return check;
+  check.catch(() => {});   // el fallo se recoge al esperar la lista
+  checks.push(check);
 }
 
 // ================== VÍDEOS EN PUBLICACIONES ==================
@@ -15493,7 +15506,7 @@ async function savePostEdit(postId, content, existingPhotos, newPhotos, videos, 
 
   } catch (error) {
     console.error('Error updating post:', error);
-    showToast('Error al actualizar la publicación', 'error', { detail: kxFriendlyError(error) });
+    showToast('Error al actualizar la publicación', 'error', { detail: error.kxPhoto ? error.message : kxFriendlyError(error) });
   } finally {
     saveBtn.disabled = false;
     saveBtn.textContent = 'Guardar cambios';
