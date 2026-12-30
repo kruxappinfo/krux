@@ -64,13 +64,13 @@ describe('inventario de componentes: cifras de lo pendiente', () => {
   const html = read('index.html');
   const n = re => (html.match(re) || []).length;
 
-  it('botones: 3 de 199 usan el botón común', () => {
-    expect(n(/<button\b/g)).toBe(199);   // -5 (2026-12-27): bienvenida con un solo panel (correo, Google, Apple); fuera Facebook y los repetidos.   // +1 (2026-12-04): «Cambiar ejercicio» en la sesión.   // +4 (2026-12-04, Entrena fase 3): «Me duele» en la sesión y su capa (saltar, terminar, seguir).   // +5 (2026-12-02, Entrena fase 2): pausa de la sesión (pausar, reanudar, finalizar, salir) y «Mis planes».   // +1 (2026-12-02): «Tests de nivel» en el menú de Entrena.   // -1 (2026-12-02): «Crear con asistente» del menú (una sola forma de crear con asistente)
+  it('botones: 3 de 200 usan el botón común', () => {
+    expect(n(/<button\b/g)).toBe(200);   // +1 (2026-12-30): «Foto o vídeo» del editor (los de foto y vídeo quedan ocultos).   // -5 (2026-12-27): bienvenida con un solo panel (correo, Google, Apple); fuera Facebook y los repetidos.   // +1 (2026-12-04): «Cambiar ejercicio» en la sesión.   // +4 (2026-12-04, Entrena fase 3): «Me duele» en la sesión y su capa (saltar, terminar, seguir).   // +5 (2026-12-02, Entrena fase 2): pausa de la sesión (pausar, reanudar, finalizar, salir) y «Mis planes».   // +1 (2026-12-02): «Tests de nivel» en el menú de Entrena.   // -1 (2026-12-02): «Crear con asistente» del menú (una sola forma de crear con asistente)
     expect(n(/<button[^>]*\bkx-btn\b/g)).toBe(3);
   });
 
-  it('controles de formulario: 3 de 73 usan el campo común', () => {
-    expect(n(/<(?:input|select|textarea)\b/g)).toBe(73);   // +2 (2026-11-26): foto del bloque, cámara y galería · +1 (2026-12-27): selector de vista de Actividad
+  it('controles de formulario: 3 de 74 usan el campo común', () => {
+    expect(n(/<(?:input|select|textarea)\b/g)).toBe(74);   // +1 (2026-12-30): campo de fotos y vídeos juntos · +2 (2026-11-26): foto del bloque, cámara y galería · +1 (2026-12-27): selector de vista de Actividad
     expect(n(/<(?:input|select|textarea)[^>]*\bkx-field\b/g)).toBe(3);
   });
 
