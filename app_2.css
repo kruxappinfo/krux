@@ -25108,6 +25108,13 @@ body.kx-sheet-open #feed-view .feed-container {
   border-bottom: 1px solid var(--kx-line);
 }
 
+/* A pantalla completa la cabecera baja de la barra de estado: si no, el botón de volver queda bajo la hora y no se puede pulsar */
+@media (max-width: 768px) {
+  .cp-picker-header {
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  }
+}
+
 .cp-picker-header h3 {
   margin: 0;
   font-size: var(--kx-fs-lead);
