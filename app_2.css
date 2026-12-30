@@ -24568,12 +24568,12 @@ body.kx-sheet-open #feed-view .feed-container {
 #create-post-modal .create-post-actions-left {
   position: static; /* el buscador de ubicación se posiciona respecto a la barra completa */
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   width: 100%;
 }
 
-/* El contenedor de ubicación no rompe la rejilla: su botón es la 4.ª columna */
+/* El contenedor de ubicación no rompe la rejilla: su botón es la 3.ª columna */
 #create-post-modal .location-selector-wrapper {
   display: contents;
 }
@@ -37505,3 +37505,80 @@ body.session-open #ex-library-modal { z-index: 100020; }
 /* Sin metros en el periodo: cifra y acceso a los hitos en la misma línea, sin ilustración */
 #activity-view .ax-meters-top.is-empty { align-items: center; }
 #activity-view .ax-meters-top.is-empty .ax-round { grid-area: photo; justify-self: end; }
+
+/* ================== PUBLICAR: «FOTO O VÍDEO» Y SUBIDA EN SEGUNDO PLANO (post-composer.js) ================== */
+#create-post-modal .create-post-action-btn[hidden] {
+  display: none;
+}
+
+.kxpc-bar {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 16px 12px;
+  color: var(--kx-ink-2);
+  font-size: var(--kx-fs-meta);
+}
+
+.kxpc-bar[hidden],
+.kxpc-actions[hidden] {
+  display: none;
+}
+
+.kxpc-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.kxpc-pct {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.kxpc-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--kx-radius-pill);
+  background: var(--kx-sage);
+}
+
+.kxpc-fill {
+  display: block;
+  height: 100%;
+  background: var(--kx-forest);
+  transition: width 0.3s ease;
+}
+
+.kxpc-bar.is-failed .kxpc-track {
+  display: none;
+}
+
+.kxpc-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.kxpc-actions button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--kx-line);
+  border-radius: var(--kx-radius-pill);
+  background: var(--kx-surface);
+  color: var(--kx-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kxpc-actions .kxpc-retry {
+  border-color: var(--kx-forest);
+  background: var(--kx-forest);
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kxpc-fill {
+    transition: none;
+  }
+}
