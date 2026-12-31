@@ -37582,3 +37582,12 @@ body.session-open #ex-library-modal { z-index: 100020; }
     transition: none;
   }
 }
+
+/* ================== BLOQUEO DE USUARIOS ================== */
+.kxbl { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0, 0, 0, .45); }
+.kxbl-card { width: 100%; max-width: 24rem; max-height: 80vh; overflow-y: auto; display: flex; flex-direction: column; gap: .75rem; padding: 1.25rem; border-radius: 1rem; background: var(--kx-surface, #fff); color: var(--kx-ink, #1d2320); }
+.kxbl-title { margin: 0; font-size: 1.125rem; }
+.kxbl-empty { margin: 0; }
+.kxbl-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.kxbl-name { min-width: 0; overflow-wrap: anywhere; }
+.kxbl .profile-btn-ig { flex: 0 0 auto; min-height: 44px; }

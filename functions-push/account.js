@@ -207,6 +207,12 @@ async function eraseData(admin, uid, bucketName, email) {
     await db.collection('admins').doc(uid).delete();
   });
   // El perfil, lo último: los seguidos y seguidores de los pasos anteriores salen de él
+  // Bloqueos: se quita el rastro en las listas de las otras personas
+  for (const [mine, theirs] of [['blocked', 'blockedBy'], ['blockedBy', 'blocked']]) {
+    await step(mine, () => walk(db.collection('users').doc(uid).collection(mine).orderBy(FieldPath.documentId()),
+      d => db.collection('users').doc(d.id).collection(theirs).doc(uid).delete()));
+  }
+
   if (!failed.length) await step('perfil', () => db.recursiveDelete(db.collection('users').doc(uid)));
   if (failed.length) throw new Error(failed.join(' | '));
 }
