@@ -34,6 +34,13 @@ beforeEach(() => {
 });
 
 describe('denuncias', () => {
+  it('encuentra el mensaje por su texto, contando desde el más nuevo', async () => {
+    api.openChat('dm_a_b');
+    comments = [doc('m2', { senderId: 'otra', text: 'hola' }), doc('mm', { senderId: 'yo', text: 'hola' }), doc('m1', { senderId: 'otra', text: 'hola' })];
+    expect((await api.findMessage(' hola ', 1)).messageId).toBe('m1');
+    expect(await api.findMessage('otra cosa', 0)).toBeNull();
+  });
+
   it('lista los comentarios y respuestas de otros, no los propios', async () => {
     comments = [
       doc('c1', { userId: 'otra', userName: 'Ana', text: 'uno', repliesCount: 1 },

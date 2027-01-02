@@ -69,6 +69,7 @@
             try {
                 await send(target, value);
                 toast('Denuncia enviada. Gracias.', 'success');
+                if (target.type === 'message') offerBlock(target.targetUserId);
             } catch (e) {
                 // La segunda denuncia de lo mismo intenta sobrescribir la primera y las reglas no lo permiten
                 if (e.code === 'permission-denied') toast('Ya lo habías denunciado.', 'info');
@@ -78,6 +79,25 @@
                 }
             }
         }));
+    }
+
+    function offerBlock(uid) {
+        const blocking = window.KxBlocking;
+        if (!blocking || blocking.hidden(uid)) return;
+        const name = document.getElementById('chat-username')?.textContent.trim() || 'este usuario';
+        const { wrap, body } = sheet(`¿Bloquear también a ${name}?`);
+        el(body, 'p', 'kxbl-empty', 'No podréis escribiros, seguiros ni ver las publicaciones del otro. No se le avisa.');
+        button(body, 'Bloquear usuario', async () => {
+            wrap.remove();
+            try {
+                await blocking.block(uid, name);
+                toast('Usuario bloqueado', 'success');
+                setTimeout(() => window.location.reload(), 600);
+            } catch (e) {
+                console.error('[bloqueo]', e);
+                toast('No se ha podido bloquear. Inténtalo de nuevo.', 'error');
+            }
+        });
     }
 
     // Elegir cuál de varios textos se denuncia
@@ -117,25 +137,83 @@
         return items;
     }
 
-    async function loadMessages() {
-        if (!chatId) return [];
+    // La burbuja no lleva el id del mensaje: se busca por su texto, contando desde el final si hay varios iguales
+    const plain = (text) => String(text || '').replace(/\s+/g, ' ').trim();
+
+    async function findMessage(text, newerSame) {
+        if (!chatId || !plain(text)) return null;
         const snap = await db.collection('conversations').doc(chatId).collection('messages')
-            .orderBy('timestamp', 'desc').limit(100).get();
-        return snap.docs.filter(d => d.data().senderId !== me && typeof d.data().text === 'string' && d.data().text)
-            .map(d => {
-                const data = d.data();
-                return {
-                    label: short(data.text),
-                    target: { type: 'message', targetUserId: data.senderId, conversationId: chatId, messageId: d.id, text: data.text },
-                };
-            });
+            .orderBy('timestamp', 'desc').limit(200).get();
+        const doc = snap.docs.filter(d => d.data().senderId !== me && plain(d.data().text) === plain(text))[newerSame];
+        if (!doc) return null;
+        const data = doc.data();
+        return { type: 'message', targetUserId: data.senderId, conversationId: chatId, messageId: doc.id, text: data.text };
+    }
+
+    const bubbleText = (bubble) => bubble.querySelector('.chat-message-text')?.textContent || '';
+
+    function messageMenu(bubble, list) {
+        const text = bubbleText(bubble);
+        const same = [...list.querySelectorAll('.chat-message.received')].filter(b => plain(bubbleText(b)) === plain(text));
+        const newerSame = same.length - 1 - same.indexOf(bubble);
+        const { wrap, body } = sheet('Mensaje');
+        button(body, 'Denunciar mensaje', async () => {
+            wrap.remove();
+            try {
+                const target = await findMessage(text, newerSame);
+                if (target) askReason(target, 'Denunciar mensaje');
+                else toast('Este mensaje no se puede denunciar.', 'info');
+            } catch (e) {
+                console.error('[denuncia]', e);
+                toast('No se ha podido cargar. Inténtalo de nuevo.', 'error');
+            }
+        });
+    }
+
+    // Mantener pulsado (o clic derecho) un mensaje recibido
+    function longPress(list) {
+        let timer = null, start = null, fired = 0;
+        const cancel = () => { clearTimeout(timer); timer = null; };
+        const received = (e) => e.target.closest?.('.chat-message.received');
+        const open = (bubble) => {
+            cancel();
+            if (Date.now() - fired < 1000) return;   // Android manda además «contextmenu»
+            fired = Date.now();
+            messageMenu(bubble, list);
+        };
+        list.addEventListener('pointerdown', e => {
+            const bubble = received(e);
+            cancel();
+            if (!bubble || e.button) return;
+            start = { x: e.clientX, y: e.clientY };
+            timer = setTimeout(() => open(bubble), 500);
+        });
+        list.addEventListener('pointermove', e => {
+            if (timer && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) cancel();
+        });
+        ['pointerup', 'pointercancel', 'scroll'].forEach(type => list.addEventListener(type, cancel, true));
+        list.addEventListener('contextmenu', e => {
+            const bubble = received(e);
+            if (bubble) { e.preventDefault(); open(bubble); }
+        });
+        // Al soltar después de mantener, que no cuente como toque (enlaces, doble toque)
+        list.addEventListener('click', e => {
+            if (Date.now() - fired < 700) { e.preventDefault(); e.stopPropagation(); }
+        }, true);
     }
 
     // ============================================
     // REVISIÓN (solo equipo)
     // ============================================
+    async function removeMessage(r) {
+        const chat = db.collection('conversations').doc(r.conversationId);
+        await chat.collection('messages').doc(r.messageId).delete();
+        // La vista previa de la lista de chats, si todavía enseña ese texto
+        await chat.update({ lastMessage: 'Mensaje eliminado', moderated: r.messageId })
+            .catch(() => { /* ya había otro mensaje después */ });
+    }
+
     function contentRef(r) {
-        if (r.type === 'message' || r.type === 'user') return null;   // los chats son privados: queda la copia del texto
         const comment = db.collection('posts').doc(r.postId).collection('comments').doc(r.commentId);
         return r.replyId ? comment.collection('replies').doc(r.replyId) : comment;
     }
@@ -152,12 +230,12 @@
             .catch(e => console.warn('[denuncia] contador:', e));
     }
 
-    async function openInbox() {
-        const { body } = sheet('Denuncias de usuarios');
+    async function fillInbox(body) {
+        body.textContent = '';
         const state = el(body, 'p', 'kxbl-empty', 'Cargando…');
         try {
             const snap = await db.collection('content_reports').where('status', '==', 'open').get();
-            state.textContent = snap.empty ? 'No hay denuncias pendientes.' : '';
+            state.textContent = snap.empty ? 'No hay denuncias pendientes.' : `Pendientes: ${snap.docs.length}`;
             const labels = Object.fromEntries(REASONS);
             const kinds = { user: 'Perfil', comment: 'Comentario', message: 'Mensaje' };
             const reports = snap.docs.sort((a, b) => (a.data().createdAt?.seconds || 0) - (b.data().createdAt?.seconds || 0));
@@ -179,7 +257,8 @@
                         toast('No se ha podido completar.', 'error');
                     }
                 };
-                if (r.type === 'comment') button(row, 'Borrar comentario', () => { if (window.confirm('¿Borrar este comentario?')) run(() => removeComment(r)); });
+                const remove = { comment: ['Borrar comentario', removeComment], message: ['Borrar mensaje', removeMessage] }[r.type];
+                if (remove) button(row, remove[0], () => { if (window.confirm(`¿${remove[0]}?`)) run(() => remove[1](r)); });
                 button(row, 'Marcar resuelta', () => run(async () => { }));
             }
         } catch (e) {
@@ -188,17 +267,35 @@
         }
     }
 
+    // El panel lo pinta la app: la sección se pone arriba y se repone si lo vuelve a pintar
+    function adminSection() {
+        const panel = document.getElementById('admin-panel-modal');
+        const host = document.getElementById('admin-modal-body');
+        if (!panel || !host || panel.classList.contains('hidden') || document.getElementById('kx-admin-reports')) return;
+        const box = document.createElement('section');
+        box.id = 'kx-admin-reports';
+        box.className = 'kxbl-admin';
+        el(box, 'h2', 'kxbl-title', 'Denuncias de usuarios');
+        const body = el(box, 'div', 'kxbl-body');
+        host.prepend(box);
+        fillInbox(body);
+    }
+
+    function watchAdminPanel() {
+        const panel = document.getElementById('admin-panel-modal');
+        const host = document.getElementById('admin-modal-body');
+        if (!panel || !host) return;
+        new MutationObserver(adminSection).observe(host, { childList: true });
+        new MutationObserver(() => {
+            if (panel.classList.contains('hidden')) document.getElementById('kx-admin-reports')?.remove();   // al volver, se recarga
+            else adminSection();
+        }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+    }
+
     // ============================================
     // BOTONES
     // ============================================
     const profileUid = () => (typeof currentProfileUserId !== 'undefined' ? currentProfileUserId : null);
-
-    function menuItem(menu, key, text, onClick) {
-        if (menu.querySelector(`[${key}]`)) return;
-        const item = button(menu, text, () => { menu.classList.add('hidden'); onClick(); }, 'chat-menu-item is-danger');
-        item.setAttribute('role', 'menuitem');
-        item.setAttribute(key, '1');
-    }
 
     function mount() {
         const actions = document.getElementById('other-profile-actions');
@@ -209,8 +306,9 @@
             }).id = 'profile-report-btn';
         }
 
-        const menu = document.getElementById('chat-menu');
-        if (menu) menuItem(menu, 'data-kx-report', 'Denunciar mensaje', () => pick('Denunciar mensaje', loadMessages));
+        const list = document.getElementById('chat-messages');
+        if (list) longPress(list);
+        watchAdminPanel();
 
         const modal = document.getElementById('comments-modal');
         const form = document.getElementById('comment-form');
@@ -258,28 +356,12 @@
         };
     }
 
-    async function watch(user) {
+    function watch(user) {
         me = user ? user.uid : null;
-        document.getElementById('settings-reports')?.remove();
-        if (!me) return;
-        // Las reglas solo dejan listar denuncias al equipo: si la consulta pasa, se enseña la bandeja
-        try {
-            await db.collection('content_reports').limit(1).get();
-        } catch (e) { return; }
-        const privacy = document.getElementById('settings-privacy');
-        if (!privacy || me !== user.uid || document.getElementById('settings-reports')) return;
-        const row = document.createElement('div');
-        row.id = 'settings-reports';
-        row.className = 'settings-menu-item';
-        row.setAttribute('role', 'button');
-        row.tabIndex = 0;
-        row.textContent = 'Denuncias de usuarios';
-        row.addEventListener('click', openInbox);
-        row.addEventListener('keydown', e => { if (e.key === 'Enter') openInbox(); });
-        privacy.after(row);
+        document.getElementById('kx-admin-reports')?.remove();
     }
 
-    window.KxReporting = { send, reportId, watch, loadComments, loadMessages, remember, openInbox };
+    window.KxReporting = { openChat: id => { chatId = id; }, send, reportId, watch, loadComments, findMessage, remember };
 
     if (window.firebase && firebase.firestore && typeof db !== 'undefined') {
         patchQueries();
