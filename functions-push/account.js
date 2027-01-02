@@ -178,6 +178,9 @@ async function eraseData(admin, uid, bucketName, email) {
     userId: 'eliminado', userEmail: FieldValue.delete(), userName: FieldValue.delete() })));
   await step('denuncias', () => drain(mine('gym_reports', 'reporterId'), d => d.ref.update({ reporterId: 'eliminado', reporterName: 'Usuario eliminado' })));
   await step('denuncias de publicaciones', () => drain(mine('post_reports', 'reporterId'), d => d.ref.update({ reporterId: 'eliminado' })));
+  // Las que hizo quedan sin su nombre; las que recibió llevan texto suyo y se borran con la cuenta
+  await step('denuncias de usuarios hechas', () => drain(mine('content_reports', 'reporterId'), d => d.ref.update({ reporterId: 'eliminado' })));
+  await step('denuncias de usuarios recibidas', () => drain(mine('content_reports', 'targetUserId'), d => d.ref.delete()));
 
   // Cada voto está en votes.{uid}: el valor se queda, bajo un identificador al azar
   for (const name of OPINIONS) {

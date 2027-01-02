@@ -37591,3 +37591,10 @@ body.session-open #ex-library-modal { z-index: 100020; }
 .kxbl-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .kxbl-name { min-width: 0; overflow-wrap: anywhere; }
 .kxbl .profile-btn-ig { flex: 0 0 auto; min-height: 44px; }
+
+/* Denuncias (reporting.js) */
+.kxbl-body { display: flex; flex-direction: column; gap: .5rem; }
+.kxbl-pick { text-align: left; white-space: normal; height: auto; min-height: 2.75rem; }
+.kxbl-report { display: flex; flex-direction: column; gap: .4rem; padding: .75rem 0; border-top: 1px solid rgba(0, 0, 0, .1); }
+.kxbl-quote { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kxbl-link { align-self: center; min-height: 2.75rem; padding: 0 1rem; border: 0; background: none; font: inherit; font-size: .8125rem; color: var(--kx-ink-3, #6b7280); text-decoration: underline; cursor: pointer; }
